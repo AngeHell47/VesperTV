@@ -430,6 +430,14 @@ class _SwatchState extends State<_Swatch> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    // Platinum (isMinimal) keeps the brand gold in primary / secondary for
+    // the wordmark only; its focus outline, tab and badges are white
+    // (tv_theme.dart), so its swatch is silver (owner, 2026-12-11: "the
+    // platinum palette shows gold but it's actually silver").
+    final colors = p.isMinimal
+        ? const [Color(0xFFF4F5F7), Color(0xFF9AA0A8)]
+        : [p.primary, p.secondary];
+    final ring = p.isMinimal ? Colors.white : p.primary;
     return Tooltip(
       message: tr(p.label),
       child: InkLayer(
@@ -447,13 +455,13 @@ class _SwatchState extends State<_Swatch> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
-                      colors: [p.primary, p.secondary],
+                      colors: colors,
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight),
                   border: Border.all(
                       color: _focused
                           ? Colors.white
-                          : (widget.selected ? p.primary : Colors.white24),
+                          : (widget.selected ? ring : Colors.white24),
                       width: _focused || widget.selected ? 3 : 1),
                 ),
                 child: widget.selected
