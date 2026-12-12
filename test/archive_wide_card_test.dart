@@ -112,7 +112,7 @@ void main() {
     await _press(tester, LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     final anchor = tester.getRect(_focusedPoster).left;
-    const slot = PosterCard.width + 12 + 8;
+    final slot = PosterCard.width + PosterCard.gap + 8;
     for (var i = 1; i <= 5; i++) {
       await _press(tester, LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();

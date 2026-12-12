@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../utils/image_urls.dart';
+import '../utils/poster_look.dart';
 import '../utils/wide_art_queue.dart';
 import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
@@ -36,8 +37,8 @@ class PosterCard extends StatefulWidget {
     this.tag,
     this.tagStrong = false,
     this.onToggleFavorite,
-    this.cardWidth = PosterCard.width,
-    this.cardPosterHeight = PosterCard.posterHeight,
+    double? cardWidth,
+    double? cardPosterHeight,
     this.fit = BoxFit.cover,
     this.sourceLabel,
     this.tapToPreview = false,
@@ -51,7 +52,10 @@ class PosterCard extends StatefulWidget {
     this.loadBackdrop,
     this.onHover,
     this.onSelect,
-  });
+    this.look,
+    this.showFocused = false,
+  })  : _cardWidth = cardWidth,
+        _cardPosterHeight = cardPosterHeight;
 
   /// Computers (Media Hub): the mouse came onto (true) or left (false) the
   /// card. The card lifts a little while hovered; the caller may preview
@@ -90,7 +94,7 @@ class PosterCard extends StatefulWidget {
   final Widget? wideVideo;
 
   /// A wide card's width for [posterHeight]: 16:9 artwork.
-  static const double wideCardWidth = posterHeight * 16 / 9;
+  static double get wideCardWidth => PosterLook.current.wideCardWidth;
 
   /// Decode widths of a [width]-wide card's picture and of its title logo.
   /// `WideCardArt` loads a wide card's backdrop and logo at these before the
@@ -103,11 +107,11 @@ class PosterCard extends StatefulWidget {
 
   /// Wide cards (Settings > Interface > Tabs) are this much taller than
   /// the posters, and 16:9: the TV home rows and the Expand catalog grid.
-  static const double wideStyleScale = 1.1;
-  static const double wideStylePosterHeight = posterHeight * wideStyleScale;
-  static const double wideStyleWidth = wideStylePosterHeight * 16 / 9;
-  static const double wideStyleHeight =
-      wideStylePosterHeight + titleHeight * wideStyleScale;
+  static const double wideStyleScale = PosterLook.wideStyleScale;
+  static double get wideStylePosterHeight =>
+      PosterLook.current.wideStylePosterHeight;
+  static double get wideStyleWidth => PosterLook.current.wideStyleWidth;
+  static double get wideStyleHeight => PosterLook.current.wideStyleHeight;
 
   /// Touch: the first tap only focuses the card (the browse hero shows
   /// its description), a tap on the focused card or a double tap opens
@@ -126,13 +130,34 @@ class PosterCard extends StatefulWidget {
   /// show more at once and leave more room for a bigger hero banner —
   /// same ~0.70 poster aspect ratio kept; titleHeight only trimmed to
   /// what 11pt/2 lines actually needs, not the font itself.
-  static const double width = 84;
-  static const double posterHeight = 120;
-  static const double titleHeight = 30;
-  static const double height = posterHeight + titleHeight;
+  ///
+  /// Since 2026-12-12 these follow the viewer's poster look (size, Show
+  /// titles: [PosterLook.current]); the 100 % values are
+  /// [PosterLook.baseWidth] etc. Layout math (row heights, item extents,
+  /// jumps) must read these getters, never the numbers.
+  static double get width => PosterLook.current.width;
+  static double get posterHeight => PosterLook.current.posterHeight;
+  static double get titleHeight => PosterLook.current.titleHeight;
+  static double get height => PosterLook.current.height;
+
+  /// The space between two cards (each card's own side padding x 2): was
+  /// a fixed 12.
+  static double get gap => PosterLook.current.gap;
+
+  /// [gap] minus the old 12: grids add it between their rows too.
+  static double get extraGap => PosterLook.current.extraGap;
 
   /// Extra height a card needs when it shows a [sourceLabel] line.
-  static const double sourceHeight = 14;
+  static double get sourceHeight =>
+      PosterLook.baseSourceHeight * PosterLook.current.scale;
+
+  /// The look this card draws with: [PosterLook.current] unless given
+  /// (the poster look page's preview passes its draft).
+  final PosterLook? look;
+
+  /// Draws the focused look (zoom, ring, glow, title) without focus: the
+  /// poster look page's preview card.
+  final bool showFocused;
 
   final String title;
 
@@ -181,8 +206,11 @@ class PosterCard extends StatefulWidget {
   /// Movies/TV Shows results but reads better noticeably smaller, since a
   /// broadcast logo carries far less detail than a movie poster. Every
   /// existing call site keeps the original static sizing unchanged.
-  final double cardWidth;
-  final double cardPosterHeight;
+  final double? _cardWidth;
+  final double? _cardPosterHeight;
+  double get cardWidth => _cardWidth ?? (look ?? PosterLook.current).width;
+  double get cardPosterHeight =>
+      _cardPosterHeight ?? (look ?? PosterLook.current).posterHeight;
 
   /// `BoxFit.cover` (the default) is right for a movie/show poster
   /// designed to fill its whole rectangle — a broadcast logo is usually a
@@ -286,6 +314,9 @@ class _PosterCardState extends State<PosterCard> {
 
   @override
   Widget build(BuildContext context) {
+    final look = widget.look ?? PosterLook.current;
+    final focused = _focused || widget.showFocused;
+    final radius = BorderRadius.circular(look.radius);
     final quiet = FocusLook.of(context);
     final scheme = Theme.of(context).colorScheme;
     final wide = widget.wideWidth != null;
@@ -307,19 +338,24 @@ class _PosterCardState extends State<PosterCard> {
     // fixed 30px/11pt title underneath a ~1.8x taller poster reads as a
     // mismatched sliver of mostly-blank space under tiny text.
     // A wide card is wider for the same height: scale by the height.
+    // The look's own width / height factors shape the poster only: the
+    // title follows the size (and the caller's own scale).
     final scale = widget.wideStyle
-        ? widget.cardPosterHeight / PosterCard.posterHeight
-        : widget.cardWidth / PosterCard.width;
-    final titleHeight = PosterCard.titleHeight * scale;
-    final sourceHeight =
-        widget.sourceLabel == null ? 0.0 : PosterCard.sourceHeight * scale;
+        ? widget.cardPosterHeight /
+            (PosterLook.basePosterHeight * look.heightFactor)
+        : widget.cardWidth / (PosterLook.baseWidth * look.widthFactor);
+    final titleHeight =
+        look.showTitles ? PosterLook.baseTitleHeight * scale : 0.0;
+    final sourceHeight = widget.sourceLabel == null
+        ? 0.0
+        : PosterLook.baseSourceHeight * scale;
 
     final card = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: EdgeInsets.symmetric(horizontal: look.gap / 2),
       child: InkLayer(
           child: InkWell(
         focusNode: _effectiveFocusNode,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: radius,
         // The poster's own border + glow is the focus look. InkWell's grey
         // focus highlight sat around the unscaled card, so under the 1.10
         // zoom it showed as a stray box below the title (Media Hub photo,
@@ -366,7 +402,7 @@ class _PosterCardState extends State<PosterCard> {
           // Focus style Quiet: a slight lift (FocusLook.maxZoom).
           scale: FocusLook.zoom(
               context,
-              _focused
+              focused
                   ? (wide || widget.wideStyle ? 1.04 : 1.10)
                   : (_hovered ? 1.05 : 1.0)),
           duration:
@@ -382,16 +418,16 @@ class _PosterCardState extends State<PosterCard> {
                   width: cardWidth,
                   height: widget.cardPosterHeight,
                   foregroundDecoration: RefinedFinish.artworkRim(
-                      context, BorderRadius.circular(10),
-                      focused: _focused),
+                      context, radius,
+                      focused: focused),
                   // Focus style Quiet: off-white outline + a soft shadow.
                   decoration: quiet
-                      ? (_focused
-                          ? FocusLook.card(BorderRadius.circular(10))
+                      ? (focused
+                          ? FocusLook.card(radius)
                               .copyWith(color: Colors.grey.shade900)
                           : BoxDecoration(
                               color: Colors.grey.shade900,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: radius,
                               border: _hovered
                                   ? Border.all(
                                       color: Colors.white70, width: 1.5)
@@ -400,8 +436,8 @@ class _PosterCardState extends State<PosterCard> {
                       context,
                       BoxDecoration(
                         color: Colors.grey.shade900,
-                        borderRadius: BorderRadius.circular(10),
-                        border: _focused
+                        borderRadius: radius,
+                        border: focused
                             ? Border.all(color: scheme.primary, width: 3)
                             : _hovered
                                 ? Border.all(color: Colors.white70, width: 1.5)
@@ -413,7 +449,7 @@ class _PosterCardState extends State<PosterCard> {
                         // during scrolling. One shadow in a blended color keeps
                         // the "not just one flat accent" feel at half the
                         // compositing cost.
-                        boxShadow: GlassBlur.shadows(_focused
+                        boxShadow: GlassBlur.shadows(focused
                             ? [
                                 BoxShadow(
                                   color: Color.lerp(scheme.primary,
@@ -425,7 +461,7 @@ class _PosterCardState extends State<PosterCard> {
                               ]
                             : null),
                       ),
-                      focused: _focused,
+                      focused: focused,
                       artwork: true),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
@@ -642,9 +678,9 @@ class _PosterCardState extends State<PosterCard> {
                           right: 0,
                           bottom: 0,
                           child: ClipRRect(
-                            borderRadius: const BorderRadius.only(
-                              bottomLeft: Radius.circular(10),
-                              bottomRight: Radius.circular(10),
+                            borderRadius: BorderRadius.only(
+                              bottomLeft: Radius.circular(look.radius),
+                              bottomRight: Radius.circular(look.radius),
                             ),
                             // Was a plain 4px `scheme.primary` bar directly
                             // on the poster — reported directly as barely
@@ -697,6 +733,7 @@ class _PosterCardState extends State<PosterCard> {
                     ],
                   ),
                 ),
+                if (titleHeight > 0)
                 SizedBox(
                   height: titleHeight,
                   child: Padding(
@@ -706,12 +743,12 @@ class _PosterCardState extends State<PosterCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _focused
+                        color: focused
                             ? FocusLook.focusedText(context, scheme.primary)
                             : Colors.white,
                         fontSize: 11 * scale,
                         fontWeight:
-                            _focused ? FontWeight.bold : FontWeight.normal,
+                            focused ? FontWeight.bold : FontWeight.normal,
                         height: 1.15,
                       ),
                     ),

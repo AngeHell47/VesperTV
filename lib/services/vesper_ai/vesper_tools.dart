@@ -19,6 +19,7 @@ import '../../models/sports.dart';
 import '../../models/viewer_profile.dart';
 import '../../models/xtream_series.dart';
 import '../../utils/group_colors.dart';
+import '../../utils/poster_look.dart';
 import '../../utils/subtitle_style.dart';
 import '../../utils/title_search.dart';
 import '../addon_service.dart';

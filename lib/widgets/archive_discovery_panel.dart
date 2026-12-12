@@ -10,6 +10,7 @@ import '../services/storage_service.dart';
 import '../screens/archive_detail_screen.dart';
 import '../screens/archive_playback.dart';
 import '../screens/settings/tmdb_settings_screen.dart';
+import '../utils/poster_look.dart';
 import 'poster_card.dart';
 import 'hold_to_activate.dart';
 import 'dart:convert';
@@ -147,7 +148,8 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     // 65% across on focus made the row lurch on every press (owner photo).
     final c = _scrolls[row];
     if (c != null && c.hasClients) {
-      const stride = PosterCard.width + 20;
+      // The row's slot: card + its padding (poster look gap) + 8.
+      final stride = PosterCard.width + PosterCard.gap + 8;
       final p = c.position;
       final left = i * stride;
       final target = left < p.pixels
@@ -316,7 +318,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
                       controller:
                           _scrolls.putIfAbsent(id, ScrollController.new),
                       scrollDirection: Axis.horizontal,
-                      itemExtent: PosterCard.width + 20,
+                      itemExtent: PosterCard.width + PosterCard.gap + 8,
                       itemCount: count,
                       itemBuilder: (_, i) => card(i)))),
         ]);
@@ -560,10 +562,12 @@ class _ArchiveCreditsScreenState extends State<_ArchiveCreditsScreen> {
             }
             return GridView.builder(
                 padding: const EdgeInsets.all(24),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 160,
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent:
+                        160 * PosterLook.current.scale + PosterCard.extraGap,
                     mainAxisExtent: PosterCard.height + 16,
-                    mainAxisSpacing: 12,
+                    mainAxisSpacing:
+                        (12 + PosterCard.extraGap).clamp(4.0, 40.0),
                     crossAxisSpacing: 12),
                 itemCount: items.length,
                 itemBuilder: (_, i) {

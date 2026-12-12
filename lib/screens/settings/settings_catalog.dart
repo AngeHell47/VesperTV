@@ -1,3 +1,4 @@
+import 'poster_look_screen.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -525,6 +526,30 @@ class SettingsCatalog {
               ],
               selected: prefs.uiSize,
               onPick: prefs.setUiSize),
+          // Owner, 2026-12-12: "quick toggle vertical or 16:9 as right now
+          // and a make it your own setting where they can do more". Was the
+          // Wide cards switch (Movies & TV Shows), per profile now.
+          SettingsChoice(
+              id: 'wide_cards',
+              icon: Icons.crop_16_9,
+              title: tr('Posters'),
+              help: tr(
+                  'How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.'),
+              options: [
+                SettingsOption('vertical', tr('Vertical')),
+                SettingsOption('wide', tr('Wide (16:9)')),
+              ],
+              selected: prefs.wideCards ? 'wide' : 'vertical',
+              onPick: (v) => prefs.setWideCards(v == 'wide'),
+              onStep: (_) => prefs.setWideCards(!prefs.wideCards)),
+          SettingsLink(
+              id: 'poster_look',
+              icon: Icons.tune,
+              title: tr('Make it your own…'),
+              subtitle: tr('Card size, rounded corners, spacing and titles'),
+              keywords: 'posters cards size corners spacing titles',
+              value: prefs.posterLook.isStandard ? null : tr('Custom'),
+              page: (_) => const PosterLookScreen()),
           // Owner, 2026-11-29: "an optional Main tab style where our left
           // tab becomes a top pill style (similar to our bottom one on
           // phone)".
@@ -1091,14 +1116,6 @@ class SettingsCatalog {
               value: prefs.hubWhatsNew,
               onChanged: prefs.setHubWhatsNew),
           SettingsToggle(
-              id: 'wide_cards',
-              icon: Icons.crop_16_9,
-              title: tr('Wide cards'),
-              help: tr(
-                  'Movies and TV Shows rows show bigger 16:9 cards with the backdrop. A title without one shows its poster until the provider sends it.'),
-              value: prefs.wideCards,
-              onChanged: prefs.setWideCards),
-          SettingsToggle(
               id: 'expanded_browse',
               icon: Icons.grid_view,
               title: tr('Open groups as expanded catalog'),
@@ -1575,7 +1592,7 @@ class SettingsCatalog {
                 icon: Icons.slideshow_outlined,
                 title: tr('Trailers on Media Hub cards'),
                 help: tr(
-                    "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on)."),
+                    "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide)."),
                 value: prefs.cardTrailers,
                 onChanged: prefs.setCardTrailers),
         ]),

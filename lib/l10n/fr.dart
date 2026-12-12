@@ -2254,8 +2254,8 @@ const Map<String, String> kFr = {
   "Play trailers automatically on movie and show pages":
       "Lecture automatique des bandes-annonces sur les pages de films et séries",
   "Trailers on Media Hub cards": "Bandes-annonces sur les cartes du Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
-      "En restant sur un titre dans les rangées et collections du Media Hub, sa carte s'élargit et la bande-annonce y joue, avec le son (Collection complète : avec Cartes larges).",
+  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
+      "En restant sur un titre dans les rangées et collections du Media Hub, sa carte s'élargit et la bande-annonce y joue, avec le son (Collection complète : avec Affiches sur Larges).",
   "Remove \"{title}\" from history?": "Retirer « {title} » de l’historique ?",
   "Import from storage": "Importer depuis un stockage",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -5977,6 +5977,49 @@ const Map<String, String> kFr = {
       "Le moindre effleurement déplace la sélection.",
   "Try a swipe after picking: it changes at once.":
       "Essayez un glissement après votre choix : le changement est immédiat.",
+  // Posters > Make it your own (2026-12-12).
+  "Posters":
+      "Affiches",
+  "Vertical":
+      "Verticales",
+  "Wide (16:9)":
+      "Larges (16:9)",
+  "Make it your own…":
+      "Personnaliser…",
+  "Card size, rounded corners, spacing and titles":
+      "Taille des cartes, coins arrondis, espacement et titres",
+  "How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.":
+      "L'affichage des films et séries dans les rangées et les grilles. Larges : des cartes 16:9 plus grandes avec l'image de fond; un titre qui n'en a pas montre son affiche jusqu'à ce que le fournisseur l'envoie. Pour ce profil seulement.",
+  "Card size":
+      "Taille des cartes",
+  "Rounded corners":
+      "Coins arrondis",
+  "Card width":
+      "Largeur des cartes",
+  "Card height":
+      "Hauteur des cartes",
+  "Card spacing":
+      "Espacement des cartes",
+  "Show titles":
+      "Afficher les titres",
+  "Reset to default":
+      "Rétablir par défaut",
+  "Apply":
+      "Appliquer",
+  "Discard":
+      "Annuler les changements",
+  "Apply your changes?":
+      "Appliquer vos changements?",
+  "Title {n}":
+      "Titre {n}",
+  "{count} per row · {gap} px between cards":
+      "{count} par rangée · {gap} px entre les cartes",
+  "Square":
+      "Carrés",
+  "{n} px":
+      "{n} px",
+  "Changes show here first. Apply puts them on every row and grid of movies and shows, for this profile.":
+      "Les changements s'affichent d'abord ici. Appliquer les met sur chaque rangée et grille de films et séries, pour ce profil.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

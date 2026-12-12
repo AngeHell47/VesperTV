@@ -67,7 +67,7 @@
     "id": "ba9cc8950d070a30",
     "category": "Live TV",
     "title": "Search channels",
-    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear under Live TV, with matching movies, TV shows and Media Hub titles below. Move to a channel and press OK to play it; hold OK to add it to your favourites. Each heading has a switch: Row shows cards side by side (so you see every kind of result at once). For channels the other choice is List : one channel per line with the programme on now (and how far along it is) and what's next, like the Live view. For movies, TV shows and Media Hub titles it is Grid : lines of posters filling the screen, or 16:9 cards when Settings > Appearance > Wide cards is on. Press Up from a result (or Left at the start of a row) to reach the switch, then OK to switch; each heading remembers its choice. In a grid, Up / Down move a line and Left / Right go on to the next or previous line. A list or grid shows the first 150 results: type more to narrow it down. The results come when typing has rested: a second after your last press on VesperTV's keyboard (moving between the letters counts), or 1.5 seconds after the last letter on your TV's own keyboard, so nothing slows you down on the way to the next letter. One letter alone isn't searched; the keyboard's search key shows the results at once, even for one letter.",
+    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear under Live TV, with matching movies, TV shows and Media Hub titles below. Move to a channel and press OK to play it; hold OK to add it to your favourites. Each heading has a switch: Row shows cards side by side (so you see every kind of result at once). For channels the other choice is List : one channel per line with the programme on now (and how far along it is) and what's next, like the Live view. For movies, TV shows and Media Hub titles it is Grid : lines of posters filling the screen, or 16:9 cards when Settings > Appearance > Look > Posters is on Wide. Press Up from a result (or Left at the start of a row) to reach the switch, then OK to switch; each heading remembers its choice. In a grid, Up / Down move a line and Left / Right go on to the next or previous line. A list or grid shows the first 150 results: type more to narrow it down. The results come when typing has rested: a second after your last press on VesperTV's keyboard (moving between the letters counts), or 1.5 seconds after the last letter on your TV's own keyboard, so nothing slows you down on the way to the next letter. One letter alone isn't searched; the keyboard's search key shows the results at once, even for one letter.",
     "controls": "Search (magnifying glass) in the side menu",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -968,10 +968,10 @@
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
   {
-    "id": "cdc6e10895cd5cae",
+    "id": "11edd1b73161b933",
     "category": "Movies & Shows",
-    "title": "Wide cards and expanded groups",
-    "answer": "Wide cards shows 16:9 pictures instead of posters in the rows and Expand catalog. Open groups as expanded catalog opens a group straight into its full grid.",
+    "title": "Expanded groups",
+    "answer": "Open groups as expanded catalog opens a group straight into its full grid. 16:9 cards instead of posters: Settings > Appearance > Look > Posters.",
     "controls": "Settings > Appearance > Movies & TV Shows",
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
@@ -1083,7 +1083,7 @@
     "id": "c529c45153b59203",
     "category": "Media Hub",
     "title": "Trailers on Media Hub cards",
-    "answer": "Rest on a title in a Media Hub row or on a collection's page: after half a second its card widens and plays the trailer, with sound. In Expand collection (and Expand catalog) the focused card plays it when Wide cards is on; a poster grid doesn't. Moving on stops it; at the end the card goes back to its picture. Automatic trailers (same page) plays the trailer behind a movie or show page. Both use VesperTV's own player and start in a second or two; when YouTube won't hand a trailer over, a title page uses YouTube's own player instead (slower), and a card shows its picture. If a message at the top says YouTube asks to confirm you're not a bot, YouTube is refusing trailers on your connection, most often because of a VPN: try another VPN server or turn the VPN off, and trailers come back within a couple of minutes.",
+    "answer": "Rest on a title in a Media Hub row or on a collection's page: after half a second its card widens and plays the trailer, with sound. In Expand collection (and Expand catalog) the focused card plays it when Posters is on Wide; a poster grid doesn't. Moving on stops it; at the end the card goes back to its picture. Automatic trailers (same page) plays the trailer behind a movie or show page. Both use VesperTV's own player and start in a second or two; when YouTube won't hand a trailer over, a title page uses YouTube's own player instead (slower), and a card shows its picture. If a message at the top says YouTube asks to confirm you're not a bot, YouTube is refusing trailers on your connection, most often because of a VPN: try another VPN server or turn the VPN off, and trailers come back within a couple of minutes.",
     "controls": "Settings › Playback › Trailers on Media Hub cards",
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
@@ -2205,6 +2205,14 @@
     "title": "Bigger or smaller",
     "answer": "Compact, Normal or Large for the TV screens, per profile. Large has bigger text and rows, easier on older eyes.",
     "controls": "Settings > Appearance > Look > Interface size",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
+    "id": "32151ef6e4ada9ba",
+    "category": "Settings",
+    "title": "Poster size and shape",
+    "answer": "Posters switches the movie and show cards between Vertical posters and Wide (16:9) cards with the backdrop. Make it your own… opens a page with a preview of your own titles on the left, at the size they will really have, and the controls on the right: Card size (70 % to 150 %), Card width and Card height (30 % less to 30 % more, on top of the size: a slimmer, wider, taller or shorter poster; the title keeps its size), Rounded corners, Card spacing and Show titles. Left / Right move a control one step (Up / Down go to the next control); on a phone or with a mouse, tap or drag along it. The preview changes first; press Apply (the last button) to put it on every row and grid of movies and shows: the TV home's Movies / TV Shows and Favourites, Home, Expand catalog, Search and the Media Hub. With big cards the banner above the rows gets shorter (or goes) so a whole row still fits the screen. Reset to default goes back to the usual look. Back before Apply asks whether to apply or discard. On a phone the size stops at 120 % and cards don't get taller. Just for this profile.",
+    "controls": "Settings > Appearance > Look > Posters / Make it your own…",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {

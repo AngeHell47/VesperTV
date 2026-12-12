@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import '../utils/poster_look.dart';
 import 'dart:async';
 import '../models/archive_library.dart';
 
@@ -621,7 +623,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// (its frame and glow draw past the row: [RowSideClip]); without it the
   /// zoomed poster covered the bottom of the title's letters.
   static const _zoomRoom = 6.0;
-  static const _cardRowHeight = PosterCard.height + 16 + _zoomRoom;
+  /// Follows the poster look (size, titles, spacing: [PosterCard.height],
+  /// [PosterCard.extraGap]).
+  static double get _cardRowHeight =>
+      PosterCard.height +
+      (16 + PosterCard.extraGap).clamp(8.0, 40.0) +
+      _zoomRoom;
 
   /// A hidden row is only its title line (owner, 2026-11-11: less clutter).
   double _extentOf(ArchiveRow row) =>
@@ -639,12 +646,14 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// the row's 4 px each side. Was `width + 8` (PosterCard's padding
   /// missed): each Right scrolled 12 px short, so the selector crept off
   /// the right edge after ~15 presses (owner, 2026-10-21).
-  static const _cardExtent = PosterCard.width + 12 + 8;
+  /// Poster look: the card's padding is [PosterCard.gap] now (was 12).
+  static double get _cardExtent => PosterCard.width + PosterCard.gap + 8;
   static const _rowPadding = 20.0;
 
   /// The focused card's slot when it is drawn wide (Nuvio style, owner
   /// 2026-11-01): 16:9 backdrop + title logo, same height as a poster.
-  static const _wideExtent = PosterCard.wideCardWidth + 12 + 8;
+  static double get _wideExtent =>
+      PosterCard.wideCardWidth + PosterCard.gap + 8;
 
   /// Wide focused cards: TV/desktop widths only (a phone row has no room).
   bool get _wideCards => MediaQuery.sizeOf(context).width >= 700;
@@ -1346,6 +1355,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   @override
   Widget build(BuildContext context) {
     PerfDiagnostics.hubBuilds++;
+    // Poster look (size, corners, spacing, titles): PosterCard's sizes
+    // follow it; rebuild when it changes.
+    context.select<AppPreferences?, PosterLook?>((p) => p?.posterLook);
     final service = context.watch<ArchiveService>();
     // The What's New slideshow switch: the page follows it at once.
     context.select<AppPreferences?, bool>((p) => p?.hubWhatsNew ?? true);
@@ -2420,7 +2432,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       node: _contentScope,
       child: Focus(
         onKeyEvent: (node, e) => _onContentKey(rows, node, e),
-        child: Column(
+        child: LayoutBuilder(builder: (context, box) {
+          final heroHeight = _heroHeightFor(box.maxHeight, narrow, short);
+          // A hero squeezed by big cards drops its description (and takes
+          // the small logo), as on a short screen.
+          final slim = short || heroHeight < 140;
+          return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Hero: the focused title, Nuvio style (owner, 2026-11-01):
@@ -2432,10 +2449,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                 valueListenable: _spotUp,
                 builder: (context, up, hero) =>
                     up ? _buildSpotlight(service, narrow: narrow) : hero!,
-                child: _buildHero(narrow, short),
+                child: _buildHero(narrow, slim, heroHeight),
               )
             else if (!phone)
-              _buildHero(narrow, short),
+              _buildHero(narrow, slim, heroHeight),
             Expanded(
               child: Builder(builder: (context) {
                 // A phone: the slideshow is item 0, above the rows.
@@ -2469,16 +2486,42 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               }),
             ),
           ],
-        ),
+        );
+        }),
       ),
     );
   }
 
+  /// The hero's height: 200 on a TV (150 narrow, 96 on a short screen),
+  /// less when the poster look's cards are big, so a focused row (its title,
+  /// the zoom room and the 1.10 zoomed card, placed 5 % down the rows by
+  /// [_focusRow]) still shows whole under it. Never under 88 (the slim
+  /// hero's logo and info line). Owner, 2026-12-12: 150 % cards on a
+  /// 960 x 540 box.
+  double _heroHeightFor(double available, bool narrow, bool short) {
+    double need(PosterLook look) =>
+        (_rowHeaderHeight + _zoomRoom + look.height * 1.06) / 0.95 + 10;
+    return math.min(
+        heroUsual(narrow, short),
+        PosterLook.fitBanner(
+            usual: heroUsual(narrow, short),
+            available: available,
+            need: need(PosterLook.current),
+            standardNeed: need(PosterLook.standard),
+            min: 88));
+  }
+
+  /// The hero's height before the poster look: 200 on a TV, 150 narrow, 96
+  /// on a short screen.
+  static double heroUsual(bool narrow, bool short) =>
+      narrow ? 150.0 : (short ? 96.0 : 200.0);
+
   /// The focused title (Nuvio style, owner 2026-11-01): logo, one info line
   /// with the IMDb rating, 4 lines of description. Sized so a TV shows one
   /// row plus the next one's top.
-  Widget _buildHero(bool narrow, bool short) => SizedBox(
-        height: narrow ? 150 : (short ? 96 : 200),
+  Widget _buildHero(bool narrow, bool short, double height) => SizedBox(
+        key: const ValueKey('hub-hero'),
+        height: height,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
           child: ValueListenableBuilder<int>(
@@ -2674,7 +2717,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                       _rowPadding, _zoomRoom, _rowPadding, 0),
                   itemExtentBuilder: _tileExtentBuilder(row),
                   scrollCacheExtent:
-                      const ScrollCacheExtent.pixels(_cardExtent * 5),
+                      ScrollCacheExtent.pixels(_cardExtent * 5),
                   itemCount: row.folders.length,
                   itemBuilder: (_, i) => Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -2738,7 +2781,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                         // would rebuild the cards and drop the focus.
                         itemExtentBuilder: _extentBuilder(row.key, wideAt),
                         scrollCacheExtent:
-                            const ScrollCacheExtent.pixels(_cardExtent * 5),
+                            ScrollCacheExtent.pixels(_cardExtent * 5),
                         itemCount: row.items.length,
                         itemBuilder: (_, i) {
                           final meta = row.items[i];

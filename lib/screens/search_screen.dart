@@ -38,6 +38,7 @@ import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/title_hold_menu.dart';
+import '../utils/poster_look.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/search_list_tiles.dart';
 import '../widgets/search_source_menu.dart';
@@ -174,9 +175,9 @@ class _SearchScreenState extends State<SearchScreen> {
   double get _gridPosterHeight =>
       _wideGrid ? PosterCard.wideStylePosterHeight * _scale : _posterHeight;
 
-  /// Cards a grid line holds (a card is its width + 12 of padding; the
-  /// lines have 10 on each side).
-  int get _gridColumns => ((_pageWidth - 20) / (_gridCardWidth + 12))
+  /// Cards a grid line holds (a card is its width + its padding, the
+  /// poster look's gap; the lines have 10 on each side).
+  int get _gridColumns => ((_pageWidth - 20) / (_gridCardWidth + PosterCard.gap))
       .floor()
       .clamp(1, 1000)
       .toInt();
@@ -1402,6 +1403,8 @@ class _SearchScreenState extends State<SearchScreen> {
         (context.select<AppPreferences, bool>((p) => p.largeUi) ? 1.2 : 1.0);
     final size = MediaQuery.sizeOf(context);
     _pageWidth = size.width;
+    // Poster look (size, corners, spacing, titles): PosterCard's sizes.
+    context.select<AppPreferences, PosterLook>((p) => p.posterLook);
     _wideGrid = context.select<AppPreferences, bool>((p) => p.wideCards) &&
         !(size.width < 600 && size.height > size.width);
     final scheme = Theme.of(context).colorScheme;
@@ -2368,7 +2371,7 @@ class _SearchScreenState extends State<SearchScreen> {
         PosterCard.titleHeight *
             (_wideGrid ? PosterCard.wideStyleScale : 1) *
             _scale +
-        12 +
+        (12 + PosterCard.extraGap).clamp(4.0, 40.0) +
         (_sourceNames == null && !row.hasSource
             ? 0
             : PosterCard.sourceHeight * _scale);

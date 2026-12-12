@@ -43,7 +43,8 @@ class SettingsScaffold extends StatelessWidget {
       this.actions,
       this.bottom,
       this.panel = true,
-      this.wide = false});
+      this.wide = false,
+      this.onBack});
 
   final String title;
   final Widget body;
@@ -64,6 +65,11 @@ class SettingsScaffold extends StatelessWidget {
   /// Manager, guide matching). Otherwise it is at most [panelWidth] wide
   /// and centred, so a short form doesn't stretch across the TV.
   final bool wide;
+
+  /// The app bar's back arrow; null = pop the page. A page that asks before
+  /// leaving (its PopScope) passes `Navigator.maybePop`: a plain pop skips
+  /// the PopScope.
+  final VoidCallback? onBack;
 
   static const panelWidth = 760.0;
 
@@ -134,7 +140,7 @@ class SettingsScaffold extends StatelessWidget {
                           focusNode: backFocusNode,
                           icon: Icons.arrow_back,
                           tooltip: tr('Back'),
-                          onTap: () => Navigator.of(context).pop(),
+                          onTap: onBack ?? () => Navigator.of(context).pop(),
                         ),
                       )
                     : const SizedBox.shrink(),

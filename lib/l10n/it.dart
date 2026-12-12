@@ -2251,8 +2251,8 @@ const Map<String, String> kIt = {
   "Play trailers automatically on movie and show pages":
       "Riproduzione automatica dei trailer nelle pagine di film e serie",
   "Trailers on Media Hub cards": "Trailer nelle schede del Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
-      "Restando su un titolo nelle righe e nelle collezioni del Media Hub, la sua scheda si allarga e riproduce il trailer, con l'audio (Collezione completa: con Schede larghe).",
+  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
+      "Restando su un titolo nelle righe e nelle collezioni del Media Hub, la sua scheda si allarga e riproduce il trailer, con l'audio (Collezione completa: con Locandine su Larghe).",
   "Remove \"{title}\" from history?": "Rimuovere \"{title}\" dalla cronologia?",
   "Import from storage": "Importa da memoria esterna",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -5966,6 +5966,49 @@ const Map<String, String> kIt = {
       "Il tocco più leggero sposta la selezione.",
   "Try a swipe after picking: it changes at once.":
       "Prova uno scorrimento dopo la scelta: cambia subito.",
+  // Posters > Make it your own (2026-12-12).
+  "Posters":
+      "Locandine",
+  "Vertical":
+      "Verticali",
+  "Wide (16:9)":
+      "Larghe (16:9)",
+  "Make it your own…":
+      "Personalizza…",
+  "Card size, rounded corners, spacing and titles":
+      "Dimensione delle schede, angoli arrotondati, spaziatura e titoli",
+  "How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.":
+      "Come si vedono film e serie nelle file e nelle griglie. Larghe: schede 16:9 più grandi con lo sfondo; un titolo senza sfondo mostra la locandina finché il fornitore non lo invia. Solo per questo profilo.",
+  "Card size":
+      "Dimensione schede",
+  "Rounded corners":
+      "Angoli arrotondati",
+  "Card width":
+      "Larghezza schede",
+  "Card height":
+      "Altezza schede",
+  "Card spacing":
+      "Spaziatura schede",
+  "Show titles":
+      "Mostra titoli",
+  "Reset to default":
+      "Ripristina predefiniti",
+  "Apply":
+      "Applica",
+  "Discard":
+      "Scarta",
+  "Apply your changes?":
+      "Applicare le modifiche?",
+  "Title {n}":
+      "Titolo {n}",
+  "{count} per row · {gap} px between cards":
+      "{count} per fila · {gap} px tra le schede",
+  "Square":
+      "Squadrati",
+  "{n} px":
+      "{n} px",
+  "Changes show here first. Apply puts them on every row and grid of movies and shows, for this profile.":
+      "Le modifiche si vedono prima qui. Applica le porta su ogni fila e griglia di film e serie, per questo profilo.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

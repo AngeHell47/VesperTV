@@ -2135,8 +2135,8 @@ const Map<String, String> kUk = {
   "Play trailers automatically on movie and show pages":
       "Автоматично відтворювати трейлери на сторінках фільмів і серіалів",
   "Trailers on Media Hub cards": "Трейлери на картках Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
-      "Коли ви зупиняєтеся на назві в рядах і колекціях Media Hub, її картка розширюється і відтворює трейлер зі звуком (Розгорнути колекцію: з широкими картками).",
+  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
+      "Коли ви зупиняєтеся на назві в рядах і колекціях Media Hub, її картка розширюється і відтворює трейлер зі звуком (Розгорнути колекцію: коли Постери на Широкі).",
   "Remove \"{title}\" from history?": "Видалити «{title}» з історії?",
   "Import from storage": "Імпорт зі сховища",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -5785,6 +5785,49 @@ const Map<String, String> kUk = {
       "Найлегший дотик переміщує вибір.",
   "Try a swipe after picking: it changes at once.":
       "Після вибору спробуйте свайп: зміна діє одразу.",
+  // Posters > Make it your own (2026-12-12).
+  "Posters":
+      "Постери",
+  "Vertical":
+      "Вертикальні",
+  "Wide (16:9)":
+      "Широкі (16:9)",
+  "Make it your own…":
+      "Налаштуйте по-своєму…",
+  "Card size, rounded corners, spacing and titles":
+      "Розмір карток, заокруглені кути, відступи й назви",
+  "How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.":
+      "Як виглядають фільми й серіали в рядах і сітках. Широкі: більші картки 16:9 з фоновим зображенням; назва без нього показує постер, доки провайдер його не надішле. Лише для цього профілю.",
+  "Card size":
+      "Розмір карток",
+  "Rounded corners":
+      "Заокруглені кути",
+  "Card width":
+      "Ширина карток",
+  "Card height":
+      "Висота карток",
+  "Card spacing":
+      "Відступ між картками",
+  "Show titles":
+      "Показувати назви",
+  "Reset to default":
+      "Скинути до типових",
+  "Apply":
+      "Застосувати",
+  "Discard":
+      "Скасувати зміни",
+  "Apply your changes?":
+      "Застосувати зміни?",
+  "Title {n}":
+      "Назва {n}",
+  "{count} per row · {gap} px between cards":
+      "{count} у ряду · {gap} px між картками",
+  "Square":
+      "Прямі",
+  "{n} px":
+      "{n} px",
+  "Changes show here first. Apply puts them on every row and grid of movies and shows, for this profile.":
+      "Зміни спершу видно тут. Застосувати переносить їх на кожен ряд і сітку фільмів і серіалів, для цього профілю.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

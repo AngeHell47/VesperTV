@@ -2199,8 +2199,8 @@ const Map<String, String> kEl = {
   "Play trailers automatically on movie and show pages":
       "Αυτόματη αναπαραγωγή τρέιλερ στις σελίδες ταινιών και σειρών",
   "Trailers on Media Hub cards": "Τρέιλερ στις κάρτες του Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
-      "Όταν μένετε σε έναν τίτλο στις σειρές και τις συλλογές του Media Hub, η κάρτα του μεγαλώνει και παίζει το τρέιλερ, με ήχο (Επέκταση συλλογής: με τις Φαρδιές κάρτες).",
+  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
+      "Όταν μένετε σε έναν τίτλο στις σειρές και τις συλλογές του Media Hub, η κάρτα του μεγαλώνει και παίζει το τρέιλερ, με ήχο (Επέκταση συλλογής: με τις Αφίσες στο Φαρδιές).",
   "Remove \"{title}\" from history?":
       "Να αφαιρεθεί το «{title}» από το ιστορικό;",
   "Import from storage": "Εισαγωγή από αποθηκευτικό μέσο",
@@ -5930,6 +5930,49 @@ const Map<String, String> kEl = {
       "Το πιο ελαφρύ άγγιγμα μετακινεί την επιλογή.",
   "Try a swipe after picking: it changes at once.":
       "Δοκιμάστε ένα σύρσιμο μετά την επιλογή: αλλάζει αμέσως.",
+  // Posters > Make it your own (2026-12-12).
+  "Posters":
+      "Αφίσες",
+  "Vertical":
+      "Κάθετες",
+  "Wide (16:9)":
+      "Φαρδιές (16:9)",
+  "Make it your own…":
+      "Προσαρμόστε το…",
+  "Card size, rounded corners, spacing and titles":
+      "Μέγεθος καρτών, στρογγυλεμένες γωνίες, απόσταση και τίτλοι",
+  "How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.":
+      "Πώς εμφανίζονται ταινίες και σειρές σε σειρές και πλέγματα. Φαρδιές: μεγαλύτερες κάρτες 16:9 με την εικόνα φόντου· ένας τίτλος χωρίς αυτήν δείχνει την αφίσα του μέχρι να τη στείλει ο πάροχος. Μόνο για αυτό το προφίλ.",
+  "Card size":
+      "Μέγεθος καρτών",
+  "Rounded corners":
+      "Στρογγυλεμένες γωνίες",
+  "Card width":
+      "Πλάτος καρτών",
+  "Card height":
+      "Ύψος καρτών",
+  "Card spacing":
+      "Απόσταση καρτών",
+  "Show titles":
+      "Εμφάνιση τίτλων",
+  "Reset to default":
+      "Επαναφορά προεπιλογών",
+  "Apply":
+      "Εφαρμογή",
+  "Discard":
+      "Απόρριψη",
+  "Apply your changes?":
+      "Εφαρμογή των αλλαγών;",
+  "Title {n}":
+      "Τίτλος {n}",
+  "{count} per row · {gap} px between cards":
+      "{count} ανά σειρά · {gap} px ανάμεσα στις κάρτες",
+  "Square":
+      "Τετράγωνες",
+  "{n} px":
+      "{n} px",
+  "Changes show here first. Apply puts them on every row and grid of movies and shows, for this profile.":
+      "Οι αλλαγές φαίνονται πρώτα εδώ. Η Εφαρμογή τις βάζει σε κάθε σειρά και πλέγμα ταινιών και σειρών, για αυτό το προφίλ.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -1,3 +1,4 @@
+import '../utils/poster_look.dart';
 import 'music/music_screen.dart';
 import '../services/held_key_swallow.dart';
 import '../services/music/music_catalog.dart';
@@ -11117,7 +11118,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   Widget _buildBrowseScaffold({required List<Widget> rows, String? emptyText}) {
-    return Column(
+    return LayoutBuilder(
+        builder: (context, box) => Column(
       children: [
         _BrowseHero(
             title: _focusedTitle == null
@@ -11125,7 +11127,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 : cleanDisplayTitle(_focusedTitle!),
             imageUrl: _focusedArtPending ? null : _focusedImageUrl,
             backdropUrl: _focusedBackdropUrl,
-            description: _focusedDescription),
+            description: _focusedDescription,
+            available: box.maxHeight),
         Expanded(
           child: emptyText != null
               ? Center(child: Text(emptyText))
@@ -11143,7 +11146,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 ),
         ),
       ],
-    );
+    ));
   }
 }
 
@@ -12156,8 +12159,10 @@ double get _rowInnerPadding => _compactUi ? 6 : (_largeUi ? 13 : 10);
 double get _browseScale =>
     (isDesktop ? _windowsPosterScale : 1.0) *
     (_wideBrowseCards ? _wideCardScale : 1.0);
+// Wide: 16:9 at the poster look's size, then its width factor (its height
+// factor makes the card taller, not wider).
 double get _browsePosterWidth => _wideBrowseCards
-    ? _browsePosterHeight * 16 / 9
+    ? PosterCard.wideStyleWidth * (isDesktop ? _windowsPosterScale : 1.0)
     : PosterCard.width * _browseScale;
 double get _browsePosterHeight => PosterCard.posterHeight * _browseScale;
 // PosterCard scales its title row the same way (by height when wide).
@@ -12169,7 +12174,10 @@ double get _browseCardHeight =>
 /// so [_categoryRowHeight] below is an exact, enforced number rather than
 /// a guess about font-metric-dependent text layout.
 const double _categoryRowHeaderHeight = 40;
-const double _categoryRowBottomPadding = 10;
+/// 10, plus the poster look's extra spacing (rows sit as far apart as the
+/// cards do).
+double get _categoryRowBottomPadding =>
+    (10 + PosterCard.extraGap).clamp(2.0, 40.0);
 
 /// Room above/below the poster strip for a focused card's 1.10x scale —
 /// without it the strip's own clip cut the 2nd line of the focused title.
@@ -12194,10 +12202,14 @@ const double _posterFocusPad = 9;
 /// `maxScrollExtent`) analytically, without needing to lay out every
 /// intervening row, which is what makes a direct, unbuilt-row `jumpTo`
 /// exact instead of an estimate in the first place.
-double get _categoryRowHeight =>
-    _categoryRowBottomPadding +
+double get _categoryRowHeight => _categoryRowHeightFor(PosterLook.current);
+
+/// [_categoryRowHeight] for any poster look (the browse banner compares the
+/// one in use with the standard one).
+double _categoryRowHeightFor(PosterLook look) =>
+    (10 + look.extraGap).clamp(2.0, 40.0) +
     _categoryRowHeaderHeight +
-    _browseCardHeight +
+    (look.posterHeight + look.titleHeight) * _browseScale +
     2 * _posterFocusPad;
 
 /// One horizontally-scrolling row of [PosterCard]s under a category title
@@ -12226,7 +12238,7 @@ class _CategoryRow<T> extends StatelessWidget {
     return SizedBox(
       height: _categoryRowHeight,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: _categoryRowBottomPadding),
+        padding: EdgeInsets.only(bottom: _categoryRowBottomPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -12285,9 +12297,32 @@ class _BrowseHero extends StatelessWidget {
       {required this.title,
       required this.imageUrl,
       this.backdropUrl,
-      this.description});
+      this.description,
+      this.available = double.infinity});
 
   final String? title;
+
+  /// The browse area's height (hero + rows): with big poster look cards
+  /// the hero gets shorter so one whole row still fits under it
+  /// ([heightIn]).
+  final double available;
+
+  /// The usual banner height, less what a tall row needs (owner,
+  /// 2026-12-12: 150 % cards on a 960 x 540 box). Under 72 px there is no
+  /// room for even the title line: no banner at all.
+  static double heightIn(BuildContext context, double available) =>
+      PosterLook.fitBanner(
+          usual: usualHeight(context),
+          available: available,
+          need: _categoryRowHeightFor(PosterLook.current) + _bottomGap,
+          standardNeed: _categoryRowHeightFor(PosterLook.standard) + _bottomGap,
+          hideBelow: 72);
+
+  /// The banner before the poster look: 210 on a TV, a third of a
+  /// computer's window.
+  static double usualHeight(BuildContext context) => isDesktop
+      ? (MediaQuery.of(context).size.height * 0.32).clamp(220.0, 480.0)
+      : 210.0;
 
   /// A portrait poster/logo — the safe fallback image when [backdropUrl]
   /// isn't available yet (used by Android/TV's full-bleed crop, which
@@ -12322,10 +12357,11 @@ class _BrowseHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final height = isDesktop
-        ? (MediaQuery.of(context).size.height * 0.32).clamp(220.0, 480.0)
-        : 210.0;
-    final big = isDesktop;
+    final height = heightIn(context, available);
+    if (height == 0) return const SizedBox.shrink();
+    // A computer's big text needs its usual banner; a squeezed one takes
+    // the TV's text.
+    final big = isDesktop && height >= 200;
     if (!big || (backdropUrl != null && backdropUrl!.isNotEmpty)) {
       // Fixed-height slot; the backdrop overflows it downward (painted
       // first, so the rows draw on top) and the title/description stay
@@ -12348,7 +12384,8 @@ class _BrowseHero extends StatelessWidget {
               left: 0,
               right: 0,
               height: height,
-              child: _buildHeroText(scheme, big: big),
+              child: _buildHeroText(scheme,
+                  big: big, lines: height >= 150 ? 3 : (height >= 110 ? 1 : 0)),
             ),
           ],
         ),
@@ -12371,9 +12408,7 @@ class _BrowseHero extends StatelessWidget {
       // anything between, rather than a constant tuned for one specific
       // screen. Clamped so a very short or very tall window still gets
       // something reasonable at either end.
-      height: isDesktop
-          ? (MediaQuery.of(context).size.height * 0.32).clamp(220.0, 480.0)
-          : 210,
+      height: height,
       margin: const EdgeInsets.only(bottom: 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
@@ -12590,7 +12625,10 @@ class _BrowseHero extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroText(ColorScheme scheme, {required bool big}) {
+  /// [lines]: the description's lines (fewer, or none, in a banner squeezed
+  /// by big cards).
+  Widget _buildHeroText(ColorScheme scheme,
+      {required bool big, int lines = 3}) {
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -12625,7 +12663,7 @@ class _BrowseHero extends StatelessWidget {
               SizedBox(height: big ? 12 : 8),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
-                child: description == null
+                child: description == null || lines == 0
                     ? const SizedBox.shrink()
                     : Padding(
                         key: ValueKey(description),
@@ -12638,7 +12676,7 @@ class _BrowseHero extends StatelessWidget {
                           // text block short enough to actually fit above
                           // the bottom edge on a shorter window instead of
                           // needing to scroll to be readable at all.
-                          maxLines: 3,
+                          maxLines: lines,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: Colors.white70,
