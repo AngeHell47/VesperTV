@@ -34,6 +34,7 @@ import 'user_groups.dart';
 import 'xtream_switch.dart';
 import '../utils/xtream.dart';
 import 'channel_copy_fallback.dart';
+import 'channel_numbers.dart';
 import 'connection_check.dart';
 import 'playlist_edits.dart';
 import 'perf_diagnostics.dart';
@@ -187,7 +188,7 @@ class PlaylistManager extends ChangeNotifier {
     for (final s in _enabledSessionsSorted) {
       if (!s.isXtream ||
           s.liveChannels.isEmpty ||
-          s.liveChannels.any((c) => c.number != null)) {
+          s.liveChannels.any((c) => c.sourceNumber != null)) {
         continue;
       }
       final done = await s.refreshLiveList();
@@ -718,6 +719,8 @@ class PlaylistManager extends ChangeNotifier {
       ..isOwnGroup = ((title) => _myGroups.contains(title))
       ..liveGroupsToken = _liveCountsSignature
       ..onEditsApplied = () {
+        // The editor's channel numbers are stamped in place.
+        ChannelNumbers.forget();
         recomputeMerge();
         _checkSavedLive(session);
       }

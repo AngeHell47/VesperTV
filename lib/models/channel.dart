@@ -49,8 +49,9 @@ class Channel {
     this.catchupSource,
     this.streamId,
     this.imdbId,
-    this.number,
+    int? number,
   })  : sourceName = name,
+        sourceNumber = number,
         sourceLogoUrl = logoUrl,
         httpHeaders = playlistHeaders.isEmpty
             ? httpHeaders
@@ -104,9 +105,18 @@ class Channel {
   final String? imdbId;
 
   /// The provider's channel number (Xtream `num`, M3U `tvg-chno`), or null.
-  /// Shown and typed with Settings > Appearance > Live TV > Your provider's
-  /// channel numbers (`services/channel_numbers.dart`).
-  final int? number;
+  final int? sourceNumber;
+
+  /// Playlist editor channel number (`PlaylistEdits.numbers`, di5cord20,
+  /// Discord 2026-12-11: a group laid out like his cable lineup without
+  /// Tuliprox), stamped on every load like [nameOverride]. Never persisted
+  /// with the channel.
+  int? numberOverride;
+
+  /// The channel's number: the editor's, else the provider's. Shown and
+  /// typed with Settings > Appearance > Live TV > Your provider's channel
+  /// numbers (`services/channel_numbers.dart`).
+  int? get number => numberOverride ?? sourceNumber;
 
   /// A provider's channel number, or null (missing, 0, not a whole number).
   static int? numberFrom(Object? value) {
@@ -410,10 +420,11 @@ class Channel {
         catchupSource: catchupSource,
         streamId: streamId,
         imdbId: imdbId,
-        number: number,
+        number: sourceNumber,
       )
         ..nameOverride = nameOverride
-        ..logoOverride = logoOverride;
+        ..logoOverride = logoOverride
+        ..numberOverride = numberOverride;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -445,7 +456,7 @@ class Channel {
         if (catchupSource != null) 'catchupSource': catchupSource,
         if (streamId != null) 'streamId': streamId,
         if (imdbId != null) 'imdbId': imdbId,
-        if (number != null) 'number': number,
+        if (sourceNumber != null) 'number': sourceNumber,
       };
 
   /// `playlistId` defaults to `'migrated_default'` and `rawId` to [id]

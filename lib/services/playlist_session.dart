@@ -622,6 +622,7 @@ class PlaylistSession {
       hiddenChannels,
       e.names.keys,
       e.logos.keys,
+      e.numbers.keys,
       e.hidden,
       e.shown,
       e.fallbacks.keys,
@@ -681,6 +682,7 @@ class PlaylistSession {
     int moved(Iterable<String> keys) => keys.where(raw.containsKey).length;
     edited = moved(e.names.keys) +
         moved(e.logos.keys) +
+        moved(e.numbers.keys) +
         moved(e.hidden) +
         moved(e.shown) +
         moved(e.probes.keys) +
@@ -695,6 +697,7 @@ class PlaylistSession {
       edits = PlaylistEdits(
         names: SavedLiveChannels.followKeys(e.names, raw),
         logos: SavedLiveChannels.followKeys(e.logos, raw),
+        numbers: SavedLiveChannels.followKeys(e.numbers, raw),
         hidden: SavedLiveChannels.followSet(e.hidden, raw),
         shown: SavedLiveChannels.followSet(e.shown, raw),
         fallbacks: fallbacks,
@@ -3658,6 +3661,7 @@ class _EditsIds {
   _EditsIds.of(PlaylistEdits e)
       : names = Map.of(e.names),
         logos = Map.of(e.logos),
+        numbers = Map.of(e.numbers),
         hidden = Set.of(e.hidden),
         shown = Set.of(e.shown),
         fallbacks = {
@@ -3665,6 +3669,7 @@ class _EditsIds {
         };
 
   final Map<String, String> names, logos;
+  final Map<String, int> numbers;
   final Set<String> hidden, shown;
   final Map<String, List<String>> fallbacks;
 
@@ -3677,6 +3682,9 @@ class _EditsIds {
       for (final k in {...pair.$1.keys, ...pair.$2.keys}) {
         if (pair.$1[k] != pair.$2[k]) raw.add(k);
       }
+    }
+    for (final k in {...numbers.keys, ...next.numbers.keys}) {
+      if (numbers[k] != next.numbers[k]) raw.add(k);
     }
     for (final pair in [(hidden, next.hidden), (shown, next.shown)]) {
       raw

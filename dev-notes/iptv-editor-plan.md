@@ -240,3 +240,29 @@ order in the FAVORITE group". Owner: "Through the playlist editor."
 - Tests: test/playlist_editor_favorites_test.dart (9: list, order with Mix off / Mix + A–Z, remove vs group rows,
   unstar + TV redraw, the TV's own group star, add, find, viewer 409; the two redraw tests fail without the fix),
   test/editor_favorites.test.mjs (8). Not run in a browser or on a TV.
+
+## Your own channel numbers (2026-12-12, `claude/editor-numbers`)
+
+di5cord20 (Discord #suggestions, "Ability to update channel numbers (via Playlist editor)"): "In addition to inheriting
+provider channels, provide the ability to override or create custom channel numbers ... a specific group that emulates my
+cable provider ... I can code the channel numbers via Tuliprox and inherit. I'd like the ability to manage without
+Tuliprox"; owner: "This one also".
+
+- **Layer:** `PlaylistEdits.numbers` (rawId -> 1..999999, `maxNumber` = the remote's 6-digit box), JSON `numbers` (int or
+  numeric text; anything else dropped by `numberOf`). `apply` stamps `Channel.numberOverride`; `Channel.number` = override,
+  else `sourceNumber` (the provider's `num` / `tvg-chno`, the only one saved with the channel: toJson / copyWith).
+  Line ids follow (`lineIdsInUse`, `followIds`, `_EditsIds.touched`). An older build that saves the layer drops them.
+- **Where it shows:** everything that read `Channel.number` (guide numbers with Your provider's channel numbers on,
+  `ChannelNumbers.find` for the number keys, `widestDigits`). `ChannelNumbers.forget()` runs on every `onEditsApplied`
+  (numbers are stamped in place; its scans were cached by list identity). `refreshLiveNumbers` checks `sourceNumber`.
+- **Page:** Channels: a No. column (placeholder = the provider's `no`, red when two channels of the playlist share a
+  number), **Number…** on the ticked channels (list order), filter Your numbers; saved with Save to TV. Channel order:
+  each row shows its number; **Number from…** = `POST /api/numbers` {`playlistId::rawId`: n | null} saved at once on each
+  playlist it names (a custom group spans playlists), the page's own copy of this playlist updated so Save keeps them.
+- **Known (The Spartan's review):** `ChannelNumbers.anyNumbered` is true once one channel of a list has a number, so a
+  playlist without provider numbers stops counting its rows (the unnumbered channels show none and can't be typed) once the
+  viewer numbers one channel; the page's how-to says so. The No. box only re-marks duplicates (re-drawing the rows dropped
+  the cursor on Tab). Server errors on /api/numbers are English like the page (the page checks numbers first).
+- **Not done:** Vesper / AI apps can't set numbers yet (`EditsDiff` has no numbers); the TV has no number editing of its
+  own (the editor only).
+- Tests: test/editor_channel_numbers_test.dart (8), test/editor_numbers.test.mjs (9), saved_live_lines_test (+1).
