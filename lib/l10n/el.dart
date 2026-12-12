@@ -5930,6 +5930,41 @@ const Map<String, String> kEl = {
       "Το πιο ελαφρύ άγγιγμα μετακινεί την επιλογή.",
   "Try a swipe after picking: it changes at once.":
       "Δοκιμάστε ένα σύρσιμο μετά την επιλογή: αλλάζει αμέσως.",
+  // Walkthrough: Basic or Advanced (2026-12-12).
+  "How do you want to use VesperTV?":
+      "Πώς θέλετε να χρησιμοποιείτε το VesperTV;",
+  "Keep it simple, or have everything VesperTV can do. Both play your playlists the same way.":
+      "Κρατήστε το απλό ή έχετε όλα όσα μπορεί να κάνει το VesperTV. Και τα δύο παίζουν τις λίστες σας με τον ίδιο τρόπο.",
+  "Basic":
+      "Βασικό",
+  "Your typical basic IPTV player":
+      "Το κλασικό βασικό πρόγραμμα αναπαραγωγής IPTV",
+  "The Universal Media Player":
+      "Το καθολικό πρόγραμμα αναπαραγωγής πολυμέσων",
+  "Live TV with the classic compact guide":
+      "Ζωντανή TV με τον κλασικό συμπαγή οδηγό",
+  "Groups that fold away":
+      "Ομάδες που διπλώνουν",
+  "Movies and TV Shows from your playlist":
+      "Ταινίες και σειρές από τη λίστα σας",
+  "A plain look, without Refined finish":
+      "Λιτή εμφάνιση, χωρίς Εκλεπτυσμένο φινίρισμα",
+  "No Home, profiles, {sports}, Media Hub or V-Musik":
+      "Χωρίς Αρχική, προφίλ, {sports}, Media Hub ή V-Musik",
+  "No Home, profiles, {sports} or Media Hub":
+      "Χωρίς Αρχική, προφίλ, {sports} ή Media Hub",
+  "Home with your own rows and profiles":
+      "Αρχική με τις δικές σας σειρές και προφίλ",
+  "{sports}: live scores and the channel for each game":
+      "{sports}: ζωντανά σκορ και το κανάλι κάθε αγώνα",
+  "The Media Hub: your own media servers and sources":
+      "Το Media Hub: οι δικοί σας διακομιστές πολυμέσων και πηγές",
+  "Multiview: several channels at once":
+      "Multiview: πολλά κανάλια μαζί",
+  "V-Musik: your music, in its own tab":
+      "V-Musik: η μουσική σας, στη δική της καρτέλα",
+  "You can switch any time in {place}.":
+      "Μπορείτε να το αλλάξετε όποτε θέλετε στο {place}.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

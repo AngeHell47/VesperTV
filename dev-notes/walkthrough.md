@@ -12,7 +12,7 @@ Built by a team, one branch per part, merged by Julius:
 
 ## Order
 
-start, playlist, groups, guide, look, profile, home, sports, hub, music, devices, finish
+start (welcome, mode), playlist, groups, guide, look, profile, home, sports, hub, music, devices, finish
 (`lib/screens/walkthrough/walkthrough_steps.dart`; the other parts' classes go in its comment slots at merge).
 
 ## The framework (The Spartan)
@@ -278,3 +278,58 @@ the touch surface).
 - The App Store binary scan with the walkthrough wired in (it isn't listed in walkthrough_steps.dart on this
   branch, so the compiler drops it here): after the merge, run the `flutter assemble ... VESPER_APPSTORE`
   check from tools/appstore/check_binary.py's header.
+
+## Motion (2026-12-11, owner on test build 1270: "a little more 2026 ... a *wow* effect")
+
+`walkthrough_motion.dart` + `WalkthroughCard` (now a StatefulWidget) + the host. One shared Dart path, so it runs on
+TV boxes, Apple TV and phones.
+- **Page change**: the host tells the new card which way it came (`WalkthroughMotion`: Next +1, Back -1, a skipped
+  section = bigger). The panel slides in 40 px (72 for a skipped section) from that side with a scale 0.96 -> 1 and a
+  fade of its fill and edge, 420 ms (520), easeOutCubic. The old page is gone at once: nothing is kept alive under it,
+  so focus is exactly as before (the new page's primary button autofocuses, hold / Back / the Leave dialog unchanged).
+- **Inside the card**: picture, title, body, child and each button fade + rise 14 px, 60 ms apart (`WalkthroughReveal`,
+  FadeTransition per line, no whole-page layer). One light runs once along the gold edge (`WalkthroughEdgeSweep`, a
+  stroked SweepGradient, 900 ms). The progress bar fills from the page before's value (`WalkthroughProgress.from`).
+- **Sky** (`WalkthroughSky`, behind every page, in the host's Stack): black + two soft glows in the viewer's colour
+  **baked once** (`BakedBackdrop`), ~34 dots drawn by one small painter in its own RepaintBoundary. After each page
+  change the stars twinkle for 4.2 s with a fading envelope and then rest at their base light; the field shifts a few
+  pixels the way the page moved; a shooting star crosses on a section change. The card's Scaffold is see-through when
+  the host's progress line is there (a card on its own stays black).
+- **Welcome** (`hero: true`): the logo scales in (easeOutBack) with a glow, a ring and five sparkles. **Finish**
+  (`celebrate: true`): a one-shot burst of 40 gold / white sparks from the picture, 2.3 s.
+- **Small touches**: a focused button gets a gold glow (`WalkthroughFocusGlow`, 220 ms); a picked colour swatch swells
+  and sends a ring out (`_SwatchState._bloom`, not for the colour already chosen).
+- **Rules kept**: every controller runs once and rests (nothing repeats; the sky and a card stop with their route when
+  the coach opens a real screen: opaque route = TickerMode off); no BackdropFilter; reduce motion
+  (`MediaQuery.disableAnimationsOf`) = no slide, no stars moving, no sweep / hero / burst / bloom / glow, the page only
+  fades in over 180 ms. No new strings.
+- Tests: `test/walkthrough_motion_test.dart` (Next / Back direction, focus on the new page's first button, settles with
+  nothing left running, skipped section moves further, reduce motion = no slide, progress bar, hero + burst on a phone,
+  the sky rests).
+- Not run on a box; frame cost on weak boxes unmeasured (the first second of a page repaints the panel's small
+  Opacity layers; the sweep and the burst are the busiest moments).
+
+## Basic or Advanced (`mode`, 2026-12-12, branch claude/walkthrough-mode)
+
+Owner: "add the Minimalist option during the setup walkthrough. Explain what it does and sell it as *Your typical basic
+IPTV player* and the *Advance* option which is the full potential of the app as the *Universal Media player*".
+`steps/mode_steps.dart`, right after `welcome`, section `start`; not with `AppPreferences.musicOnly`.
+- Two cards (`ModeChoiceCard`), side by side from 560 px of content, stacked below (phones either way up). Basic: "Your
+  typical basic IPTV player", Minimalist's own help as lines (classic compact guide, groups that fold away, Movies and
+  TV Shows from the playlist, no Refined finish, no Home / profiles / Sports Trak / Media Hub, and V-Musik where it
+  exists). Advanced: "The Universal Media Player" (Home with rows and profiles, Sports Trak, the Media Hub: own media
+  servers and sources, Multiview, V-Musik where it exists). Under them: "You can switch any time in Settings >
+  Appearance > Look > Minimalist." (the place names through tr()).
+- V-Musik is named only where `ModeStep.music` (`!kAppStoreBinary && MusicPlayer.supported`); no service names
+  (add-ons, torrents, debrid, YouTube, Spotify): every string is in the main maps.
+- OK / tap on a card = `prefs.setMinimalist(true / false)` (the same setter; off is a no-op when already off), then
+  next. The only button is Back. The remote starts on the card in use (a post-frame `requestFocus`: the card itself
+  autofocuses its first button): Advanced on a first run, the picked one when Back comes to the page again.
+- Pages that follow: hub (`hideArchive`), music (`hideMusic`), sports (`sportsTabHidden`) already did. Profile
+  section (`profile_ask`, `profile`, `profile_kids`, `startup`) and home (`home_rows`, `home_wallpaper`) now also say
+  no while Minimalist is on (`_basic` in profile_steps.dart). Look, guide, groups, devices stay. With the profile Yes
+  and V-Musik on a TV box: 22 pages with Advanced, 12 with Basic; the progress line counts live.
+- Tests: test/walkthrough_mode_test.dart (13): placement; Basic / Advanced set and clear Minimalist; the left-out
+  pages and the count; home pages; D-pad Left / Right + OK; Back shows the choice; texts (switch line, V-Musik only
+  where it exists, no service words); fits 960x540, a phone, a phone on its side and the Apple TV margins. The
+  walkthrough's own 9-language / Apple TV fit tests cover the page through `walkthroughSteps()`.

@@ -5785,6 +5785,41 @@ const Map<String, String> kUk = {
       "Найлегший дотик переміщує вибір.",
   "Try a swipe after picking: it changes at once.":
       "Після вибору спробуйте свайп: зміна діє одразу.",
+  // Walkthrough: Basic or Advanced (2026-12-12).
+  "How do you want to use VesperTV?":
+      "Як ви хочете користуватися VesperTV?",
+  "Keep it simple, or have everything VesperTV can do. Both play your playlists the same way.":
+      "Залиште все просто або отримайте все, що вміє VesperTV. Обидва варіанти однаково відтворюють ваші плейлисти.",
+  "Basic":
+      "Базовий",
+  "Your typical basic IPTV player":
+      "Звичайний базовий IPTV-плеєр",
+  "The Universal Media Player":
+      "Універсальний медіаплеєр",
+  "Live TV with the classic compact guide":
+      "Пряме ТБ із класичним компактним гідом",
+  "Groups that fold away":
+      "Групи, що згортаються",
+  "Movies and TV Shows from your playlist":
+      "Фільми й серіали з вашого плейлиста",
+  "A plain look, without Refined finish":
+      "Простий вигляд, без Вишуканого оздоблення",
+  "No Home, profiles, {sports}, Media Hub or V-Musik":
+      "Без Головної, профілів, {sports}, Media Hub і V-Musik",
+  "No Home, profiles, {sports} or Media Hub":
+      "Без Головної, профілів, {sports} і Media Hub",
+  "Home with your own rows and profiles":
+      "Головна з вашими рядами й профілями",
+  "{sports}: live scores and the channel for each game":
+      "{sports}: рахунки наживо й канал кожного матчу",
+  "The Media Hub: your own media servers and sources":
+      "Media Hub: ваші власні медіасервери й джерела",
+  "Multiview: several channels at once":
+      "Multiview: кілька каналів одночасно",
+  "V-Musik: your music, in its own tab":
+      "V-Musik: ваша музика в окремій вкладці",
+  "You can switch any time in {place}.":
+      "Змінити можна будь-коли в {place}.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

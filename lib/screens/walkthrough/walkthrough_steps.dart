@@ -8,6 +8,7 @@ import 'steps/groups_steps.dart';
 import 'steps/guide_steps.dart';
 import 'steps/hub_steps.dart';
 import 'steps/look_steps.dart';
+import 'steps/mode_steps.dart';
 import 'steps/music_steps.dart';
 import 'steps/playlist_steps.dart';
 import 'steps/profile_steps.dart';
@@ -21,6 +22,8 @@ import 'walkthrough_step.dart';
 List<WalkthroughStep> walkthroughSteps() => [
       // start (The Spartan)
       const WelcomeStep(),
+      // Basic (Minimalist) or Advanced: later pages follow the choice.
+      const ModeStep(),
       // playlist (The Spartan)
       const PlaylistStep(),
       // groups (The Spartan)

@@ -15,6 +15,7 @@ import '../../widgets/hold_to_activate.dart';
 import '../../widgets/tv_dialog_option.dart';
 import 'walkthrough_card.dart';
 import 'walkthrough_coach.dart';
+import 'walkthrough_motion.dart';
 import 'walkthrough_step.dart';
 import 'walkthrough_steps.dart';
 import 'walkthrough_store.dart';
@@ -141,6 +142,27 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
   String? _current;
   bool _ended = false;
 
+  // Motion (walkthrough_motion.dart): which way the last move went, whether
+  // it skipped a whole section or started another one, and where the progress
+  // bar was.
+  int _direction = 0;
+  bool _bigMove = false;
+  bool _newSection = false;
+  int _serial = 0;
+  double? _fraction;
+
+  String? _sectionOf(String? id) {
+    final i = _indexOf(id);
+    return i < 0 ? null : widget.steps[i].section;
+  }
+
+  void _moved(String? from, String? to, int direction, {bool big = false}) {
+    _direction = direction;
+    _bigMove = big;
+    _newSection = _sectionOf(from) != _sectionOf(to);
+    _serial++;
+  }
+
   /// The page on screen now (tests).
   String? get currentId => _current;
 
@@ -209,7 +231,7 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
     return -1;
   }
 
-  void _go(int j) {
+  void _go(int j, {bool skipped = false}) {
     if (_ended || !mounted) return;
     if (j < 0) {
       finish();
@@ -217,7 +239,11 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
     }
     final here = _current;
     if (here != null) _history.add(here);
-    setState(() => _current = widget.steps[j].id);
+    final to = widget.steps[j].id;
+    setState(() {
+      _moved(here, to, 1, big: skipped);
+      _current = to;
+    });
     debugPrint('Walkthrough: page ${widget.steps[j].id}');
     unawaited(_save());
   }
@@ -233,7 +259,7 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
     if (!mounted) return;
     final i = _indexOf(_current);
     debugPrint('Walkthrough: skipped ${i < 0 ? '?' : widget.steps[i].section}');
-    _go(_after(i, skipSection: true));
+    _go(_after(i, skipSection: true), skipped: true);
   }
 
   @override
@@ -243,7 +269,10 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
       final id = _history.removeLast();
       final i = _indexOf(id);
       if (i >= 0 && _available(i)) {
-        setState(() => _current = id);
+        setState(() {
+          _moved(_current, id, -1);
+          _current = id;
+        });
         unawaited(_save());
         return;
       }
@@ -341,19 +370,38 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
       for (var i = 0; i < widget.steps.length; i++)
         if (i == j || _available(i)) i,
     ];
+    // The bar fills from where the page before left it.
+    final fraction = (shown.indexOf(j) + 1) / shown.length;
+    final from = _fraction ?? fraction;
+    _fraction = fraction;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _systemBack();
       },
-      child: WalkthroughProgress(
-        section: WalkthroughScreen.sectionLabel(step.section),
-        position: shown.indexOf(j) + 1,
-        count: shown.length,
-        child: KeyedSubtree(
-          key: ValueKey('walkthrough-${step.id}'),
-          child: Builder(builder: (context) => step.build(context, this)),
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          WalkthroughSky(
+              serial: _serial,
+              direction: _direction,
+              shooting: _newSection && _serial > 0),
+          WalkthroughMotion(
+            direction: _direction,
+            big: _bigMove,
+            child: WalkthroughProgress(
+              section: WalkthroughScreen.sectionLabel(step.section),
+              position: shown.indexOf(j) + 1,
+              count: shown.length,
+              from: from,
+              child: KeyedSubtree(
+                key: ValueKey('walkthrough-${step.id}'),
+                child:
+                    Builder(builder: (context) => step.build(context, this)),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

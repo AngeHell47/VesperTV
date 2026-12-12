@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -424,12 +426,41 @@ class _Swatch extends StatefulWidget {
   State<_Swatch> createState() => _SwatchState();
 }
 
-class _SwatchState extends State<_Swatch> {
+class _SwatchState extends State<_Swatch> with SingleTickerProviderStateMixin {
   bool _focused = false;
+
+  /// A colour just picked blooms: the circle swells and a ring spreads from
+  /// it, once (not for the colour already chosen when the page opens).
+  late final AnimationController _bloom = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 520));
+
+  @override
+  void didUpdateWidget(_Swatch old) {
+    super.didUpdateWidget(old);
+    if (widget.selected &&
+        !old.selected &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _bloom.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _bloom.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    // Platinum (isMinimal) keeps the brand gold in primary / secondary for
+    // the wordmark only; its focus outline, tab and badges are white
+    // (tv_theme.dart), so its swatch is silver (owner, 2026-12-11: "the
+    // platinum palette shows gold but it's actually silver").
+    final colors = p.isMinimal
+        ? const [Color(0xFFF4F5F7), Color(0xFF9AA0A8)]
+        : [p.primary, p.secondary];
+    final ring = p.isMinimal ? Colors.white : p.primary;
     return Tooltip(
       message: tr(p.label),
       child: InkLayer(
@@ -441,24 +472,41 @@ class _SwatchState extends State<_Swatch> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                      colors: [p.primary, p.secondary],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight),
-                  border: Border.all(
-                      color: _focused
-                          ? Colors.white
-                          : (widget.selected ? p.primary : Colors.white24),
-                      width: _focused || widget.selected ? 3 : 1),
+              AnimatedBuilder(
+                animation: _bloom,
+                builder: (context, child) {
+                  final v = _bloom.value;
+                  final pulse = math.sin(math.pi * v);
+                  return CustomPaint(
+                    foregroundPainter: v <= 0 || v >= 1
+                        ? null
+                        : _RingPainter(
+                            progress: Curves.easeOutCubic.transform(v),
+                            color: ring),
+                    child: Transform.scale(
+                        scale: 1 + 0.2 * pulse, child: child),
+                  );
+                },
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                        colors: colors,
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight),
+                    border: Border.all(
+                        color: _focused
+                            ? Colors.white
+                            : (widget.selected ? ring : Colors.white24),
+                        width: _focused || widget.selected ? 3 : 1),
+                  ),
+                  child: widget.selected
+                      ? const Icon(Icons.check,
+                          color: Colors.black87, size: 22)
+                      : null,
                 ),
-                child: widget.selected
-                    ? const Icon(Icons.check, color: Colors.black87, size: 22)
-                    : null,
               ),
               const SizedBox(height: 4),
               SizedBox(
@@ -478,4 +526,27 @@ class _SwatchState extends State<_Swatch> {
       ),
     );
   }
+}
+
+/// The ring spreading from a colour just picked.
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.progress, required this.color});
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      size.shortestSide / 2 + 26 * progress,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5 * (1 - progress) + 0.5
+        ..color = color.withValues(alpha: 0.75 * (1 - progress)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress || old.color != color;
 }
