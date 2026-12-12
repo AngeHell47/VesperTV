@@ -20,7 +20,7 @@ import 'detail_trailer.dart';
 /// after ARVIO's rows): the card's backdrop stays until the first picture,
 /// then the video fades in over it; at the end it fades back out. The
 /// Media Hub tab's rows, a collection's page (the wide card) and Expand
-/// collection / Expand catalog with Wide cards on (the focused 16:9 card);
+/// collection / Expand catalog with Posters on Wide (the focused 16:9 card);
 /// [CardTrailerSlot] runs it for a page.
 class CardTrailer extends StatefulWidget {
   const CardTrailer({super.key, required this.uri, this.onDone});

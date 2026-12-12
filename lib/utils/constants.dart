@@ -1081,6 +1081,14 @@ class AppConstants {
   /// Movies / TV Shows rows as 16:9 cards (backdrops), device-only look.
   static const String keyWideCards = 'vesper_wide_cards';
 
+  /// Settings > Appearance > Look > Posters > Make it your own (per viewer,
+  /// JSON: `PosterLook.encode`).
+  static const String keyPosterLook = 'vesper_poster_look';
+
+  /// Wide cards became per viewer on 2026-12-12: the device value was copied
+  /// once to every existing profile.
+  static const String keyWideCardsMigrated = 'vesper_wide_cards_migrated';
+
   /// LEGACY global scalar — "enable/disable playlist" (freeing a
   /// provider's connection slot for another device without touching
   /// cached catalog/credentials). Per-playlist now, as

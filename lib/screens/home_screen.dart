@@ -5,6 +5,7 @@ import '../widgets/glass_menu.dart';
 import '../widgets/tv_top_pill.dart';
 import '../widgets/phone_pill_bar.dart';
 import '../utils/hub_title_order.dart';
+import '../utils/poster_look.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -239,9 +240,18 @@ class _HomeRow {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _posterW = 100.0, _posterH = 150.0;
-  static const _wideW = 176.0, _wideH = 99.0;
-  static const _gap = 14.0;
+  // Poster look (Settings > Appearance > Look > Posters > Make it your
+  // own): size and spacing; 100 x 150 / 176 x 99 and 14 apart at 100 %.
+  // Each row keeps its own shape (posters or wide).
+  static double get _posterW =>
+      100.0 * PosterLook.current.scale * PosterLook.current.widthFactor;
+  static double get _posterH =>
+      150.0 * PosterLook.current.scale * PosterLook.current.heightFactor;
+  static double get _wideW =>
+      176.0 * PosterLook.current.scale * PosterLook.current.widthFactor;
+  static double get _wideH =>
+      99.0 * PosterLook.current.scale * PosterLook.current.heightFactor;
+  static double get _gap => (14.0 + PosterLook.current.extraGap).clamp(4.0, 40.0);
   static const _sidePad = 40.0;
 
   /// A phone's side margin (owner, 2026-11-13: rows started 40 px in; the
@@ -1668,6 +1678,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // --------------------------------------------------------------- focus --
 
+  /// [usual] less what Home's tallest row needs to show whole in
+  /// [available] (the hero + rows area); 0 = no room for a hero at all.
+  double _heroHeightIn(double usual, double available) {
+    // Row title (10 + 8 + text) + the poster zoomed 1.08 + its title (and
+    // a wide row's subtitle) + a little air.
+    double need(PosterLook look) =>
+        38 +
+        150.0 * look.scale * look.heightFactor * 1.04 +
+        (look.showTitles ? 48 : 20) +
+        8;
+    return PosterLook.fitBanner(
+        usual: usual,
+        available: available,
+        need: need(PosterLook.current),
+        standardNeed: need(PosterLook.standard),
+        hideBelow: 72);
+  }
+
   double _extent(_CardShape s) =>
       (s == _CardShape.poster ? _posterW : _wideW) + _gap;
 
@@ -2369,14 +2397,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _gearShown =
         !hideProfiles && phoneMini == null && widget.phoneHeader == null;
     _musicShown = _gearShown && !prefs.musicTabHidden;
-    final miniHeight = heroHeight - 16;
     _loadSpotlight();
     final spotOn = !phone && _spotlightOn;
     // Bigger than the Media Hub's: it IS the top of Home while it's up
     // (owner's 1085 photo: "needs to be bigger and take over the score
     // behind it").
     final spotHeight = (size.height * 0.58).clamp(240.0, 620.0);
-    final miniWidth = math.min(miniHeight * 16 / 9, size.width * 0.38);
     return Scaffold(
       backgroundColor: Colors.black,
       body: Focus(
@@ -2535,6 +2561,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         // and the rows had no room. A row's worth stays.
                         final spot = math.min(
                             spotHeight, math.max(200.0, box.maxHeight - 150));
+                        // Big poster look cards (owner, 2026-12-12: 150 %
+                        // on a 960 x 540 box): the hero gives up what a
+                        // focused row needs (its title, the card zoomed and
+                        // the title under it). Under 72 px: no hero.
+                        final hero = _heroHeightIn(heroHeight, box.maxHeight);
+                        final heroMiniHeight = math.max(0.0, hero - 16);
+                        final heroMiniWidth = math.min(
+                            heroMiniHeight * 16 / 9, size.width * 0.38);
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -2587,8 +2621,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       )
                                     : SizedBox(
-                                        height: heroHeight,
-                                        child: Row(children: [
+                                        key: const ValueKey('home-hero'),
+                                        height: hero,
+                                        child: hero == 0
+                                            ? null
+                                            : Row(children: [
                                           Expanded(
                                               child:
                                                   ValueListenableBuilder<int>(
@@ -2597,7 +2634,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       builder: (_, __, ___) =>
                                                           _Hero(
                                                               item: _focused,
-                                                              scheme: scheme))),
+                                                              scheme: scheme,
+                                                              slim: hero <
+                                                                  heroHeight -
+                                                                      20))),
                                           if (mini)
                                             Padding(
                                               padding:
@@ -2608,8 +2648,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   valueListenable: _focusTick,
                                                   builder: (_, __, ___) =>
                                                       _MiniPlayer(
-                                                          width: miniWidth,
-                                                          height: miniHeight,
+                                                          width: heroMiniWidth,
+                                                          height:
+                                                              heroMiniHeight,
                                                           focusedChannelId:
                                                               _focused?.preview
                                                                   ?.id)),
@@ -2675,6 +2716,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final poster = row.shape == _CardShape.poster;
     final w = poster ? _posterW : _wideW;
     final h = poster ? _posterH : _wideH;
+    final look = PosterLook.current;
     return Column(
       key: _rowKey(row.id),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2699,7 +2741,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         SizedBox(
           // Room for the focused card's zoom and its title underneath.
-          height: h + 48,
+          height: h + (look.showTitles ? 48 : 20),
           child: ListView.builder(
             controller: _rowScroll(row.id),
             scrollDirection: Axis.horizontal,
@@ -2711,12 +2753,14 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (_, i) {
               final item = row.items[i];
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _gap / 2),
+                padding: EdgeInsets.symmetric(horizontal: _gap / 2),
                 child: _HomeCard(
                   item: item,
                   width: w,
                   height: h,
                   poster: poster,
+                  radius: look.radius,
+                  showTitle: look.showTitles,
                   focusNode: _node(row.id, i),
                   onTap: () => _open(item),
                   onHold: () => _rowMenu(row.kind, item, row),
@@ -2985,9 +3029,13 @@ class _ChannelGlowState extends State<_ChannelGlow> {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.item, required this.scheme});
+  const _Hero({required this.item, required this.scheme, this.slim = false});
   final _HomeItem? item;
   final ColorScheme scheme;
+
+  /// Squeezed by big poster look cards: no description, and what still
+  /// doesn't fit is cut at the top (the title stays at the bottom).
+  final bool slim;
 
   @override
   Widget build(BuildContext context) {
@@ -3005,8 +3053,12 @@ class _Hero extends StatelessWidget {
         ),
         child: item == null
             ? const SizedBox.shrink(key: ValueKey('none'))
-            : Align(
+            : ClipRect(
                 key: ValueKey(item.key),
+                child: OverflowBox(
+                alignment: Alignment.bottomLeft,
+                maxHeight: double.infinity,
+                child: Align(
                 alignment: Alignment.bottomLeft,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
@@ -3060,6 +3112,7 @@ class _Hero extends StatelessWidget {
                                         fontSize: 14, color: Colors.white70)),
                               ),
                             if (item.game == null &&
+                                !slim &&
                                 (item.description?.isNotEmpty ?? false))
                               Padding(
                                 padding: const EdgeInsets.only(top: 10),
@@ -3074,6 +3127,8 @@ class _Hero extends StatelessWidget {
                           ],
                         ),
                 ),
+              ),
+              ),
               ),
       ),
     );
@@ -3517,12 +3572,18 @@ class _HomeCard extends StatefulWidget {
     required this.onTap,
     required this.onHold,
     required this.onFocus,
+    this.radius = 10,
+    this.showTitle = true,
   });
 
   final _HomeItem item;
   final double width;
   final double height;
   final bool poster;
+
+  /// Poster look: corners and Show titles (the row reads it once).
+  final double radius;
+  final bool showTitle;
   final FocusNode focusNode;
   final VoidCallback onTap;
   final VoidCallback onHold;
@@ -3572,13 +3633,13 @@ class _HomeCardState extends State<_HomeCard> {
         width: widget.width,
         height: widget.height,
         foregroundDecoration: RefinedFinish.artworkRim(
-            context, BorderRadius.circular(10),
+            context, BorderRadius.circular(widget.radius),
             focused: _focused),
         decoration: RefinedFinish.decorate(
             context,
             BoxDecoration(
               color: const Color(0xFF16161A),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(widget.radius),
               border: Border.all(
                   color: _focused ? scheme.primary : Colors.white10,
                   width: _focused ? 3 : 1),
@@ -3661,6 +3722,7 @@ class _HomeCardState extends State<_HomeCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             card,
+            if (widget.showTitle) ...[
             const SizedBox(height: 8),
             Text(item.title,
                 maxLines: 1,
@@ -3676,6 +3738,7 @@ class _HomeCardState extends State<_HomeCard> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: Colors.white54)),
+            ],
           ],
         ),
       )),

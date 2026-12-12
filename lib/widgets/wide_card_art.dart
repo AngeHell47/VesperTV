@@ -24,8 +24,9 @@ class WideCardArt {
     BuildContext context, {
     required String backdrop,
     String? logo,
-    double width = PosterCard.wideCardWidth,
+    double? width,
   }) {
+    width ??= PosterCard.wideCardWidth;
     _backdrop = _hold(context, backdrop, ImageKind.backdrop,
         PosterCard.wideArtDecodeWidth(context, width));
     final logoUrl = logo;

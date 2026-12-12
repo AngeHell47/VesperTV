@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import '../utils/poster_look.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -59,20 +61,25 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
   final _focusTick = ValueNotifier<int>(0);
   bool _entered = false;
 
-  static const _slot = PosterCard.width + 12 + 8;
+  /// Poster look: size and spacing ([PosterCard.gap], was 12).
+  static double get _slot => PosterCard.width + PosterCard.gap + 8;
 
   /// The focused card's slot once it has opened wide (backdrop + title
   /// logo), like the Media Hub tab's rows (owner, 2026-11-11: "the 2 sec
   /// card expansion" was missing on the collections' pages).
-  static const _wideSlot = PosterCard.wideCardWidth + 12 + 8;
+  static double get _wideSlot =>
+      PosterCard.wideCardWidth + PosterCard.gap + 8;
   static const _rowPadding = 20.0;
   static const _headerHeight = 34.0;
-  static const _rowExtent = _headerHeight + _cardRowHeight;
+  static double get _rowExtent => _headerHeight + _cardRowHeight;
 
   /// Room between a row's title and its cards for the focused card's zoom,
   /// which draws past the row ([RowSideClip]), as on the Media Hub tab.
   static const _zoomRoom = 6.0;
-  static const _cardRowHeight = PosterCard.height + 16 + _zoomRoom;
+  static double get _cardRowHeight =>
+      PosterCard.height +
+      (16 + PosterCard.extraGap).clamp(8.0, 40.0) +
+      _zoomRoom;
 
   /// The card held for two seconds (0.5 s with card trailers): (row key,
   /// index, title id).
@@ -345,6 +352,9 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
   Widget build(BuildContext context) {
     final service = context.watch<ArchiveService>();
     final folder = widget.folder;
+    // Poster look (size, corners, spacing, titles): PosterCard's sizes
+    // follow it; rebuild when it changes.
+    context.select<AppPreferences?, PosterLook?>((p) => p?.posterLook);
     final rows = service.folderRows(folder);
     final loading = service.folderLoading(folder);
     final installed = service.folderCatalogs(folder).isNotEmpty;
@@ -403,11 +413,24 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
               ]),
             ),
             SafeArea(
-              child: Column(
+              child: LayoutBuilder(builder: (context, box) {
+                // Big poster look cards: the hero gives a focused row room
+                // (as on the Media Hub tab, `_heroHeightFor` there).
+                final usual = narrow ? 150.0 : (short ? 96.0 : 200.0);
+                double need(PosterLook look) =>
+                    _headerHeight + _zoomRoom + look.height * 1.06 + 10;
+                final heroHeight = PosterLook.fitBanner(
+                    usual: usual,
+                    available: box.maxHeight,
+                    need: need(PosterLook.current),
+                    standardNeed: need(PosterLook.standard),
+                    min: math.min(88.0, usual));
+                return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    height: narrow ? 150 : (short ? 96 : 200),
+                    key: const ValueKey('collection-hero'),
+                    height: heroHeight,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
                       child: ValueListenableBuilder<int>(
@@ -416,7 +439,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
                           folder: folder,
                           collection: widget.collection,
                           focused: _focused,
-                          compact: narrow || short,
+                          compact: narrow || short || heroHeight < 140,
                           onBack: needsBackArrow || _touch
                               ? () => Navigator.of(context).maybePop()
                               : null,
@@ -468,7 +491,8 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
                           ),
                   ),
                 ],
-              ),
+              );
+              }),
             ),
           ],
         ),

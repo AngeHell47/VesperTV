@@ -1030,11 +1030,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
               : tr('No titles match these filters.')));
     }
     const padding = 24.0, spacing = 8.0;
+    // Poster look: the card's own padding is [PosterCard.gap] (was 12),
+    // and the rows sit that much more (or less) apart too.
+    final rowSpacing = (spacing + PosterCard.extraGap).clamp(2.0, 40.0);
     final maxExtent =
-        (wide ? PosterCard.wideStyleWidth : PosterCard.width) + 12;
+        (wide ? PosterCard.wideStyleWidth : PosterCard.width) + PosterCard.gap;
     final mainExtent =
         (wide ? PosterCard.wideStyleHeight : PosterCard.height) + 10;
-    _rowExtent = mainExtent + spacing;
+    _rowExtent = mainExtent + rowSpacing;
     return LayoutBuilder(builder: (context, box) {
       // SliverGridDelegateWithMaxCrossAxisExtent's own column count.
       final columns = ((box.maxWidth - 2 * padding) / (maxExtent + spacing))
@@ -1047,7 +1050,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
           maxCrossAxisExtent: maxExtent,
           mainAxisExtent: mainExtent,
           crossAxisSpacing: spacing,
-          mainAxisSpacing: spacing,
+          mainAxisSpacing: rowSpacing,
         ),
         itemCount: count,
         itemBuilder: (context, i) {

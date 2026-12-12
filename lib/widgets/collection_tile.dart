@@ -5,6 +5,7 @@ import '../utils/desktop_platform.dart';
 import '../utils/image_urls.dart';
 import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
+import '../utils/poster_look.dart';
 import 'poster_card.dart';
 import '../utils/refined_finish.dart';
 
@@ -42,9 +43,11 @@ class CollectionTile extends StatefulWidget {
         HubTileShape.square => PosterCard.posterHeight,
       };
 
-  /// A tile's slot in a row: the tile, its own 6 px padding each side and
-  /// the row's 4 px each side (the same sum as a poster's slot).
-  static double slotOf(HubTileShape shape) => widthOf(shape) + 12 + 8;
+  /// A tile's slot in a row: the tile, its own padding (the poster look's
+  /// gap, was 6 px each side) and the row's 4 px each side (the same sum as
+  /// a poster's slot).
+  static double slotOf(HubTileShape shape) =>
+      widthOf(shape) + PosterCard.gap + 8;
 
   @override
   State<CollectionTile> createState() => _CollectionTileState();
@@ -58,6 +61,9 @@ class _CollectionTileState extends State<CollectionTile> {
     final scheme = Theme.of(context).colorScheme;
     final folder = widget.folder;
     final width = CollectionTile.widthOf(folder.shape);
+    // Poster look: same corners, gap and Show titles as the posters.
+    final look = PosterLook.current;
+    final radius = BorderRadius.circular(look.radius);
     final decode = HdNetworkImage.cardDecodeWidth(context, width);
     final moving = folder.focusUrl != null && (_focused || widget.animate);
     final fallback = _TileFallback(folder: folder);
@@ -67,10 +73,10 @@ class _CollectionTileState extends State<CollectionTile> {
       onTap: widget.onTap,
       onHold: widget.onHold,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: EdgeInsets.symmetric(horizontal: look.gap / 2),
         child: InkWell(
           focusNode: widget.focusNode,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: radius,
           focusColor: Colors.transparent,
           // A computer's first click shows the tile in the hero, the second
           // opens it (same as PosterCard).
@@ -96,7 +102,7 @@ class _CollectionTileState extends State<CollectionTile> {
                     height: PosterCard.posterHeight,
                     decoration: BoxDecoration(
                       color: Colors.grey.shade900,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: radius,
                       border: _focused
                           ? Border.all(color: scheme.primary, width: 3)
                           : null,
@@ -141,15 +147,15 @@ class _CollectionTileState extends State<CollectionTile> {
                       ],
                     ),
                   ),
-                  if (!folder.hideTitle)
+                  if (!folder.hideTitle && look.showTitles)
                     Padding(
-                      padding: const EdgeInsets.only(top: 6, left: 2),
+                      padding: EdgeInsets.only(top: 6 * look.scale, left: 2),
                       child: Text(
                         folder.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12 * look.scale,
                           fontWeight: _focused ? FontWeight.w600 : null,
                           color: _focused ? scheme.primary : Colors.white70,
                         ),

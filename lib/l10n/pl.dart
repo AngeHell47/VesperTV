@@ -2140,8 +2140,8 @@ const Map<String, String> kPl = {
   "Play trailers automatically on movie and show pages":
       "Odtwarzaj zwiastuny automatycznie na stronach filmów i seriali",
   "Trailers on Media Hub cards": "Zwiastuny na kartach Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
-      "Gdy zatrzymasz się na tytule w rzędach i kolekcjach Media Hub, jego karta się poszerza i odtwarza zwiastun, z dźwiękiem (Rozwiń kolekcję: z Szerokimi kartami).",
+  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
+      "Gdy zatrzymasz się na tytule w rzędach i kolekcjach Media Hub, jego karta się poszerza i odtwarza zwiastun, z dźwiękiem (Rozwiń kolekcję: z Plakatami ustawionymi na Szerokie).",
   "Remove \"{title}\" from history?": "Usunąć „{title}” z historii?",
   "Import from storage": "Importuj z pamięci",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -5860,6 +5860,49 @@ const Map<String, String> kPl = {
       "Gdy VesperTV zostaje na ekranie i nikt go nie używa, przewodnik i Twoje playlisty aktualizują się według zwykłego harmonogramu, gotowe na Twój powrót. Nigdy podczas odtwarzania, nagrywania lub grania V-Musik ani przez 30 minut po użyciu pilota.",
   "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
       "Najnowsze nagrania z folderu sieciowego, w rzędzie na ekranie głównym. OK odtwarza jedno. Tylko dla tego profilu.",
+  // Posters > Make it your own (2026-12-12).
+  "Posters":
+      "Plakaty",
+  "Vertical":
+      "Pionowe",
+  "Wide (16:9)":
+      "Szerokie (16:9)",
+  "Make it your own…":
+      "Dostosuj…",
+  "Card size, rounded corners, spacing and titles":
+      "Rozmiar kart, zaokrąglone rogi, odstępy i tytuły",
+  "How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.":
+      "Jak wyglądają filmy i seriale w rzędach i siatkach. Szerokie: większe karty 16:9 z tłem; tytuł bez tła pokazuje plakat, dopóki dostawca go nie wyśle. Tylko dla tego profilu.",
+  "Card size":
+      "Rozmiar kart",
+  "Rounded corners":
+      "Zaokrąglone rogi",
+  "Card width":
+      "Szerokość kart",
+  "Card height":
+      "Wysokość kart",
+  "Card spacing":
+      "Odstęp między kartami",
+  "Show titles":
+      "Pokazuj tytuły",
+  "Reset to default":
+      "Przywróć domyślne",
+  "Apply":
+      "Zastosuj",
+  "Discard":
+      "Odrzuć",
+  "Apply your changes?":
+      "Zastosować zmiany?",
+  "Title {n}":
+      "Tytuł {n}",
+  "{count} per row · {gap} px between cards":
+      "{count} w rzędzie · {gap} px między kartami",
+  "Square":
+      "Kwadratowe",
+  "{n} px":
+      "{n} px",
+  "Changes show here first. Apply puts them on every row and grid of movies and shows, for this profile.":
+      "Zmiany widać najpierw tutaj. Zastosuj przenosi je na każdy rząd i siatkę filmów i seriali, dla tego profilu.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

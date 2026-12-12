@@ -1,3 +1,4 @@
+import '../services/app_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import '../models/archive_models.dart';
 import '../services/archive_service.dart';
 import '../services/storage_service.dart';
 import '../services/vesper_ai/watch_list.dart';
+import '../utils/poster_look.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/watch_list_menu.dart';
 import 'archive_detail_screen.dart';
@@ -25,8 +27,11 @@ class ArchiveWatchListScreen extends StatefulWidget {
 }
 
 class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
-  static const _cardWidth = 120.0;
-  static const _posterHeight = 172.0;
+  // Follow the poster look's size, width and height (120 x 172 at 100 %).
+  static double get _cardWidth =>
+      120.0 * PosterLook.current.scale * PosterLook.current.widthFactor;
+  static double get _posterHeight =>
+      172.0 * PosterLook.current.scale * PosterLook.current.heightFactor;
 
   final _movieNodes = <FocusNode>[];
   final _showNodes = <FocusNode>[];
@@ -103,6 +108,9 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
   @override
   Widget build(BuildContext context) {
     final storage = context.read<StorageService>();
+    // Poster look (size, corners, spacing, titles): PosterCard's sizes
+    // follow it; rebuild when it changes.
+    context.select<AppPreferences?, PosterLook?>((p) => p?.posterLook);
     final hub = context.watch<ArchiveService>();
     final byUrl = {for (final s in hub.enabledSources) s.manifestUrl: s};
     final items = [

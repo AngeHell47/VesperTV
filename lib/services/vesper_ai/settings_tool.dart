@@ -88,6 +88,15 @@ _AiSetting _switch(
         phoneOnly: phoneOnly,
         nextStart: nextStart);
 
+/// The poster look's step nearest [value] (an AI may ask for 95 %).
+int _nearestStep(List<num> steps, int value) {
+  var best = 0;
+  for (var i = 1; i < steps.length; i++) {
+    if ((steps[i] - value).abs() < (steps[best] - value).abs()) best = i;
+  }
+  return best;
+}
+
 /// Live buffer choices: (key, ms, name in Settings).
 const _liveBuffers = [
   ('off', 0, 'Off'),
@@ -274,7 +283,7 @@ final List<_AiSetting> _aiSettings = [
       'card_trailers',
       'playback',
       'Trailers on Media Hub cards',
-      "Media Hub's focused card plays the title's trailer, with sound: rows, collections' pages, and Expand collection with Wide cards on.",
+      "Media Hub's focused card plays the title's trailer, with sound: rows, collections' pages, and Expand collection with Posters on Wide.",
       (b) => b.prefs.cardTrailers,
       (b, on) => b.prefs.setCardTrailers(on)),
   // Media Hub playback (per viewer): which stream a title starts with
@@ -983,10 +992,65 @@ final List<_AiSetting> _aiSettings = [
   _switch(
       'wide_cards',
       'tabs',
-      'Wide cards',
-      'Movies / TV Shows rows as bigger 16:9 backdrop cards.',
+      'Wide (16:9)',
+      'Movies / TV Shows rows as bigger 16:9 backdrop cards; off = Vertical '
+          'posters (this profile).',
       (b) => b.prefs.wideCards,
       (b, on) => b.prefs.setWideCards(on)),
+  _AiSetting('poster_size', 'look', 'Card size',
+      'Size of the movie / show cards in every row and grid, in percent of '
+          'the usual size, 70 to 150 in steps of 10 (this profile).',
+      min: 70,
+      max: 150,
+      unit: '%',
+      read: (b) => b.prefs.posterLook.sizePercent,
+      write: (b, v) async => b.prefs.setPosterLook(b.prefs.posterLook
+          .copyWith(sizeStep: _nearestStep(PosterLook.sizeSteps, v as int)))),
+  _AiSetting('poster_corners', 'look', 'Rounded corners',
+      'Corner radius of the movie / show cards in pixels, 0 (square) to 24; '
+          '10 is the usual (this profile).',
+      min: 0,
+      max: 24,
+      unit: ' px',
+      read: (b) => b.prefs.posterLook.radius.round(),
+      write: (b, v) async => b.prefs.setPosterLook(b.prefs.posterLook.copyWith(
+          cornerStep: _nearestStep(PosterLook.cornerSteps, v as int)))),
+  _AiSetting('poster_width', 'look', 'Card width',
+      'Card width on top of the card size, in percent: -30 (slimmer) to 30 '
+          '(wider) in steps of 5, 0 = the shape as it is (this profile).',
+      min: -30,
+      max: 30,
+      unit: '%',
+      read: (b) => b.prefs.posterLook.widthPercent,
+      write: (b, v) async => b.prefs.setPosterLook(b.prefs.posterLook.copyWith(
+          widthStep: _nearestStep(PosterLook.shapeSteps, v as int)))),
+  _AiSetting('poster_height', 'look', 'Card height',
+      'Card height on top of the card size, in percent: -30 (shorter) to 30 '
+          '(taller) in steps of 5, 0 = the shape as it is; the title row '
+          'keeps its size (this profile).',
+      min: -30,
+      max: 30,
+      unit: '%',
+      read: (b) => b.prefs.posterLook.heightPercent,
+      write: (b, v) async => b.prefs.setPosterLook(b.prefs.posterLook.copyWith(
+          heightStep: _nearestStep(PosterLook.shapeSteps, v as int)))),
+  _AiSetting('poster_spacing', 'look', 'Card spacing',
+      'Space between the movie / show cards in pixels, 4 to 36; 12 is the '
+          'usual (this profile).',
+      min: 4,
+      max: 36,
+      unit: ' px',
+      read: (b) => b.prefs.posterLook.gap.round(),
+      write: (b, v) async => b.prefs.setPosterLook(b.prefs.posterLook.copyWith(
+          spacingStep: _nearestStep(PosterLook.spacingSteps, v as int)))),
+  _switch(
+      'poster_titles',
+      'look',
+      'Show titles',
+      'The title under each movie / show card (this profile).',
+      (b) => b.prefs.posterLook.showTitles,
+      (b, on) =>
+          b.prefs.setPosterLook(b.prefs.posterLook.copyWith(showTitles: on))),
   _switch(
       'hide_background_video',
       'tabs',

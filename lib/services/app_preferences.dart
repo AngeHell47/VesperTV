@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
+import '../utils/poster_look.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
 import '../utils/video_fit.dart';
@@ -127,6 +128,22 @@ class AppPreferences extends ChangeNotifier {
   /// Movies / TV Shows rows as 16:9 backdrop cards (Settings > Interface >
   /// Tabs > Wide cards).
   late bool wideCards;
+
+  /// Posters > Make it your own (per viewer): size, corners, spacing, Show
+  /// titles. Also kept in [PosterLook.current], which PosterCard reads.
+  PosterLook posterLook = PosterLook.standard;
+
+  void _readPosterLook() {
+    posterLook = PosterLook.decode(_storage.getPosterLook());
+    PosterLook.current = posterLook;
+  }
+
+  void setPosterLook(PosterLook value) {
+    posterLook = value;
+    PosterLook.current = value;
+    _storage.setPosterLook(value.isStandard ? null : value.encode());
+    notifyListeners();
+  }
 
   /// Movies / TV Shows tabs (and their search results) hidden, each on its
   /// own switch (Settings > General > Tabs).
@@ -817,6 +834,7 @@ class AppPreferences extends ChangeNotifier {
     guideFocusPreview = _storage.getGuideFocusPreview();
     expandedBrowse = _storage.getExpandedBrowse();
     wideCards = _storage.getWideCards();
+    _readPosterLook();
     hideMovies = _storage.getHideMovies();
     hideShows = _storage.getHideShows();
     hideLiveTv = _storage.getHideLiveTv();
@@ -913,6 +931,9 @@ class AppPreferences extends ChangeNotifier {
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
+    // Posters (Vertical / Wide + Make it your own) are per viewer.
+    wideCards = _storage.getWideCards();
+    _readPosterLook();
     // The Tabs switches (and Minimalist, read from storage) are per viewer.
     hideMovies = _storage.getHideMovies();
     hideShows = _storage.getHideShows();

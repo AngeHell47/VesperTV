@@ -226,6 +226,7 @@ class StorageService {
     if (migrate) {
       await _migrateViewerPalettes();
       await _migrateViewerTabs();
+      await _migrateViewerWideCards();
     }
   }
 
@@ -287,6 +288,23 @@ class StorageService {
       }
     }
     await _prefs.setBool(AppConstants.keyViewerTabsMigrated, true);
+  }
+
+  /// Wide cards was one device-wide switch until 2026-12-12 (Posters:
+  /// Vertical / Wide is per profile now): copy it once to every existing
+  /// profile so nobody's cards change with the update. Main keeps the bare
+  /// key; a profile made later starts with Vertical.
+  Future<void> _migrateViewerWideCards() async {
+    if (_prefs.getBool(AppConstants.keyWideCardsMigrated) == true) return;
+    final value = _prefs.getBool(AppConstants.keyWideCards);
+    if (value != null) {
+      for (final viewer in getViewerProfiles()) {
+        if (viewer.id == AppConstants.mainViewerId) continue;
+        final key = _vk(AppConstants.keyWideCards, viewerId: viewer.id);
+        if (!_prefs.containsKey(key)) await _prefs.setBool(key, value);
+      }
+    }
+    await _prefs.setBool(AppConstants.keyWideCardsMigrated, true);
   }
 
   Future<Directory> _ensureCacheDir() async {
@@ -1947,9 +1965,18 @@ class StorageService {
       _prefs.getBool(AppConstants.keyExpandedBrowse) ?? false;
   Future<void> setExpandedBrowse(bool value) =>
       _prefs.setBool(AppConstants.keyExpandedBrowse, value);
-  bool getWideCards() => _prefs.getBool(AppConstants.keyWideCards) ?? false;
+  /// Posters: Vertical / Wide (per viewer since 2026-12-12; Main keeps the
+  /// old device key, see [_migrateViewerWideCards]).
+  bool getWideCards() =>
+      _prefs.getBool(_vk(AppConstants.keyWideCards)) ?? false;
   Future<void> setWideCards(bool value) =>
-      _prefs.setBool(AppConstants.keyWideCards, value);
+      _prefs.setBool(_vk(AppConstants.keyWideCards), value);
+
+  /// Posters > Make it your own (per viewer); null = today's look.
+  String? getPosterLook() => _prefs.getString(_vk(AppConstants.keyPosterLook));
+  Future<void> setPosterLook(String? json) => json == null
+      ? _prefs.remove(_vk(AppConstants.keyPosterLook))
+      : _prefs.setString(_vk(AppConstants.keyPosterLook), json);
   bool getGuideCompact() => _guideBool(AppConstants.keyGuideCompact) ?? false;
   Future<void> setGuideCompact(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideCompact), value);

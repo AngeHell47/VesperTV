@@ -81,7 +81,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
   /// rebuild the grid.
   final ValueNotifier<ArchiveMeta?> _spot = ValueNotifier(null);
 
-  /// Settings > Playback > Trailers on Media Hub cards with Wide cards on
+  /// Settings > Playback > Trailers on Media Hub cards with Posters on Wide
   /// (owner, 2026-11-26: "Inside the focused card"): the focused 16:9 card
   /// plays the title's trailer. A poster grid plays none.
   final _cardTrailer = CardTrailerSlot();
@@ -682,7 +682,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
                       final extent = (wide
                               ? PosterCard.wideStyleWidth
                               : PosterCard.width) +
-                          12;
+                          PosterCard.gap;
                       _columns = ((box.maxWidth - 48) / (extent + 8))
                           .ceil()
                           .clamp(1, 1000);
@@ -707,12 +707,15 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        // Poster look: the card's own padding is [PosterCard.gap] (was
+        // 12); rows sit that much more (or less) apart too.
         maxCrossAxisExtent:
-            (wide ? PosterCard.wideStyleWidth : PosterCard.width) + 12,
+            (wide ? PosterCard.wideStyleWidth : PosterCard.width) +
+                PosterCard.gap,
         mainAxisExtent:
             (wide ? PosterCard.wideStyleHeight : PosterCard.height) + 10,
         crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
+        mainAxisSpacing: (8 + PosterCard.extraGap).clamp(2.0, 40.0),
       ),
       itemCount: items.length,
       itemBuilder: (context, i) {

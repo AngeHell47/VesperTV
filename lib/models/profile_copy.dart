@@ -64,6 +64,8 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyOledBlack,
     AppConstants.keyGuideTextColor,
     AppConstants.keyNowPlayingTagColor,
+    AppConstants.keyWideCards,
+    AppConstants.keyPosterLook,
   },
 };
 const profileCopyPrefixes = <ProfileCopy, Set<String>>{
