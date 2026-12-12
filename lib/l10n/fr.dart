@@ -6268,4 +6268,8 @@ const Map<String, String> kFrStreams = {
       "Importer depuis Stremio : connectez-vous une fois, puis choisissez vos add-ons.",
   "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
       "V-Musik est l'onglet musique. Connectez-vous pour vos sélections rapides, playlists et bibliothèque, ou apportez vos playlists Spotify. Les deux sont facultatifs et restent dans les réglages de V-Musik.",
+  "V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "V-Musik est l'onglet musique. Connectez votre compte YouTube Music pour retrouver vos sélections rapides, playlists, titres aimés et bibliothèque, ou importez vos playlists Spotify. Les deux sont facultatifs et restent dans les réglages de V-Musik.",
+  "Connect YouTube Music":
+      "Connecter YouTube Music",
 };

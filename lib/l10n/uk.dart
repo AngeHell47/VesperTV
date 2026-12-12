@@ -6076,4 +6076,8 @@ const Map<String, String> kUkStreams = {
       "Імпорт зі Stremio: увійдіть один раз, потім оберіть свої додатки.",
   "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
       "V-Musik — вкладка з музикою. Увійдіть, щоб мати власні швидкі добірки, плейлисти та бібліотеку, або перенесіть свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
+  "V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "V-Musik — вкладка з музикою. Під'єднайте свій обліковий запис YouTube Music, щоб перенести швидкі добірки, плейлисти, вподобане та бібліотеку, або імпортуйте свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
+  "Connect YouTube Music":
+      "Під'єднати YouTube Music",
 };

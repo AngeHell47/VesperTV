@@ -6258,4 +6258,8 @@ const Map<String, String> kPtStreams = {
       "Importar do Stremio: inicie sessão uma vez e escolha os seus add-ons.",
   "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
       "O V-Musik é o separador de música. Inicie sessão para as suas escolhas rápidas, listas e biblioteca, ou traga as suas listas do Spotify. Ambos são opcionais e ficam nas definições do V-Musik.",
+  "V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "O V-Musik é o separador de música. Ligue a sua conta do YouTube Music para trazer as suas escolhas rápidas, listas, gostos e biblioteca, ou importe as suas listas do Spotify. Ambos são opcionais e ficam nas definições do V-Musik.",
+  "Connect YouTube Music":
+      "Ligar o YouTube Music",
 };
