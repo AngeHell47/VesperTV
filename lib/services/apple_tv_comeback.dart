@@ -42,15 +42,39 @@ const appleTvRelaunchAfter = Duration(minutes: 15);
 class AppleTvComeback {
   AppleTvComeback._();
 
+  /// Settings > Playback > Live TV > Free the connection when you leave
+  /// (device-only, off; main.dart reads the setting through it). Android
+  /// lets go 2 min after Home (`PlaybackService._releaseWhileHidden`,
+  /// HVACMike); tvOS suspends the app within seconds, so a timer would
+  /// never run: Apple TV lets go as the app is hidden ([releasesOnHide]),
+  /// and coming back opens the channel at live as it always did here.
+  static bool Function() freeConnectionAway = () => false;
+
+  /// Hidden with a live channel playing: let go of its stream now? Not a
+  /// movie / episode (it stays paused where it was), catch-up, a channel
+  /// the viewer paused (Live pause keeps its copy) or picture in picture.
+  static bool releasesOnHide({
+    required bool enabled,
+    required bool live,
+    bool catchup = false,
+    bool pausedByViewer = false,
+    bool pip = false,
+  }) =>
+      enabled && live && !catchup && !pausedByViewer && !pip;
+
   /// Calls [onBack] with how long the app was hidden, each time it comes
-  /// back on screen. Null (nothing to dispose) off Apple TV. [enabled] is
-  /// for tests.
+  /// back on screen, and [onHidden] as it leaves. Null (nothing to dispose)
+  /// off Apple TV. [enabled] is for tests.
   static AppLifecycleListener? listen(void Function(Duration away) onBack,
-      {bool? enabled}) {
+      {VoidCallback? onHidden, bool? enabled}) {
     if (!(enabled ?? isAppleTv)) return null;
     DateTime? hiddenAt;
     return AppLifecycleListener(
-      onHide: () => hiddenAt ??= DateTime.now(),
+      onHide: () {
+        if (hiddenAt != null) return;
+        hiddenAt = DateTime.now();
+        onHidden?.call();
+      },
       onResume: () {
         final at = hiddenAt;
         hiddenAt = null;

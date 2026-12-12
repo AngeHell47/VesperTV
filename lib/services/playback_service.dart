@@ -2485,7 +2485,10 @@ class PlaybackService extends ChangeNotifier {
         ? ch.id
         : null;
     _hiddenRelease?.cancel();
-    _hiddenRelease = _liveWhenHidden == null
+    // Settings > Playback > Live TV > Free the connection when you leave
+    // (off by default, owner 2026-12-12: off, coming back after 2 min
+    // reloads the same player, a little quicker than a new one).
+    _hiddenRelease = _liveWhenHidden == null || !_storage.getFreeConnectionAway()
         ? null
         : Timer(LiveComeback.after, () => unawaited(_releaseWhileHidden()));
   }

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/live_comeback.dart';
 import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
@@ -94,9 +95,14 @@ void main() {
     late CuPlaylist playlist;
     late List<FakePlayer> players;
 
+    late CuStorage storage;
+
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      final storage = CuStorage();
+      // Settings > Playback > Live TV > Free the connection when you leave
+      // (off by default): on for these, one test below turns it off.
+      SharedPreferences.setMockInitialValues(
+          {AppConstants.keyFreeConnectionAway: true});
+      storage = CuStorage();
       await storage.init();
       playlist = CuPlaylist(storage);
       players = [];
@@ -215,6 +221,29 @@ void main() {
       expect(playback.controller, same(players.last));
       expect(players.last.value.isPlaying, isTrue);
       expect(playback.switching, isFalse);
+      expect(playback.currentChannel?.id, live.id);
+    });
+
+    cbTest('switch off (the default): kept while away, back = a reload',
+        (tester) async {
+      await storage.setFreeConnectionAway(false);
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      final before = players.length;
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(minutes: 3));
+      await tester.pump(const Duration(minutes: 3));
+      await settle(tester);
+      expect(playback.controller, same(first), reason: 'never let go');
+      expect(first.disposed, isFalse);
+      // Back after 3 min: the old reload at live, as before the switch.
+      await back(tester);
+      await settle(tester);
+      expect(players.length, greaterThanOrEqualTo(before));
+      expect(playback.controller, isNotNull);
+      expect(playback.controller!.value.isPlaying, isTrue);
       expect(playback.currentChannel?.id, live.id);
     });
 

@@ -145,7 +145,27 @@ class DesktopMiniPlayer {
   void _listenForComeback() {
     if (_comebackSet) return;
     _comebackSet = true;
-    _comeback ??= AppleTvComeback.listen(_onBackOnScreen);
+    _comeback ??= AppleTvComeback.listen(_onBackOnScreen, onHidden: _onHidden);
+  }
+
+  /// Apple TV, Settings > Free the connection when you leave: the live
+  /// preview lets go of its stream as the app is hidden; [_onBackOnScreen]
+  /// opens it again at live.
+  void _onHidden() {
+    final ch = channel.value;
+    final player = _player;
+    if (ch == null || player == null) return;
+    if (!AppleTvComeback.releasesOnHide(
+        enabled: AppleTvComeback.freeConnectionAway(),
+        live: ch.isLive,
+        catchup: _catchup != null)) {
+      return;
+    }
+    debugPrint('LiveComeback: left Apple TV with the preview ${ch.name} '
+        'playing, letting go of its stream now');
+    DesktopLiveRecovery.of(player).stop();
+    unawaited(player.stop());
+    unawaited(Tuliprox.instance.release(ch));
   }
 
   void _onBackOnScreen(Duration away) {

@@ -1183,7 +1183,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     Tuliprox.instance.eventNotice.addListener(_onTuliproxEvent);
     PlayingGame.changes.addListener(_onPlayingGameChanged);
     _onGameChannel();
-    _comeback = AppleTvComeback.listen(_onBackOnScreen);
+    _comeback =
+        AppleTvComeback.listen(_onBackOnScreen, onHidden: _onHiddenOnAppleTv);
     _armWatchTimer();
     _progress = DesktopVodProgress(context.read<StorageService>());
     _segments.addListener(_onSegmentsChanged);
@@ -2176,6 +2177,29 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// again at live. Not a channel the viewer paused, catch-up, PiP or a
   /// movie (it waits, paused, for Play).
   AppLifecycleListener? _comeback;
+
+  /// Apple TV, Settings > Free the connection when you leave: hidden with a
+  /// live channel playing, its stream goes now (the provider's connection
+  /// closes for another TV); [_onBackOnScreen] opens it again at live.
+  void _onHiddenOnAppleTv() {
+    if (!mounted) return;
+    if (!AppleTvComeback.releasesOnHide(
+        enabled: AppleTvComeback.freeConnectionAway(),
+        live: _isLive,
+        catchup: _inCatchup,
+        pausedByViewer: _livePausedAt != null,
+        pip: _inPip || _pipStarting)) {
+      return;
+    }
+    final channel = _currentChannel;
+    debugPrint('LiveComeback: left Apple TV with ${channel.name} playing, '
+        'letting go of its stream now (Free the connection when you leave)');
+    ++_openGeneration;
+    _liveScrub.cancel('left the app');
+    DesktopLiveRecovery.of(_player).stop();
+    unawaited(_player.stop());
+    unawaited(Tuliprox.instance.release(channel));
+  }
 
   void _onBackOnScreen(Duration away) {
     if (!mounted) return;
