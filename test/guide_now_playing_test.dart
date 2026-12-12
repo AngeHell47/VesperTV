@@ -158,9 +158,10 @@ class _Platform extends VideoPlayerPlatform {
 }
 
 /// "Now playing" in the Timeline guide (owner, 2026-12-10): the playing
-/// channel's column gets a faint fill and a bar; since 2026-12-11 its NOW
-/// PLAYING tag sits on that row's programme on now (in the column it ran
-/// over Logos only's logo).
+/// channel's column gets a faint fill (its bar went on 2026-12-11, Kal-el23:
+/// "it would look cleaner"); since 2026-12-11 its NOW PLAYING tag sits on
+/// that row's programme on now (in the column it ran over Logos only's
+/// logo).
 class _Playback extends PlaybackService {
   _Playback(super.storage, super.playlist);
 
@@ -192,6 +193,7 @@ void main() {
       bool compact = false,
       bool large = false,
       bool fullVideo = false,
+      int? transparency,
       Channel? playing,
       Size size = const Size(1280, 720)}) async {
     tester.view.physicalSize = size;
@@ -207,6 +209,7 @@ void main() {
     prefs.isTelevision = true;
     prefs.guideViewMode = 'timeline';
     prefs.guideFullVideo = fullVideo;
+    if (transparency != null) prefs.setGuideTransparency(transparency);
     if (logosOnly) prefs.setGuideLogosOnly(true);
     if (compact) prefs.setUiSize('compact');
     if (large) prefs.setUiSize('large');
@@ -411,5 +414,48 @@ void main() {
       expect(insideBlock(tester, tag(), 'No program data available'), isTrue);
       expect(tester.takeException(), isNull);
     }
+  });
+
+  /// The programme block's own box (rounded 6) around [label].
+  BoxDecoration boxOf(WidgetTester tester, String label) => tester
+      .widgetList<Container>(find.ancestor(
+          of: find.text(label), matching: find.byType(Container)))
+      .map((c) => c.decoration)
+      .whereType<BoxDecoration>()
+      .firstWhere((d) => d.borderRadius == BorderRadius.circular(6));
+
+  test('a programme on now keeps a dark box at any guide transparency', () {
+    // The original contrast at the default 45 %.
+    expect(guideNowFillAlpha(0.55), closeTo(0.45, 1e-9));
+    expect(guideNowFillAlpha(1), closeTo(0.45 / 0.55, 1e-9));
+    // 100 % used to clear it (0): the box vanished (Kal-el23, 2026-12-11).
+    expect(guideNowFillAlpha(0), guideNowFillFloor);
+    expect(guideNowFillAlpha(0.2), guideNowFillFloor);
+  });
+
+  for (final transparency in [45, 100]) {
+    testWidgets('full video at $transparency %: the show on now has its box',
+        (tester) async {
+      await pumpHome(tester, fullVideo: true, transparency: transparency);
+      final now = boxOf(tester, _onNowTitle).color!;
+      expect(now.a, greaterThanOrEqualTo(guideNowFillFloor - 1e-6));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the playing channel has no bar on its left edge',
+      (tester) async {
+    await pumpHome(tester, playing: _a);
+    final bars = tester
+        .widgetList<DecoratedBox>(find.ancestor(
+            of: find.text(_a.name), matching: find.byType(DecoratedBox)))
+        .map((d) => d.decoration)
+        .whereType<BoxDecoration>()
+        .where((d) =>
+            d.border is Border &&
+            (d.border! as Border).left.width > 0 &&
+            (d.border! as Border).top.width == 0);
+    expect(bars, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 }

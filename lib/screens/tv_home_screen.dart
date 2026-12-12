@@ -16112,8 +16112,8 @@ class _ChannelLabel extends StatelessWidget {
       channelId: channel.id,
       builder: (context, playing) => _content(context, playing));
 
-  /// [playing]: this channel is the one playing (see [_IfPlaying]): the
-  /// gold bar and fill. Its NOW PLAYING tag is on the programme row
+  /// [playing]: this channel is the one playing (see [_IfPlaying]): a
+  /// faint fill. Its NOW PLAYING tag is on the programme row
   /// ([_BlockNowPlaying]): in the column it ran over Logos only's logo.
   Widget _content(BuildContext context, bool playing) {
     final tag = playlistTag;
@@ -16189,14 +16189,14 @@ class _ChannelLabel extends StatelessWidget {
       ),
     );
     final scheme = Theme.of(context).colorScheme;
-    // The playing channel: a faint fill and a bar on the left edge. The
-    // amber "moving" outline stays outermost.
+    // The playing channel: a faint fill. No bar on its left edge any more
+    // (Kal-el23, 2026-12-11: "it would look cleaner"; the NOW PLAYING tag
+    // already marks the row). The amber "moving" outline stays outermost.
     final shown = !playing
         ? row
         : DecoratedBox(
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.12),
-              border: Border(left: BorderSide(color: scheme.primary, width: 3)),
             ),
             child: row,
           );
@@ -16843,6 +16843,20 @@ class _ProgramBlock extends StatefulWidget {
   State<_ProgramBlock> createState() => _ProgramBlockState();
 }
 
+/// Full-video guide: the dark fill of a programme on now at this guide
+/// opacity ([AppPreferences.guideOverlayOpacity]). The original cell
+/// contrast at 45 % transparency (0.45); from about 63 % on it stays a dark
+/// box ([guideNowFillFloor]) instead of fading to nothing at 100 %: the
+/// shows on now lost their box while the later ones kept theirs (Kal-el23,
+/// 2026-12-11).
+@visibleForTesting
+double guideNowFillAlpha(double overlayOpacity) =>
+    math.max(guideNowFillFloor, overlayOpacity * (0.45 / 0.55));
+
+/// The least dark fill a programme on now keeps (see [guideNowFillAlpha]).
+@visibleForTesting
+const double guideNowFillFloor = 0.3;
+
 class _ProgramBlockState extends State<_ProgramBlock> {
   String _spokenLabel() {
     final p = widget.program;
@@ -17035,13 +17049,11 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                                 ? (quiet ? FocusLook.tint : null)
                                 : widget.isNow
                                     ? (widget.translucent
-                                        // Preserve the original cell contrast at
-                                        // 45%, and clear its dark fill at 100%.
                                         ? Colors.black.withValues(
-                                            alpha: context
+                                            alpha: guideNowFillAlpha(
+                                                context
                                                     .read<AppPreferences>()
-                                                    .guideOverlayOpacity *
-                                                (0.45 / 0.55))
+                                                    .guideOverlayOpacity))
                                         : Colors.black87)
                                     : Colors.white.withValues(alpha: 0.06),
                             // Same real diagonal sheen as `_SelectableRow`'s own focus
