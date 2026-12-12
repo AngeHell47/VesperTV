@@ -250,6 +250,9 @@ const Map<String, String> kIt = {
   "Home": "Home",
   "Today's games": "Partite di oggi",
   "Recent channels": "Canali recenti",
+  "Recent recordings": "Registrazioni recenti",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Le tue ultime registrazioni in una fila della Home. OK ne riproduce una, tieni premuto OK per riprodurla o eliminarla. Solo per questo profilo.",
   "Favourite channels": "Canali preferiti",
   "New movies": "Nuovi film",
   "New TV shows": "Nuove serie",

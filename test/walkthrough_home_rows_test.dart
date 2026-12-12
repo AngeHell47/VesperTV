@@ -156,7 +156,9 @@ void main() {
     await tester.tap(inDialog('Done'));
     await tester.pumpAndSettle();
     final byHome = await savedRows();
-    expect(HomeRows.load(storage).hidden, {HomeRowKind.watchList});
+    // Recent recordings: off by default (2026-12-12).
+    expect(HomeRows.load(storage).hidden,
+        {HomeRowKind.watchList, HomeRowKind.recordings});
 
     // The same two rows on the walkthrough's page, from the same start.
     await tester.pumpWidget(const SizedBox.shrink());

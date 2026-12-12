@@ -31,6 +31,42 @@ import 'player_screen.dart';
 import '../widgets/ink_layer.dart';
 import '../utils/refined_finish.dart';
 
+/// OK on a recording (the Recordings tab, Home's Recent recordings): one
+/// still recording plays live from the recorder's tap, a finished one from
+/// its file. False = nothing to play (the caller shows its menu).
+Future<bool> playRecording(BuildContext context, RecordingEntry r) async {
+  if (r.state == RecState.recording) {
+    // Live, from the recorder's tap (PlaybackService.openUrlFor).
+    await _pushRecording(context, recordingLiveChannel(r));
+    return true;
+  }
+  if (r.playable) {
+    await _pushRecording(context, RecordingService.instance.channelFor(r));
+    return true;
+  }
+  return false;
+}
+
+/// The channel a recording in progress records (Watch live).
+Channel recordingLiveChannel(RecordingEntry r) {
+  final i = r.channelId.indexOf('::');
+  return Channel(
+    id: r.channelId,
+    rawId: i < 0 ? r.channelId : r.channelId.substring(i + 2),
+    playlistId: r.playlistId,
+    name: r.channelName,
+    group: r.league,
+    url: r.url,
+    logoUrl: r.channelLogo,
+  );
+}
+
+Future<void> _pushRecording(BuildContext context, Channel c) =>
+    RecordingService.supported
+        ? Navigator.of(context)
+            .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: c)))
+        : playDownloadChannel(context, c);
+
 /// The Recordings tab (Android): what's recording or downloading, what's
 /// scheduled, and what's been recorded or downloaded. Apple TV and other
 /// devices that neither record nor download
@@ -224,31 +260,12 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     if (r.isDownload) {
       return r.complete ? playDownload(context, r) : downloadMenu(context, r);
     }
-    if (r.state == RecState.recording) {
-      // Live, from the recorder's tap (PlaybackService.openUrlFor).
-      return _push(_liveChannel(r));
-    }
-    if (r.playable) return _push(_service.channelFor(r));
-    return _menu(r);
+    if (!await playRecording(context, r) && mounted) await _menu(r);
   }
 
-  Channel _liveChannel(RecordingEntry r) {
-    final i = r.channelId.indexOf('::');
-    return Channel(
-      id: r.channelId,
-      rawId: i < 0 ? r.channelId : r.channelId.substring(i + 2),
-      playlistId: r.playlistId,
-      name: r.channelName,
-      group: r.league,
-      url: r.url,
-      logoUrl: r.channelLogo,
-    );
-  }
+  Channel _liveChannel(RecordingEntry r) => recordingLiveChannel(r);
 
-  Future<void> _push(Channel c) => RecordingService.supported
-      ? Navigator.of(context)
-          .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: c)))
-      : playDownloadChannel(context, c);
+  Future<void> _push(Channel c) => _pushRecording(context, c);
 
   Future<void> _menu(RecordingEntry r) async {
     if (r.isDownload) return downloadMenu(context, r);

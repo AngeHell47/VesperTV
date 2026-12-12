@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'recording_service.dart';
 import 'storage_service.dart';
 
 /// The Home page's rows, in the order a new viewer gets them.
@@ -16,6 +17,12 @@ enum HomeRowKind {
   hubContinue('hub_continue', 'Continue Watching · Media Hub'),
   watchList('watchlist', 'Watch list'),
   recentChannels('recent', 'Recent channels'),
+
+  /// This device's finished recordings, newest first (owner, 2026-12-12:
+  /// "an option in the Home settings to show recent recordings"). Off by
+  /// default for everyone, and only where VesperTV records (Android:
+  /// [HomeRows.recordingsHere]).
+  recordings('recordings', 'Recent recordings'),
   favourites('favourites', 'Favourite channels'),
   newMovies('new_movies', 'New movies'),
   newShows('new_shows', 'New TV shows'),
@@ -42,7 +49,8 @@ enum HomeRowKind {
 /// New episodes row (`new_episodes`) is dropped: a new episode is a NEW tag
 /// on Continue Watching now (owner, 2026-11-25). The Media Hub's Continue
 /// Watching, part of Continue Watching until 2026-12-06, comes in right under
-/// it, hidden when Continue Watching was.
+/// it, hidden when Continue Watching was. Recent recordings comes in hidden
+/// (off by default), after Recent channels.
 class HomeRows {
   HomeRows(this.order, this.hidden);
 
@@ -54,8 +62,23 @@ class HomeRows {
   /// instead of keeping, and later saving, its old list.
   static final editedElsewhere = ValueNotifier<int>(0);
 
-  List<HomeRowKind> get visible => [
+  /// Recordings are made here (Android): else the Recent recordings row is
+  /// never shown nor offered (its saved choice is kept).
+  static bool get recordingsHere =>
+      debugRecordingsHere ?? RecordingService.supported;
+
+  /// Tests: [recordingsHere] on any host.
+  @visibleForTesting
+  static bool? debugRecordingsHere;
+
+  /// The rows this device can show, shown or hidden (the row editors).
+  List<HomeRowKind> get offered => [
         for (final k in order)
+          if (k != HomeRowKind.recordings || recordingsHere) k
+      ];
+
+  List<HomeRowKind> get visible => [
+        for (final k in offered)
           if (!hidden.contains(k)) k
       ];
 
@@ -74,7 +97,13 @@ class HomeRows {
       if (order.contains(k)) continue;
       final cw = order.indexOf(HomeRowKind.continueWatching);
       final hc = order.indexOf(HomeRowKind.hubContinue);
-      if (k == HomeRowKind.hubContinue && cw >= 0) {
+      if (k == HomeRowKind.recordings) {
+        // Off by default (owner, 2026-12-12): in, hidden, after Recent
+        // channels (else at the end).
+        final rc = order.indexOf(HomeRowKind.recentChannels);
+        rc >= 0 ? order.insert(rc + 1, k) : order.add(k);
+        hidden.add(k);
+      } else if (k == HomeRowKind.hubContinue && cw >= 0) {
         // Was part of Continue Watching: right under it, and hidden when
         // the viewer had hidden that row (it showed these titles too).
         order.insert(cw + 1, k);

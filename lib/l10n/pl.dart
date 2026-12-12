@@ -240,6 +240,9 @@ const Map<String, String> kPl = {
   "Home": "Start",
   "Today's games": "Dzisiejsze mecze",
   "Recent channels": "Ostatnie kanały",
+  "Recent recordings": "Ostatnie nagrania",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Twoje najnowsze nagrania w rzędzie na stronie głównej. OK odtwarza nagranie, przytrzymaj OK, aby je odtworzyć lub usunąć. Tylko dla tego profilu.",
   "Favourite channels": "Ulubione kanały",
   "New movies": "Nowe filmy",
   "New TV shows": "Nowe seriale",

@@ -251,6 +251,9 @@ const Map<String, String> kFr = {
   "Home": "Accueil",
   "Today's games": "Matchs du jour",
   "Recent channels": "Chaînes récentes",
+  "Recent recordings": "Enregistrements récents",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Vos derniers enregistrements dans une rangée à l'Accueil. OK en lit un, maintenez OK pour le lire ou le supprimer. Pour ce profil seulement.",
   "Favourite channels": "Chaînes favorites",
   "New movies": "Nouveaux films",
   "New TV shows": "Nouvelles séries",

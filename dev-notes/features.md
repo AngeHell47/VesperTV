@@ -1610,6 +1610,22 @@ per viewer `vesper_home_continue_apart`, off; AI settings key `home_continue_row
   to the next unfinished episode after the last finished one and drops a show only when every known episode is done:
   no change there. test/home_continue_split_test.dart (+1; fails with the old skip).
 
+## Home: Recent recordings (2026-12-12, Claude, `claude/home-recordings`)
+Owner: "Also add an option in the Home settings to show recent recordings". `HomeRowKind.recordings` (id `recordings`,
+never rename) after Recent channels, **off by default**: `HomeRows.parse` adds a missing `recordings` id hidden (other new
+rows come in shown). Settings > Appearance > Home > **Recent recordings** = that row's show switch (saves `HomeRows`,
+bumps `HomeRows.editedElsewhere` so an open Home reloads); Home's Edit Home rows and the walkthrough's Home rows page list
+it too (`HomeRows.offered`). Only where VesperTV records (`HomeRows.recordingsHere` = `RecordingService.supported`,
+Android): elsewhere the row is never offered nor shown (`visible` / `offered` leave it out), its saved choice is kept.
+Row = `RecordingService.recentForHome`: recordings, not downloads, finished with something recorded (`playable`) or still
+recording (a REC pill), newest first by start, 20 max; scheduled / waiting / missed / empty failures never; none = no
+row. Cards: `_RecordingCardFace` (a game: both teams' logos + "vs", never the score; golf / racing: the event; a channel:
+its logo + the programme). OK = `playRecording` (recordings_screen.dart, shared with the Recordings tab: a recording in
+progress plays live from the recorder's tap, a finished one its file). Hold OK = Play first, then Delete recording (not
+while recording; the menu entry is the confirm, as in the Recordings tab), then the row's usual entries. Home listens to
+`RecordingService` and reloads only when the listed ids / states change (the recorder notifies every few seconds).
+Tests: home_rows_test (+4, 6 expectations updated), home_recordings_row_test (8). Not checked on a box.
+
 ## Trakt / Simkl: paused movies in Continue Watching (2026-12-08, Claude, `claude/trakt-paused-movies`)
 cillfog + Critical (Discord): a movie paused on the phone never reached the TV; Trakt's Continue watching had no movies
 paused in VesperTV. Three parts:

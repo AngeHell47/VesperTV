@@ -235,6 +235,9 @@ const Map<String, String> kDe = {
   "Home": "Start",
   "Today's games": "Heutige Spiele",
   "Recent channels": "Zuletzt gesehene Sender",
+  "Recent recordings": "Letzte Aufnahmen",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Deine letzten Aufnahmen in einer Reihe auf der Startseite. OK spielt eine ab, OK gedrückt halten zum Abspielen oder Löschen. Nur für dieses Profil.",
   "Favourite channels": "Lieblingssender",
   "New movies": "Neue Filme",
   "New TV shows": "Neue Serien",
