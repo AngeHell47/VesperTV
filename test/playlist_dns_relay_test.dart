@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/services/mpv_tls_fallback.dart';
 import 'package:nox_iptv/services/playlist_dns.dart';
 import 'package:nox_iptv/services/playlist_dns_relay.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -318,5 +319,43 @@ void main() {
         out,
         '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI="R[https://h.test/x/a/en.m3u8]"\n'
         '\nR[https://h.test/x/y/v/1.m3u8]\n');
+  });
+
+  group("mpv's TLS failed on the server (MpvTlsFallback, GitHub #28)", () {
+    setUp(() => MpvTlsFallback.debugSupported = true);
+    tearDown(MpvTlsFallback.debugReset);
+
+    test(
+        'a noted server: mpv opens through the relay, system DNS, bytes '
+        'intact; AetherEngine and other servers open directly', () async {
+      // Not a playlist DNS case: the relay serves only the TLS fallback.
+      relay.debugUsed = false;
+      final url = 'http://127.0.0.1:$port/live/u/p/1.ts';
+      expect(await relay.urlFor(channel(url), url, mpv: true), url,
+          reason: 'not noted yet');
+      expect(MpvTlsFallback.note(Uri.parse(url), status: 200, what: 'One'),
+          isTrue);
+      final open = await relay.urlFor(channel(url), url, mpv: true);
+      expect(open, startsWith('http://127.0.0.1:'));
+      expect(open, isNot(url));
+      expect(open, endsWith('/1.ts'));
+      final (status, _, body) = await play(open);
+      expect(status, 200);
+      expect(body, ts);
+      // AetherEngine does its own TLS (Apple's).
+      expect(await relay.urlFor(channel(url), url), url);
+      final other = 'http://localhost:$port/live/u/p/1.ts';
+      expect(await relay.urlFor(channel(other), other, mpv: true), other);
+    });
+
+    test('Media Hub / recordings never go through it', () async {
+      final url = 'http://127.0.0.1:$port/live/u/p/1.ts';
+      MpvTlsFallback.note(Uri.parse(url), status: 200, what: 'One');
+      expect(
+          await relay.urlFor(channel(url, rawId: 'hublive_1'), url, mpv: true),
+          url);
+      expect(await relay.urlFor(channel(url, playlistId: ''), url, mpv: true),
+          url);
+    });
   });
 }

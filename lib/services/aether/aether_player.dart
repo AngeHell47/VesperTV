@@ -156,6 +156,7 @@ class AetherPlayer extends PlatformPlayer {
             media.start == null ? null : media.start!.inMilliseconds / 1000.0,
         'live': options['live'] == true,
         'dvr': (options['dvrSeconds'] as num?)?.toDouble(),
+        'liveCushion': (options['liveCushionSeconds'] as num?)?.toDouble(),
         'autoplay': play,
         'audioLanguages': options['audioLanguages'] ?? const <String>[],
         'audioDelay': (options['audioDelaySeconds'] as num?)?.toDouble(),

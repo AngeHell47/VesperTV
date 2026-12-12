@@ -20,6 +20,7 @@ import 'services/music/music_player.dart';
 import 'services/music/music_remote_keys.dart';
 import 'services/music/music_server_catalog.dart';
 import 'services/music_server/music_server.dart';
+import 'services/mpv_tls_fallback.dart';
 import 'services/youtube_streams.dart';
 import 'services/music/music_sound.dart';
 import 'services/music/ytm_account.dart';
@@ -32,6 +33,7 @@ import 'screens/music/music_settings_screen.dart';
 import 'screens/catalog_sync_prompt_screen.dart';
 import 'screens/catalog_sync_screen.dart';
 import 'screens/desktop_player_screen.dart';
+import 'services/aether/hdr_streams.dart' show AtmosTitles, HdrChannels;
 import 'services/aether/player_engine.dart';
 import 'services/desktop_mini_player.dart';
 import 'services/desktop_tray.dart';
@@ -1287,6 +1289,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       Real4kChannels.init(_storage);
       // Apple TV: Free the connection when you leave (read at each hide).
       AppleTvComeback.freeConnectionAway = _storage.getFreeConnectionAway;
+      HdrChannels.init(_storage);
+      AtmosTitles.init(_storage);
+      MpvTlsFallback.init(_storage);
       // Where catch-up programmes were left (per viewer).
       CatchupResume.init(_storage);
       ArchiveReadyWatch.instance.init(_storage);

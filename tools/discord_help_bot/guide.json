@@ -1915,7 +1915,7 @@
     "id": "14b8c614e3eee0b3",
     "category": "Recordings",
     "title": "Dolby Vision, HDR and Atmos with AetherEngine",
-    "answer": "On Apple TV, iPhone and iPad with tvOS / iOS 18 or newer, full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode, and Dolby Atmos reaches your receiver. Automatic (the default) plays a stream it can't open with mpv instead; AetherEngine never switches (to try it out); mpv is the player VesperTV always had. The guide's preview, the mini player and Multiview always use mpv, and older systems keep mpv.",
+    "answer": "On Apple TV, iPhone and iPad with tvOS / iOS 18 or newer, AetherEngine plays through Apple's own video player: Dolby Vision and HDR switch the TV's mode, and Dolby Atmos with height reaches your receiver. Automatic (the default) keeps full screen on mpv, on the preview's own stream (no reconnect), and uses AetherEngine for Dolby Vision and HDR, and for Dolby Atmos or TrueHD that a title's tags or name announce; a channel or film that played that way once opens with AetherEngine straight away, a stream AetherEngine can't open plays with mpv, and one mpv can't open plays with AetherEngine. AetherEngine plays every full screen and never switches (choose it for Atmos that nothing announces); mpv is the player VesperTV always had. The guide's preview, the mini player and Multiview always use mpv, and older systems keep mpv.",
     "controls": "Settings → Playback → Video player APPLE TV · IPHONE",
     "url": "https://vespertv.app/remote.html#Recordings"
   },

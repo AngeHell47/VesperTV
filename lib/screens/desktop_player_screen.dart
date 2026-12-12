@@ -51,6 +51,8 @@ import '../widgets/player_side_panel.dart';
 import '../widgets/desktop_audio_button.dart';
 import '../services/desktop_catchup.dart';
 import '../services/aether/aether_player.dart';
+import '../services/aether/hdr_streams.dart';
+import '../services/mpv_tls_fallback.dart';
 import '../services/aether/player_engine.dart';
 import '../services/desktop_timeshift.dart';
 import '../services/live_timeshift.dart';
@@ -59,6 +61,7 @@ import '../utils/time_format.dart';
 import '../utils/data_overlay_options.dart';
 import '../widgets/desktop_data_pool_card.dart';
 import '../widgets/aether_video.dart';
+import '../widgets/engine_switch_cover.dart';
 import '../widgets/radio_screen.dart' show DesktopRadioLayer;
 import '../widgets/desktop_quality_badges.dart';
 import '../widgets/fitted_picture_box.dart';
@@ -242,6 +245,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   VoidCallback? _aetherInfoOff;
   String? _aetherMeasured;
   bool _switchingEngine = false;
+
+  /// mpv couldn't open a link this run ([PlayerEngine.mpvFailures]): the
+  /// full screen on it goes to AetherEngine.
+  StreamSubscription<String>? _mpvFailuresSub;
+
+  /// The open whose mpv picture was checked for DV / HDR ([_checkHdr]).
+  String? _hdrChecked;
+
+  /// mpv handed the stream to AetherEngine in this screen: the channel's
+  /// logo + a spinner over the black until AetherEngine's first picture
+  /// (owner's "2", 2026-12-12).
+  bool _aetherCover = false;
   late Channel _currentChannel;
   bool _controlsVisible = true;
 
@@ -1188,6 +1203,20 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _onGameChannel();
     _comeback =
         AppleTvComeback.listen(_onBackOnScreen, onHidden: _onHiddenOnAppleTv);
+    MpvTlsFallback.added.addListener(_onTlsServerNoted);
+    _mpvFailuresSub = PlayerEngine.mpvFailures.listen((key) {
+      final channel = _currentChannel;
+      if (!mounted ||
+          isAetherPlayer(_player) ||
+          _inCatchup ||
+          _inPip ||
+          channel.transientPlayback ||
+          !PlayerEngine.isKeyOf(channel, key)) {
+        return;
+      }
+      final decision = PlayerEngine.decide(channel);
+      if (decision.aether) unawaited(_useAether(decision.why));
+    });
     _armWatchTimer();
     _progress = DesktopVodProgress(context.read<StorageService>());
     _segments.addListener(_onSegmentsChanged);
@@ -1199,20 +1228,32 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     // A catch-up from the guide's preview comes with its session.
     final takenCatchup =
         taken == null ? null : DesktopMiniPlayer.instance.claimCatchup(taken);
-    // AetherEngine for every full screen it plays (owner, 2026-12-03: "aether
-    // should be used in every fullscreen when selected"): the guide's or
-    // Home's live preview (mpv) lets its stream go and this screen opens the
-    // channel with AetherEngine. Back reopens the preview with mpv
-    // ([_handleBack]). A catch-up taken from the preview stays on mpv.
-    final aetherInstead = taken != null &&
+    // The guide's or Home's live preview (mpv) goes full screen as it is
+    // (same stream, no second connection: owner's wife's iPhone and
+    // Binary01, 2026-12-12, black while it reconnected), unless the stream
+    // needs AetherEngine (PlayerEngine.decide: Automatic = DV / HDR known
+    // before opening, else mpv decodes it and [_checkHdr] switches; the
+    // AetherEngine choice = every full screen). Then the preview lets its
+    // stream go and this screen opens it with AetherEngine; Back reopens
+    // the preview with mpv ([_handleBack]). A catch-up taken from the
+    // preview stays on mpv.
+    final fromPreview = taken != null &&
         takenCatchup == null &&
         _currentChannel.isLive &&
-        !_currentChannel.transientPlayback &&
-        PlayerEngine.useAetherFor(_currentChannel);
+        !_currentChannel.transientPlayback;
+    final decision = fromPreview
+        ? PlayerEngine.decide(_currentChannel, fromPreview: true)
+        : null;
+    final aetherInstead = decision?.aether ?? false;
+    if (decision != null && !aetherInstead) {
+      debugPrint('PlayerEngine: ${_currentChannel.name}: full screen stays '
+          'on the preview\'s mpv ($decision)');
+    }
     Future<void> previewLetGo = Future<void>.value();
-    if (aetherInstead) {
+    if (aetherInstead && taken != null) {
+      _aetherCover = true;
       debugPrint('PlayerEngine: ${_currentChannel.name}: the preview (mpv) '
-          'lets go, full screen opens it with AetherEngine');
+          'lets go, full screen -> AetherEngine (${decision!.why})');
       DesktopTimeshift.release(taken);
       previewLetGo = DesktopLiveRecovery.disposePlayerAndWait(taken)
           .timeout(const Duration(seconds: 3), onTimeout: () {})
@@ -1242,22 +1283,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       // Settings > Playback > Video player allows it (PlayerEngine).
       _player = newDesktopPlayer(bigCache: true, aetherFor: _currentChannel);
       _followSpeed();
-      // Best-effort mpv/ffmpeg-level reconnect tuning for a live,
-      // non-seekable TS stream — reconnect_streamed=1 is necessary for
-      // mpv to even attempt recovering a genuinely dropped/reset read
-      // (confirmed via log as `ffmpeg: tcp: ffurl_read returned -138` on
-      // one specific provider), and rw_timeout bounds any single blocked
-      // read/write (including a Range-reconnect attempt hanging forever
-      // on a server that doesn't support it — the *original* bug this
-      // property set replaces a plain reconnect_streamed=0 workaround
-      // for) to a fixed ceiling instead of hanging indefinitely.
-      //
-      // This alone isn't fully reliable, though — confirmed directly: a
-      // clean `lavf: EOF reached` with no reconnect attempt logged
-      // afterward at all, despite reconnect_at_eof=1 being set, meaning
-      // mpv doesn't catch every way a live stream can end up here. The
-      // real safety net is _completedSubscription below, which reacts at
-      // the app level instead of depending on mpv's own reconnect logic.
+      // mpv's stream options (desktopLavfOptions). Its http reconnect /
+      // rw_timeout options don't reach the connection (mpv opens http
+      // itself; measured 2026-12-12, see desktopLavfOptions): a dropped
+      // live stream ends and DesktopLiveRecovery opens it again (the
+      // completed / stall watch below), which also skips the seconds the
+      // provider resends instead of showing them twice.
       configureDesktopStreamPlayer(_player, 'player');
       _videoController = desktopVideoController(_player, tag: 'full screen');
       // The volume / mute set last time (a handed-over mini player
@@ -1344,6 +1375,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       if (height != null && _tvError != null && mounted) {
         setState(() => _tvError = null);
       }
+      if (height != null) _checkHdr();
       if (!_isLive || height == null) return;
       Real4kChannels.record(
           _currentChannel.id, _player.state.width ?? 0, height);
@@ -1370,8 +1402,79 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (aether != null) {
       void onInfo() => _noteAetherMeasure(aether);
       aether.info.addListener(onInfo);
-      _aetherInfoOff = () => aether.info.removeListener(onInfo);
+      // Atmos tracks: this title opens on AetherEngine next time too.
+      final atmos = _player.stream.tracks.listen((_) {
+        final channel = _currentChannel;
+        if (aether.atmosTracks.isNotEmpty && !channel.transientPlayback) {
+          AtmosTitles.record(channel.id);
+        }
+      });
+      _aetherInfoOff = () {
+        aether.info.removeListener(onInfo);
+        unawaited(atmos.cancel());
+      };
+    } else if (_player.state.height != null) {
+      // The preview's stream already shows a picture (no new height event).
+      _checkHdr();
     }
+  }
+
+  /// A server mpv's TLS can't reach was just noted ([MpvTlsFallback]): a
+  /// movie / episode on it that never showed a picture opens again,
+  /// through the relay now. Live channels reconnect by themselves.
+  void _onTlsServerNoted() {
+    if (!mounted || isAetherPlayer(_player) || _isLive || _inPip) return;
+    final uri = Uri.tryParse(_currentChannel.url);
+    if (uri == null || !MpvTlsFallback.covers(uri)) return;
+    if (_player.state.height != null) return;
+    debugPrint('MpvTls: ${_currentChannel.name} opens again through the '
+        'relay');
+    final at = _player.state.position;
+    unawaited(
+        _openMedia(_currentChannel, start: at > Duration.zero ? at : null));
+  }
+
+  /// Automatic engine, mpv full screen: once per open, what mpv decoded.
+  /// DV / HDR = AetherEngine takes over (once; the channel is remembered,
+  /// so next time it opens there straight away: [HdrChannels]); SDR =
+  /// stays. Not for catch-up, trailers or picture-in-picture.
+  void _checkHdr() {
+    if (isAetherPlayer(_player) || _switchingEngine || _inPip || !mounted) {
+      return;
+    }
+    final channel = _currentChannel;
+    if (channel.transientPlayback || _inCatchup) return;
+    final key = '$_openGeneration|${channel.id}|${identityHashCode(_player)}';
+    if (_hdrChecked == key) return;
+    _hdrChecked = key;
+    final player = _player;
+    unawaited(() async {
+      MpvVideoFacts? facts;
+      // The picture's parameters can come a moment after its size.
+      for (var i = 0; i < 4; i++) {
+        facts = await MpvVideoFacts.read(player);
+        if (facts != null && facts.range != StreamRange.unknown) break;
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        if (!mounted || _player != player || _hdrChecked != key) return;
+      }
+      if (facts == null || !mounted || _player != player) return;
+      if (_hdrChecked != key || _currentChannel.id != channel.id) return;
+      final range = facts.range;
+      if (PlayerEngine.aetherAvailable) {
+        HdrChannels.record(channel.id, range);
+        // TrueHD: next time it opens on AetherEngine (no switch now: a
+        // second open just for the sound).
+        if (facts.audioCodec.toLowerCase().startsWith('truehd')) {
+          AtmosTitles.record(channel.id);
+        }
+      }
+      if (PlayerEngine.switchOnFacts(channel, range)) {
+        await _useAether(facts.describe());
+      } else if (PlayerEngine.aetherAvailable) {
+        debugPrint('PlayerEngine: ${channel.name}: full screen stays on mpv '
+            '(${facts.describe()})');
+      }
+    }());
   }
 
   /// What a live channel really plays at on AetherEngine (size, frame
@@ -1381,6 +1484,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   void _noteAetherMeasure(AetherPlayer aether) {
     final v = aether.info.value;
     final h = v?.height;
+    if (v != null && h != null && !_currentChannel.transientPlayback) {
+      HdrChannels.record(_currentChannel.id, rangeFromAether(v.sourceFormat));
+    }
     if (v == null || h == null || h < 240 || !mounted) return;
     if (!_isLive || _inCatchup) return;
     final channel = _currentChannel;
@@ -1411,6 +1517,53 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _errorSubscription = null;
     _upNextSubscription = null;
     _aetherFailures = null;
+  }
+
+  /// mpv gives way to AetherEngine in this screen, at the same place (a
+  /// movie) or live: Automatic when the stream turned out DV / HDR
+  /// ([_checkHdr]) or a zap to one known to be ([_openMedia]). The mpv
+  /// player lets go of the stream first (one connection).
+  Future<void> _useAether(String why, {Channel? open, Duration? start}) async {
+    if (_switchingEngine || !mounted || isAetherPlayer(_player) || _inPip) {
+      return;
+    }
+    _switchingEngine = true;
+    final channel = open ?? _currentChannel;
+    final old = _player;
+    final at = start ??
+        (!channel.isLive && old.state.position > Duration.zero
+            ? old.state.position
+            : null);
+    debugPrint('PlayerEngine: ${channel.name}: full screen -> AetherEngine '
+        '($why)');
+    ++_openGeneration;
+    _timeshift.state.removeListener(_onTimeshiftChanged);
+    await _stopListeningToPlayer();
+    DesktopTimeshift.release(old);
+    DesktopLiveRecovery.of(old).stop();
+    await DesktopLiveRecovery.disposePlayerAndWait(old)
+        .timeout(const Duration(seconds: 3), onTimeout: () {})
+        .catchError((Object _) {});
+    if (!mounted) {
+      _switchingEngine = false;
+      return;
+    }
+    // Decides again (a change in Settings meanwhile gives mpv back).
+    final created = newDesktopPlayer(bigCache: true, aetherFor: channel);
+    configureDesktopStreamPlayer(created, 'player');
+    final storage = context.read<StorageService>();
+    setState(() {
+      _aetherCover = isAetherPlayer(created);
+      _player = created;
+      _videoController = desktopVideoController(created, tag: 'full screen');
+    });
+    _followSpeed();
+    unawaited(_player
+        .setVolume(storage.getDesktopMuted() ? 0 : storage.getDesktopVolume()));
+    _timeshift.state.addListener(_onTimeshiftChanged);
+    _listenToPlayer();
+    _switchingEngine = false;
+    await _openMedia(channel, start: at);
   }
 
   /// The AetherEngine player gives way to a new mpv player in this screen,
@@ -1634,6 +1787,17 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               player: aether,
               fit: fit,
               why: _isLive ? 'full screen, live' : 'full screen'),
+          // mpv handed the stream over: the logo + a spinner, not black,
+          // until AetherEngine's first picture.
+          if (_aetherCover)
+            Positioned.fill(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: aether.firstFrame,
+                builder: (context, shown, _) => shown
+                    ? const SizedBox.shrink()
+                    : EngineSwitchCover(channel: _currentChannel),
+              ),
+            ),
           // Radio channels: logo, name and guide (mpv's is in PlaneVideo).
           Positioned.fill(
               child: DesktopRadioLayer(player: _player, full: true)),
@@ -1879,6 +2043,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         !PlayerEngine.useAetherFor(channel)) {
       return _useMpv('is not for AetherEngine', open: channel, start: start);
     }
+    // A zap (or the next episode) to a stream known to need AetherEngine.
+    if (!isAetherPlayer(_player) &&
+        !_switchingEngine &&
+        !_inPip &&
+        !channel.transientPlayback &&
+        PlayerEngine.useAetherFor(channel)) {
+      return _useAether(PlayerEngine.decide(channel).why,
+          open: channel, start: start);
+    }
     final generation = ++_openGeneration;
     _progressReady = false;
     bool current() =>
@@ -1991,6 +2164,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     BoxInUse.playerScreens--;
     if (isAppleTv) GlassBlur.videoScreenClosed();
     _comeback?.dispose();
+    unawaited(_mpvFailuresSub?.cancel());
+    MpvTlsFallback.added.removeListener(_onTlsServerNoted);
     _endArrowHold();
     Tuliprox.instance.fallbackNotice.removeListener(_onTuliproxFallback);
     Tuliprox.instance.eventNotice.removeListener(_onTuliproxEvent);

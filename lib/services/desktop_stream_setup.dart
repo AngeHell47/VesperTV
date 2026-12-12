@@ -16,6 +16,7 @@ import 'apple_tv_render_size.dart';
 import 'apple_tv_video_plane.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
+import 'mpv_tls_fallback.dart';
 import 'stream_open_check.dart';
 import 'subtitle_delay.dart';
 import 'live_stream_format.dart';
@@ -383,7 +384,32 @@ void configureDesktopStreamPlayer(Player player, String tag) {
     // mpv names no HTTP status: ask the provider what it answered
     // (LOG-NSNXPY, StreamOpenCheck).
     if (e.startsWith('Failed to open')) {
-      unawaited(StreamOpenCheck.afterFailedOpen(player, tag));
+      final opened = StreamOpenCheck.openedOf(player);
+      final tls = _tlsStates[player];
+      unawaited(StreamOpenCheck.afterFailedOpen(player, tag).then((answer) {
+        final channel = _openedChannels[player];
+        final status = answer?.status;
+        if (status == null || status >= 400 || isAetherPlayer(player)) return;
+        // mpv's own TLS (mbedTLS) and an https server it can't talk to:
+        // the relay first (MpvTlsFallback, GitHub #28).
+        final step = mpvFailureStep(
+            tlsSupported: MpvTlsFallback.supported,
+            https: opened?.uri.isScheme('https') ?? false,
+            tlsLogged: tls?.logged ?? false,
+            viaRelay: tls?.viaRelay ?? false);
+        if (step == MpvFailureStep.relay && opened != null) {
+          MpvTlsFallback.note(opened.uri,
+              status: status,
+              what: "the server of ${channel?.name ?? 'a stream'}");
+          return;
+        }
+        // The provider sends it, mpv can't open it (even through the
+        // relay): Automatic plays it full screen with AetherEngine
+        // (PlayerEngine.noteMpvFailed).
+        if (channel != null && PlayerEngine.aetherAvailable) {
+          PlayerEngine.noteMpvFailed(channel);
+        }
+      }));
     }
   });
   String? lastWarning;
@@ -391,6 +417,15 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   String? lastError;
   var lastErrorAt = DateTime(0);
   player.stream.log.listen((log) {
+    // ffmpeg's TLS failing (mbedTLS): the provider is asked once per open;
+    // answered = its server goes through the relay (MpvTlsFallback).
+    if (MpvTlsFallback.isTlsTrouble(log.prefix, log.text)) {
+      final state = _tlsStates[player];
+      if (state != null && !state.logged) {
+        state.logged = true;
+        if (!state.viaRelay) unawaited(_askAfterTls(player));
+      }
+    }
     if (log.level == 'error' || log.level == 'fatal') {
       // The same line again within 1 s once is enough (a copy file that
       // can't be written fails on every packet).
@@ -420,11 +455,66 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   });
 }
 
+/// What [openDesktopStream] did with an mpv player's current link: through
+/// the relay or not, and whether ffmpeg's TLS failed on it.
+class _TlsState {
+  _TlsState(this.viaRelay);
+  final bool viaRelay;
+  bool logged = false;
+}
+
+final _tlsStates = Expando<_TlsState>('desktopTlsState');
+
+/// After ffmpeg's TLS failed: the app's own request to the same link.
+Future<void> _askAfterTls(Player player) async {
+  final opened = StreamOpenCheck.openedOf(player);
+  if (opened == null) return;
+  final answer = await StreamOpenCheck.ask(opened.uri, opened.headers);
+  final channel = _openedChannels[player];
+  MpvTlsFallback.note(opened.uri,
+      status: answer.status,
+      what: "the server of ${channel?.name ?? 'a stream'}");
+}
+
+/// After mpv's "Failed to open" a link its provider answers.
+enum MpvFailureStep {
+  /// Again through the app's relay (Dart does the TLS).
+  relay,
+
+  /// Automatic: AetherEngine for its full screen.
+  aether,
+}
+
+/// [MpvFailureStep] for a link mpv couldn't open while the provider
+/// answers it: an https link (or a TLS failure logged on it) not yet
+/// through the relay goes there first; anything else, or the relay failing
+/// too, = AetherEngine.
+@visibleForTesting
+MpvFailureStep mpvFailureStep({
+  required bool tlsSupported,
+  required bool https,
+  required bool tlsLogged,
+  required bool viaRelay,
+}) =>
+    tlsSupported && !viaRelay && (https || tlsLogged)
+        ? MpvFailureStep.relay
+        : MpvFailureStep.aether;
+
 /// ffmpeg options for every desktop / iPhone stream (mpv's
-/// `demuxer-lavf-o`). See DesktopPlayerScreen.initState for the reconnect
-/// story. rw_timeout 30 s (was 15): some IPTV servers send live .ts in
-/// bursts with 3-9.5 s gaps on a healthy line; Android's 8 s timeout
-/// reconnected on them and replayed the start burst (8125351).
+/// `demuxer-lavf-o`). The http ones (reconnect*, rw_timeout) never reach
+/// the connection: mpv opens http itself (stream_lavf, `stream-lavf-o`),
+/// so ffmpeg never reconnects a dropped live stream; [DesktopLiveRecovery]
+/// reopens it, and mpv's `network-timeout` bounds a read. Measured on the
+/// PC's libmpv against a provider that resends its last 10 s on every
+/// connection (2026-12-12): as set here, the cut stream ends, the cache
+/// plays out and the reopen lands 2.5 s ahead of the last picture; moved to
+/// `stream-lavf-o`, ffmpeg reconnects mid-stream and mpv shows the resent
+/// 9 s again ("Reset playback due to audio timestamp reset"). Don't move
+/// them without dropping the resent seconds (Android's TsResend.java).
+/// `http_multiple` is the HLS demuxer's own option and does apply.
+/// (rw_timeout's history: some IPTV servers send live .ts in bursts with
+/// 3-9.5 s gaps on a healthy line; Android's 8 s timeout reconnected on
+/// them and replayed the start burst, 8125351.)
 ///
 /// [apple] (iPhone): `http_multiple=0`. A provider whose live channels come
 /// as HLS over https cut out every 20-30 s on an iPhone, 3.4 s each time,
@@ -774,9 +864,13 @@ Future<void> openDesktopStream(Player player, Channel channel,
   // / iPhone): mpv and AetherEngine look names up themselves, so the stream
   // opens on the app's loopback relay, which reaches the provider by that
   // DNS (PlaylistDnsRelay). Anything else opens as before.
+  // mpv: a server its own TLS can't reach (MpvTlsFallback) goes through
+  // the relay too.
   final openUrl = downloaded
       ? formatted
-      : await PlaylistDnsRelay.instance.urlFor(channel, formatted);
+      : await PlaylistDnsRelay.instance
+          .urlFor(channel, formatted, mpv: native != null);
+  if (native != null) _tlsStates[player] = _TlsState(openUrl != formatted);
   // The title's speed ([PlaybackSpeed]): the title asked for, before a
   // Connection check copy replaced it.
   final speed =
@@ -852,6 +946,9 @@ Future<void> _openAether(Player player, Channel channel, String openUrl,
         'aether': {
           'live': live,
           if (live && minutes > 0) 'dvrSeconds': minutes * 60,
+          if (live)
+            'liveCushionSeconds':
+                PlayerEngine.liveCushionSeconds(VodBuffering.liveBufferMs),
           'audioDelaySeconds': DesktopAudio.delayMs / 1000.0,
           'audioLanguages':
               aetherAudioLanguages?.call(channel) ?? const <String>[],

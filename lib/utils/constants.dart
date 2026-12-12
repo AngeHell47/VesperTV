@@ -817,6 +817,15 @@ class AppConstants {
   static const String keyUpNextMode = 'vesper_up_next_mode';
   // Live channel ids seen playing at real 4K (Real4kChannels), list.
   static const String keyReal4kChannels = 'vesper_real_4k_channels';
+  // Channels / titles seen decoding DV or HDR (HdrChannels: the Automatic
+  // engine opens them on AetherEngine at once), list. Device-only.
+  static const String keyHdrChannels = 'vesper_hdr_channels';
+  // Titles seen carrying Dolby Atmos / TrueHD (AtmosTitles), list.
+  // Device-only.
+  static const String keyAtmosTitles = 'vesper_atmos_titles';
+  // Servers mpv's own TLS can't reach (MpvTlsFallback: their streams open
+  // through the app's relay), host names. Device-only.
+  static const String keyMpvTlsHosts = 'vesper_mpv_tls_hosts';
   // Media Hub placeholder clips re-asked + titles tagged Ready
   // (ArchiveReadyWatch), JSON. Device-only.
   static const String keyArchiveReadyWatch = 'vesper_hub_ready_watch';
