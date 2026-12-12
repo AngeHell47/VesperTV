@@ -251,6 +251,9 @@ const Map<String, String> kEl = {
   "Home": "Αρχική",
   "Today's games": "Σημερινοί αγώνες",
   "Recent channels": "Πρόσφατα κανάλια",
+  "Recent recordings": "Πρόσφατες εγγραφές",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές σας σε μια σειρά στην Αρχική. Το OK παίζει μία, κρατήστε πατημένο το OK για αναπαραγωγή ή διαγραφή. Μόνο για αυτό το προφίλ.",
   "Favourite channels": "Αγαπημένα κανάλια",
   "New movies": "Νέες ταινίες",
   "New TV shows": "Νέες σειρές",
@@ -5930,6 +5933,13 @@ const Map<String, String> kEl = {
       "Το πιο ελαφρύ άγγιγμα μετακινεί την επιλογή.",
   "Try a swipe after picking: it changes at once.":
       "Δοκιμάστε ένα σύρσιμο μετά την επιλογή: αλλάζει αμέσως.",
+  // Apple parity: on-screen updates, network recordings on Home (2026-12-12).
+  "Update while VesperTV is not in use":
+      "Ενημέρωση όταν το VesperTV δεν χρησιμοποιείται",
+  "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Όταν το VesperTV μένει στην οθόνη χωρίς να το χρησιμοποιεί κανείς, ο οδηγός και οι λίστες σας ενημερώνονται με το συνηθισμένο πρόγραμμα, έτοιμα για όταν επιστρέψετε. Ποτέ ενώ κάτι παίζει, εγγράφεται ή παίζει το V-Musik, ούτε για 30 λεπτά μετά το τηλεχειριστήριο.",
+  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές του φακέλου δικτύου σας, σε μια σειρά στην Αρχική. Το OK παίζει μία. Μόνο για αυτό το προφίλ.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

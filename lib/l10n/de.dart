@@ -235,6 +235,9 @@ const Map<String, String> kDe = {
   "Home": "Start",
   "Today's games": "Heutige Spiele",
   "Recent channels": "Zuletzt gesehene Sender",
+  "Recent recordings": "Letzte Aufnahmen",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Deine letzten Aufnahmen in einer Reihe auf der Startseite. OK spielt eine ab, OK gedrückt halten zum Abspielen oder Löschen. Nur für dieses Profil.",
   "Favourite channels": "Lieblingssender",
   "New movies": "Neue Filme",
   "New TV shows": "Neue Serien",
@@ -5861,6 +5864,13 @@ const Map<String, String> kDe = {
       "Schon die leichteste Berührung bewegt die Auswahl.",
   "Try a swipe after picking: it changes at once.":
       "Wischen Sie nach der Auswahl einmal: Die Änderung gilt sofort.",
+  // Apple parity: on-screen updates, network recordings on Home (2026-12-12).
+  "Update while VesperTV is not in use":
+      "Aktualisieren, wenn VesperTV nicht benutzt wird",
+  "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Bleibt VesperTV auf dem Bildschirm, ohne dass es jemand benutzt, aktualisieren sich der TV-Guide und deine Playlists nach ihrem üblichen Plan, bereit, wenn du zurückkommst. Nie, während etwas läuft, aufnimmt oder V-Musik spielt, und nicht in den 30 Minuten nach der Fernbedienung.",
+  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Die neuesten Aufnahmen in deinem Netzwerkordner, in einer Reihe auf der Startseite. OK spielt eine ab. Nur für dieses Profil.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

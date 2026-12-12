@@ -155,3 +155,23 @@ at once whenever `gate.foreground` (16:30-19:30, ~5 ms each), nothing on screen 
 - Tests: test/box_in_use_test.dart (each reason, the 30 min clock, the live hooks), test/content_updates_test.dart group
   "on screen" (idle runs, in use = busy, a key press mid-run stops it, hidden ignores in use, the 72 / 24 / 6 h windows),
   ContentUpdateWorkTest.kt (busy not recorded). Not run on a box.
+
+## Computers, iPhone, Apple TV: the same update while on screen (2026-12-12, `claude/apple-parity-1`)
+
+Julius (owner: "Make sure every new android features are in iOS TvOS before pushing to testflight"): they have no
+WorkManager job, so an app left open all day never updated and the next launch asked "Update content now?".
+- `ContentUpdates.screenChecksSupported` (media_kit, not Android): `attachApp` starts `OnScreenUpdates` instead of the
+  channel: every hour while the app is on screen, with the same switch (`getContentUpdates`, off at first; shown there
+  as **Update while VesperTV is not in use**, its own help), it calls `runInApp(onScreen: true)`: the same `BoxInUse`
+  rules, the same early window (`runDueCatalogSync(early: true)`), nothing due = nothing loaded. The clock stops on
+  hide (`AppLifecycleListener`) and starts a full hour again on show; one run at a time, the next hour counts from the
+  end of a run. No update with the app closed there (not possible on iOS / tvOS).
+- In use on mpv: `BoxInUse.playerScreens` (DesktopPlayerScreen init / dispose), `BoxInUse.multiviewOpen`
+  (DesktopMultiviewScreen too), main.dart's `playerOpen` also counts `DesktopMiniPlayer.instance.channel` (guide
+  preview / mini player); V-Musik and recordings were already shared.
+- Send log (every platform now): `ContentUpdates: on-screen checks on, every hour | off` + the `screenDiagnostics` line;
+  each check logs `ContentUpdateBg: on screen, in use (...)` or `ContentUpdates: on screen, not in use ...` as Android.
+- Not changed: the setup walkthrough's guide page offers the switch on Android only; Vesper AI's
+  `update_while_closed` key stays Android only.
+- Tests: test/on_screen_updates_test.dart (hourly, switch off, one run at a time, background pause, mpv players in use,
+  runInApp's same rules). Only run in tests: not on an Apple TV, iPhone or computer.

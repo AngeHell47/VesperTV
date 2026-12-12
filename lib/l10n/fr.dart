@@ -251,6 +251,9 @@ const Map<String, String> kFr = {
   "Home": "Accueil",
   "Today's games": "Matchs du jour",
   "Recent channels": "Chaînes récentes",
+  "Recent recordings": "Enregistrements récents",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Vos derniers enregistrements dans une rangée à l'Accueil. OK en lit un, maintenez OK pour le lire ou le supprimer. Pour ce profil seulement.",
   "Favourite channels": "Chaînes favorites",
   "New movies": "Nouveaux films",
   "New TV shows": "Nouvelles séries",
@@ -5977,6 +5980,13 @@ const Map<String, String> kFr = {
       "Le moindre effleurement déplace la sélection.",
   "Try a swipe after picking: it changes at once.":
       "Essayez un glissement après votre choix : le changement est immédiat.",
+  // Apple parity: on-screen updates, network recordings on Home (2026-12-12).
+  "Update while VesperTV is not in use":
+      "Mettre à jour quand VesperTV n'est pas utilisé",
+  "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Quand VesperTV reste à l'écran sans que personne ne l'utilise, le guide et vos playlists se mettent à jour selon leur calendrier habituel, prêts à votre retour. Jamais pendant une lecture, un enregistrement ou de la musique V-Musik, ni dans les 30 minutes après la télécommande.",
+  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Les derniers enregistrements de votre dossier réseau, dans une rangée de l'Accueil. OK en lit un. Pour ce profil seulement.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

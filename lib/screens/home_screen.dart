@@ -39,6 +39,7 @@ import '../services/playback_service.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
+import '../services/network_files.dart';
 import '../services/recording_service.dart';
 import '../services/remote_buttons.dart';
 import '../services/startup_jobs.dart';
@@ -47,6 +48,7 @@ import '../services/tracker_sync.dart';
 import '../services/viewer_profile_service.dart';
 import '../utils/image_urls.dart';
 import '../utils/time_format.dart';
+import '../widgets/download_sheet.dart' show playDownloadChannel;
 import '../widgets/hd_network_image.dart';
 import '../widgets/trimmed_logo.dart';
 import '../widgets/hold_to_activate.dart';
@@ -65,11 +67,13 @@ import 'hub_folder_screen.dart';
 import 'desktop_player_screen.dart';
 import 'movie_detail_screen.dart';
 import 'player_screen.dart';
+import 'recordings_screen.dart';
 import 'series_detail_screen.dart';
 import 'settings/profile_editor_screen.dart';
 import 'settings/settings_menu_screen.dart';
 import '../widgets/profile_card.dart';
 import 'sports_screen.dart';
+import '../widgets/sports_widgets.dart' show SportsLogo;
 import '../services/vesper_ai/watch_list.dart';
 import '../services/apple_tv_render_size.dart';
 import '../utils/desktop_platform.dart';
@@ -153,7 +157,12 @@ class _HomeItem {
     this.details,
     this.done = false,
     this.toggleDone,
+    this.recording,
   });
+
+  /// A Recent recordings card: its face (both teams, never the score; or
+  /// the channel's logo and programme), OK plays it, hold OK > Play.
+  final RecordingEntry? recording;
 
   final String key;
 
@@ -402,6 +411,8 @@ class _HomeScreenState extends State<HomeScreen> {
     StartupJobs.settled.addListener(_launchSettled);
     _rowsConfig = HomeRows.load(context.read<StorageService>());
     HomeRows.editedElsewhere.addListener(_rowsEdited);
+    _recordingsSig = _recentRecordingsSig();
+    RecordingService.instance.addListener(_recordingsChanged);
     HardwareKeyboard.instance.addHandler(_noteKey);
     RemoteButtons.instance.home = _onRemoteAction;
     _playback = context.read<PlaybackService>()..addListener(_historyChanged);
@@ -472,6 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _miniTimer?.cancel();
     WatchList.instance.changes.removeListener(_watchListChanged);
     HomeRows.editedElsewhere.removeListener(_rowsEdited);
+    RecordingService.instance.removeListener(_recordingsChanged);
     HomeWallpaper.instance.changes.removeListener(_loadWallpaper);
     _episodeAlerts?.removeListener(_episodesChanged);
     TrackerSync.instance.pausedMoviesChanged.removeListener(_episodesChanged);
@@ -727,6 +739,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ..._continueRows(),
       if (visible.contains(HomeRowKind.recentChannels))
         HomeRowKind.recentChannels: _recentRow(epg),
+      if (visible.contains(HomeRowKind.recordings))
+        HomeRowKind.recordings: _recordingsRow(),
       if (visible.contains(HomeRowKind.watchList))
         HomeRowKind.watchList: _watchListRow(storage),
       if (visible.contains(HomeRowKind.favourites))
@@ -766,6 +780,14 @@ class _HomeScreenState extends State<HomeScreen> {
           if (id == _loadId) _gamesPending = false;
           arrived(HomeRowKind.games, matched);
         }(),
+      // The recordings list is read from disk once per run (main.dart
+      // starts it a little after launch): Home opened first waits for it.
+      if (visible.contains(HomeRowKind.recordings))
+        RecordingService.instance.init().then((_) async {
+          // Apple TV / iPhone: the network folder's recordings.
+          if (RecordingService.homeFromNetwork) await _loadNetRecordings();
+          arrived(HomeRowKind.recordings, _recordingsRow());
+        }),
       if (visible.contains(HomeRowKind.newMovies))
         _newMoviesRow(playlist).then((r) => arrived(HomeRowKind.newMovies, r)),
       if (visible.contains(HomeRowKind.newShows))
@@ -1164,6 +1186,80 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     return _HomeRow(HomeRowKind.recentChannels, _CardShape.wide,
         [for (final c in live.take(20)) _channelItem(c, epg, 'rc')]);
+  }
+
+  /// Settings > Appearance > Home > Recent recordings (Android, off by
+  /// default): this device's recordings, newest first. One still recording
+  /// shows with its REC cue; delete is only for a finished one.
+  _HomeRow? _recordingsRow() {
+    if (RecordingService.homeFromNetwork) return _networkRecordingsRow();
+    final service = RecordingService.instance;
+    return _HomeRow(HomeRowKind.recordings, _CardShape.wide, [
+      for (final r in RecordingService.recentForHome(service.items))
+        _HomeItem(
+          key: 'rec:${r.id}',
+          title: r.isChannel
+              ? (r.program.isEmpty ? r.channelName : r.program)
+              : r.title,
+          subtitle: [
+            if (r.channelName.isNotEmpty) r.channelName,
+            TimeFormat.dayTime(r.startAt),
+          ].join(' · '),
+          description: r.isChannel ? null : r.league,
+          recording: r,
+          removeFromHistory:
+              r.state == RecState.recording ? null : () => service.delete(r),
+          removeLabel: 'Delete recording',
+          open: (ctx) => playRecording(ctx, r),
+        ),
+    ]);
+  }
+
+  /// Apple TV / iPhone: what another device recorded into the network
+  /// folder (the Recordings tab's "On the network folder"), newest first.
+  /// OK plays it from the share, as the Recordings tab does.
+  _HomeRow? _networkRecordingsRow() =>
+      _HomeRow(HomeRowKind.recordings, _CardShape.wide, [
+        for (final f in _netRecordings)
+          _HomeItem(
+            key: 'netrec:${f.path}',
+            title: f.title,
+            subtitle: [
+              if (f.group.isNotEmpty) f.group,
+              TimeFormat.dayTime(f.date),
+            ].join(' · '),
+            recording: RecordingService.networkCardEntry(f),
+            open: (ctx) => playDownloadChannel(ctx, f.toChannel()),
+          ),
+      ]);
+
+  List<NetworkFile> _netRecordings = const [];
+
+  Future<void> _loadNetRecordings() async {
+    _netRecordings = await RecordingService.instance.networkRecentForHome();
+  }
+
+  /// What the Recent recordings row lists (ids and states): the recorder's
+  /// progress notifies every few seconds, the row only reloads on a change.
+  String _recentRecordingsSig() => [
+        for (final r
+            in RecordingService.recentForHome(RecordingService.instance.items))
+          '${r.id}:${r.state.name}',
+      ].join(',');
+  String _recordingsSig = '';
+
+  void _recordingsChanged() {
+    if (!mounted || !_rowsConfig.visible.contains(HomeRowKind.recordings)) {
+      return;
+    }
+    final sig = _recentRecordingsSig();
+    if (sig == _recordingsSig) return;
+    _recordingsSig = sig;
+    final rows = <HomeRowKind, _HomeRow?>{
+      for (final row in _rows) row.kind: row,
+      HomeRowKind.recordings: _recordingsRow(),
+    };
+    _apply(_loadId, rows, focusFirst: false, done: !_loading);
   }
 
   _HomeRow? _favouritesRow(
@@ -1988,7 +2084,9 @@ class _HomeScreenState extends State<HomeScreen> {
         HomeScreen.showsMiniPlayer(context) && _miniChannelId() != null;
     final onHomeRow = homeRow != null &&
         (kind == HomeRowKind.collections || kind == HomeRowKind.hubRows);
+    final recording = item?.recording;
     final firstFree = !stopMini &&
+        recording == null &&
         item?.details == null &&
         item?.removeFromHistory == null &&
         item?.toggleDone == null &&
@@ -2006,6 +2104,13 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) => GlassMenuDialog(
         title: Text(homeRow?.title ?? tr(kind.title)),
         children: [
+          // A Recent recordings card: Play first (then Delete recording).
+          if (recording != null)
+            TvDialogOption(
+              autofocus: !stopMini,
+              onPressed: () => Navigator.of(context).pop('play'),
+              child: Text(tr('Play')),
+            ),
           // A Continue Watching card: its title page first.
           if (item?.details != null)
             TvDialogOption(
@@ -2041,8 +2146,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           if (item?.removeFromHistory != null)
             TvDialogOption(
-              autofocus:
-                  !stopMini && item?.toggleDone == null && item?.details == null,
+              autofocus: !stopMini &&
+                  recording == null &&
+                  item?.toggleDone == null &&
+                  item?.details == null,
               onPressed: () => Navigator.of(context).pop('remove'),
               child: Text(tr(item!.removeLabel)),
             ),
@@ -2084,6 +2191,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (choice == 'stopmini') {
       _miniTimer?.cancel();
       await _stopMini();
+      return;
+    }
+    if (choice == 'play' && item != null) {
+      await _open(item);
       return;
     }
     if (choice == 'details' && item?.details != null) {
@@ -2188,7 +2299,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, setDialog) => GlassMenuDialog(
           title: Text(tr('Home rows')),
           children: [
-            for (final (n, k) in _rowsConfig.order.indexed)
+            for (final (n, k) in _rowsConfig.offered.indexed)
               TvDialogOption(
                 autofocus: n == 0,
                 onPressed: () => setDialog(() =>
@@ -3433,10 +3544,12 @@ class _HomeCardState extends State<_HomeCard> {
     final logo = item.live && !widget.poster && item.backdropUrl == null;
     final art = url == null || url.isEmpty
         ? Center(
-            child: item.game != null
-                ? _GameCardFace(game: item.game!)
-                : Icon(widget.poster ? Icons.movie_outlined : Icons.live_tv,
-                    color: Colors.white38, size: 36))
+            child: item.recording != null
+                ? _RecordingCardFace(entry: item.recording!)
+                : item.game != null
+                    ? _GameCardFace(game: item.game!)
+                    : Icon(widget.poster ? Icons.movie_outlined : Icons.live_tv,
+                        color: Colors.white38, size: 36))
         : Padding(
             padding: logo ? const EdgeInsets.all(22) : EdgeInsets.zero,
             child: HdNetworkImage(
@@ -3494,6 +3607,8 @@ class _HomeCardState extends State<_HomeCard> {
               errorWidget: (_) => const SizedBox.shrink(),
             ),
           if (item.live) const Positioned(left: 8, top: 8, child: _LivePill()),
+          if (item.recording?.state == RecState.recording)
+            const Positioned(left: 8, top: 8, child: _RecPill()),
           if (item.done)
             // Like a watched poster's check (PosterCard.watched).
             Positioned(
@@ -3564,6 +3679,101 @@ class _HomeCardState extends State<_HomeCard> {
           ],
         ),
       )),
+    );
+  }
+}
+
+/// "● REC" on a Recent recordings card still recording.
+class _RecPill extends StatelessWidget {
+  const _RecPill();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.redAccent),
+        ),
+        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.circle, size: 7, color: Colors.redAccent),
+          SizedBox(width: 4),
+          Text('REC',
+              style: TextStyle(
+                  color: Colors.redAccent,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6)),
+        ]),
+      );
+}
+
+/// A Recent recordings card, like the Recordings tab's: a game shows both
+/// teams (never the score), a channel recording its logo and programme.
+class _RecordingCardFace extends StatelessWidget {
+  const _RecordingCardFace({required this.entry});
+  final RecordingEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = entry;
+    if (r.isChannel) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(children: [
+          SportsLogo(
+              url: r.channelLogo,
+              size: 40,
+              fallback: r.channelName.isEmpty ? 'TV' : r.channelName[0],
+              color: null),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(r.program.isEmpty ? tr('Live channel') : r.program,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white)),
+          ),
+        ]),
+      );
+    }
+    Widget team(String? logo, String name, String abbr, String? color) =>
+        Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SportsLogo(url: logo, size: 34, fallback: abbr, color: color),
+            const SizedBox(height: 6),
+            Text(abbr.isEmpty ? name : abbr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          ]),
+        );
+    if (r.team2.isEmpty) {
+      // Golf / racing: the event.
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          SportsLogo(url: r.logo, size: 34, fallback: r.abbr1, color: r.color1),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(r.team1.isEmpty ? r.title : r.team1,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Colors.white)),
+          ),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(children: [
+        team(r.logo, r.team1, r.abbr1, r.color1),
+        const Text('vs', style: TextStyle(fontSize: 13, color: Colors.white54)),
+        team(r.logo2, r.team2, r.abbr2, r.color2),
+      ]),
     );
   }
 }

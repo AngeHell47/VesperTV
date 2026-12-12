@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 
 import '../models/channel.dart';
+import '../services/box_in_use.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/live_sources.dart';
 import '../widgets/live_buffer_picker.dart';
@@ -1166,6 +1167,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     // Apple TV: menus over the playing picture without the costly glass
     // (GlassBlur.live; each video frame redraws the whole screen there).
     if (isAppleTv) GlassBlur.videoScreenOpened();
+    // Someone is using VesperTV: no on-screen content update meanwhile.
+    BoxInUse.playerScreens++;
     _currentChannel = widget.channel;
     // A keyboard's (or remote's) number keys on a live channel, when
     // Settings > Your provider's channel numbers is on.
@@ -1984,6 +1987,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   @override
   void dispose() {
     ChannelNumberKeys.instance.unregister(this);
+    BoxInUse.playerScreens--;
     if (isAppleTv) GlassBlur.videoScreenClosed();
     _comeback?.dispose();
     _endArrowHold();

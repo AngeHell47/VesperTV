@@ -239,6 +239,9 @@ const Map<String, String> kUk = {
   "Home": "Головна",
   "Today's games": "Сьогоднішні ігри",
   "Recent channels": "Нещодавні канали",
+  "Recent recordings": "Нещодавні записи",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Ваші останні записи в рядку на Головній. OK відтворює запис, утримуйте OK, щоб відтворити або видалити його. Лише для цього профілю.",
   "Favourite channels": "Улюблені канали",
   "New movies": "Нові фільми",
   "New TV shows": "Нові серіали",
@@ -5785,6 +5788,13 @@ const Map<String, String> kUk = {
       "Найлегший дотик переміщує вибір.",
   "Try a swipe after picking: it changes at once.":
       "Після вибору спробуйте свайп: зміна діє одразу.",
+  // Apple parity: on-screen updates, network recordings on Home (2026-12-12).
+  "Update while VesperTV is not in use":
+      "Оновлювати, коли VesperTV не використовується",
+  "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Коли VesperTV лишається на екрані й ніхто ним не користується, телегід і ваші плейлисти оновлюються за звичним розкладом і будуть готові, коли ви повернетеся. Ніколи під час відтворення, запису чи музики V-Musik і протягом 30 хвилин після пульта.",
+  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Найновіші записи з вашої мережевої теки, у рядку на Головній. OK відтворює один. Лише для цього профілю.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
