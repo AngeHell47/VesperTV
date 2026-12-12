@@ -70,3 +70,24 @@ Color? columnLineColorOf(String id, ColorScheme scheme) => switch (id) {
       'none' => Colors.transparent,
       _ => GroupColor.of(id),
     };
+
+/// Settings > Appearance > Guide text (owner, 2026-12-11: "Color options
+/// for the writing inside the guide. Same colour as the groups and a theme
+/// match option"): the programme titles and channel names of the Timeline
+/// guide. '' (or an unknown id) = white as before; 'accent' = the
+/// palette's colour (Theme match); else one of [GroupColor.presets]. The
+/// focused programme keeps the theme's focus colour.
+Color? guideTextColorOf(String id, ColorScheme scheme) => switch (id) {
+      '' => null,
+      'accent' => scheme.primary,
+      _ => GroupColor.of(id),
+    };
+
+/// Settings > Appearance > Now playing tag (owner, 2026-12-11: "a separate
+/// option for the now playing tag"): the Timeline guide's NOW PLAYING tag
+/// (outline + text). '' (or an unknown id) = the theme's colour as before;
+/// 'white'; else one of [GroupColor.presets].
+Color nowPlayingTagColorOf(String id, ColorScheme scheme) => switch (id) {
+      'white' => Colors.white,
+      _ => GroupColor.of(id) ?? scheme.primary,
+    };

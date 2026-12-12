@@ -4083,6 +4083,15 @@ const Map<String, String> kEl = {
   "Transparent": "Διάφανο",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Το χρώμα των γραμμών ανάμεσα στις στήλες και στον οδηγό. Μόνο για αυτό το προφίλ.",
+  // Settings > Appearance > Guide text (2026-12-11).
+  "Guide text": "Κείμενο οδηγού",
+  "Theme match": "Όπως το θέμα",
+  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
+      "Το χρώμα των τίτλων εκπομπών και των ονομάτων καναλιών στον οδηγό Timeline. Μόνο για αυτό το προφίλ.",
+  // Settings > Appearance > Now playing tag (2026-12-11).
+  "Now playing tag": "Ετικέτα «Παίζει τώρα»",
+  "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
+      "Το χρώμα της ετικέτας «Παίζει τώρα» στην εκπομπή του καναλιού που παίζει, στον οδηγό Timeline. Μόνο για αυτό το προφίλ.",
   "Back {seconds} s": "Πίσω {seconds} δ",
   "Ahead {seconds} s": "Μπροστά {seconds} δ",
   "◀ Rewind": "◀ Επιστροφή",

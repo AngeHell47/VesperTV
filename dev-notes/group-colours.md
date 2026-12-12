@@ -59,3 +59,18 @@ programme outlines go too (the focused cell keeps its highlight; `withValues(alp
 cell checks `a == 0` first). An older app reads 'none' as unknown = Default.
 
 **Live styles (2026-11-26):** moving backgrounds from a downloaded bank, saved here as `style:<id>`; Favourites / History / Catch-up / Recently added take colours too. See dev-notes/live-group-styles.md.
+
+## Guide text (owner, 2026-12-11)
+"Color options for the writting inside the guide. Same colour as the groups and a *theme match* option". Settings >
+Appearance > Look > **Guide text** (per viewer `vesper_guide_text_color`, in Profile copy's look keys): Default
+(white) / Theme match (`accent` = `scheme.primary`) / the 8 `GroupColor.presets`. `guideTextColorOf` ->
+top-level `_guideTextColor` (set in TvHomeScreen.build like `_columnLineColor`): Timeline channel names
+(`_ChannelLabel`, logos-only fallback name) and programme titles (`_ProgramBlockState`; placeholders 0.54 and ended
+programmes 0.6 alpha, like the white ones; focused = the accent as before). Not the plain live list, the details card
+or the channel numbers. Vesper AI key `guide_text_color` (default / theme / preset ids). test/guide_text_color_test.dart.
+
+## Now playing tag (owner, 2026-12-11)
+"Add a separate option for the *now playing* tag". Settings > Appearance > Look > **Now playing tag** (per viewer
+`vesper_now_playing_tag_color`, Profile copy look keys): Theme color (default, as before) / White / the 8 presets.
+`nowPlayingTagColorOf` -> `_BlockNowPlaying._withTag` (outline + text, `context.select` on the pref). Independent
+of Guide text. Vesper AI key `now_playing_tag_color` (theme / white / preset ids). test/guide_now_playing_test.dart.

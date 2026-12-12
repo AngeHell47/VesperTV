@@ -4014,6 +4014,15 @@ const Map<String, String> kDe = {
   "Transparent": "Transparent",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Die Farbe der Linien zwischen den Spalten und im Programmführer. Nur für dieses Profil.",
+  // Settings > Appearance > Guide text (2026-12-11).
+  "Guide text": "Text im Programmführer",
+  "Theme match": "Wie das Design",
+  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
+      "Die Farbe der Sendungstitel und Sendernamen im Timeline-Programmführer. Nur für dieses Profil.",
+  // Settings > Appearance > Now playing tag (2026-12-11).
+  "Now playing tag": "„Läuft gerade“-Hinweis",
+  "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
+      "Die Farbe des Hinweises „Läuft gerade“ auf der Sendung des laufenden Senders im Timeline-Programmführer. Nur für dieses Profil.",
   "Back {seconds} s": "{seconds} s zurück",
   "Ahead {seconds} s": "{seconds} s vor",
   "◀ Rewind": "◀ Zurück",

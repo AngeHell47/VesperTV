@@ -3942,6 +3942,15 @@ const Map<String, String> kUk = {
   "Transparent": "Прозорий",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Колір ліній між колонками та в програмі передач. Лише для цього профілю.",
+  // Settings > Appearance > Guide text (2026-12-11).
+  "Guide text": "Текст програми передач",
+  "Theme match": "Як у темі",
+  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
+      "Колір назв передач і назв каналів у програмі передач Timeline. Лише для цього профілю.",
+  // Settings > Appearance > Now playing tag (2026-12-11).
+  "Now playing tag": "Мітка «Зараз грає»",
+  "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
+      "Колір мітки «Зараз грає» на передачі каналу, що грає, у програмі передач Timeline. Лише для цього профілю.",
   "Back {seconds} s": "Назад {seconds} с",
   "Ahead {seconds} s": "Вперед {seconds} с",
   "◀ Rewind": "◀ Назад",

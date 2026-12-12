@@ -1048,6 +1048,15 @@ class AppConstants {
   /// 2026-12-09, a photo of the TV home's rows on dark-blue boxes): the TV
   /// home on pure black, rows without a box until the remote is on them.
   static const String keyOledBlack = 'vesper_oled_black';
+  /// Settings > Appearance > Guide text (per viewer): the Timeline guide's
+  /// programme titles and channel names. '' = white, 'accent' = the
+  /// palette colour, or a `GroupColor` id (`guideTextColorOf`).
+  static const String keyGuideTextColor = 'vesper_guide_text_color';
+
+  /// Settings > Appearance > Now playing tag (per viewer): the Timeline
+  /// guide's NOW PLAYING tag. '' = the theme's colour, 'white', or a
+  /// `GroupColor` id (`nowPlayingTagColorOf`).
+  static const String keyNowPlayingTagColor = 'vesper_now_playing_tag_color';
 
   /// Settings > Appearance > Look > Frosted tab bar (per viewer, off;
   /// phones only: `FrostedTabBar`): the bottom tab pills are see-through

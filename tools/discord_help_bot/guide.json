@@ -272,6 +272,22 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "db04cda2bc89bcf4",
+    "category": "Live TV",
+    "title": "Colour the writing in the guide",
+    "answer": "The programme titles and channel names in the Timeline guide can take the same colours as the groups (red, orange, yellow, green, aqua, blue, purple or pink) or Theme match for your theme's colour. Past programmes stay a little dimmer, and the programme the remote is on keeps its usual highlight. Default keeps them white. Just for this profile.",
+    "controls": "Settings → Appearance → Look → Guide text",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
+    "id": "decf357b5adb46a0",
+    "category": "Live TV",
+    "title": "Colour the Now playing tag",
+    "answer": "The Now playing tag on the programme of the channel you watch in the Timeline guide has its own colour, apart from Guide text: the theme colour (the default), white, or red, orange, yellow, green, aqua, blue, purple or pink. Just for this profile.",
+    "controls": "Settings → Appearance → Look → Now playing tag",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "0f8b43d614ca6159",
     "category": "Live TV",
     "title": "Refine the existing appearance",

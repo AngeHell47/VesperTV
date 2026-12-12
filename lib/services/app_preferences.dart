@@ -94,6 +94,13 @@ class AppPreferences extends ChangeNotifier {
   /// The TV home on pure black, its rows without a box until the remote is
   /// on them (per viewer, off; `OledBlack`). Off until loaded.
   bool oledBlack = false;
+  /// The Timeline guide's programme titles and channel names (per viewer):
+  /// '' = white, else `guideTextColorOf`'s ids.
+  late String guideTextColor;
+
+  /// The Timeline guide's NOW PLAYING tag (per viewer): '' = the theme's
+  /// colour, else `nowPlayingTagColorOf`'s ids.
+  late String nowPlayingTagColor;
 
   /// Phones: the bottom tab pills as see-through frosted glass, the page
   /// scrolling on under them (per viewer, off; `FrostedTabBar`).
@@ -804,6 +811,8 @@ class AppPreferences extends ChangeNotifier {
     mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
+    guideTextColor = _storage.getGuideTextColor();
+    nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
     expandedBrowse = _storage.getExpandedBrowse();
@@ -900,6 +909,8 @@ class AppPreferences extends ChangeNotifier {
     mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
+    guideTextColor = _storage.getGuideTextColor();
+    nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
     // The Tabs switches (and Minimalist, read from storage) are per viewer.
@@ -1035,6 +1046,18 @@ class AppPreferences extends ChangeNotifier {
   void setOledBlack(bool value) {
     oledBlack = value;
     _storage.setOledBlack(value);
+    notifyListeners();
+  }
+
+  void setGuideTextColor(String value) {
+    guideTextColor = value;
+    _storage.setGuideTextColor(value);
+    notifyListeners();
+  }
+
+  void setNowPlayingTagColor(String value) {
+    nowPlayingTagColor = value;
+    _storage.setNowPlayingTagColor(value);
     notifyListeners();
   }
 

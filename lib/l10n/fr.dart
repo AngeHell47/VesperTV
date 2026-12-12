@@ -4132,6 +4132,15 @@ const Map<String, String> kFr = {
   "Transparent": "Transparent",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "La couleur des lignes entre les colonnes et dans le guide. Pour ce profil seulement.",
+  // Settings > Appearance > Guide text (2026-12-11).
+  "Guide text": "Texte du guide",
+  "Theme match": "Comme le thème",
+  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
+      "La couleur des titres des émissions et des noms de chaînes dans le guide Timeline. Pour ce profil seulement.",
+  // Settings > Appearance > Now playing tag (2026-12-11).
+  "Now playing tag": "Étiquette « En cours de lecture »",
+  "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
+      "La couleur de l’étiquette « En cours de lecture » sur l’émission de la chaîne en lecture, dans le guide Timeline. Pour ce profil seulement.",
   "Back {seconds} s": "Reculer de {seconds} s",
   "Ahead {seconds} s": "Avancer de {seconds} s",
   "◀ Rewind": "◀ Reculer",
