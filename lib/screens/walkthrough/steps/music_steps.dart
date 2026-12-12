@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -24,8 +25,11 @@ import '../walkthrough_step.dart';
 /// Only where V-Musik is ([MusicPlayer.supported]: Android, computers) and
 /// its tab isn't hidden. Never in an App Store build: walkthrough_steps.dart
 /// lists [MusicStep] behind `if (!kAppStoreBinary)` (the const), so none of
-/// this reaches an Apple binary; the step's own text never names the
-/// service V-Musik plays from (owner, 2026-12-06).
+/// this reaches an Apple binary. Android names the account it signs in to
+/// ([namesAccount], owner 2026-12-12: "The No YouTube mentions are for Apple
+/// build ... connect your YT music account to import its content on
+/// Android only"); computers keep the plain words. Both texts are in the
+/// Streams maps, which App Store builds never read.
 class MusicStep extends WalkthroughStep {
   const MusicStep();
 
@@ -56,6 +60,11 @@ class MusicStep extends WalkthroughStep {
 
   static String coach() => tr('When you are done here, press Back to go on.');
 
+  /// Android: the page says the sign-in is the viewer's YouTube Music
+  /// account. Every other build keeps "Sign in" and the plain text.
+  static bool get namesAccount =>
+      !kAppStoreBinary && defaultTargetPlatform == TargetPlatform.android;
+
   @override
   Widget build(BuildContext context, WalkthroughHost host) =>
       _MusicPage(host: host);
@@ -81,8 +90,10 @@ class _MusicPageState extends State<_MusicPage> {
 
   @override
   Widget build(BuildContext context) {
+    final account = MusicStep.namesAccount;
     final signIn = WalkthroughAction(
-        tr('Sign in'), () => unawaited(_open(MusicStep.signInRoute())),
+        account ? tr('Connect YouTube Music') : tr('Sign in'),
+        () => unawaited(_open(MusicStep.signInRoute())),
         primary: !_visited);
     final spotify = kAppStoreBinary
         ? null
@@ -92,8 +103,11 @@ class _MusicPageState extends State<_MusicPage> {
       title: 'V-Musik',
       body: kAppStoreBinary
           ? ''
-          : tr(
-              'V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.'),
+          : account
+              ? tr(
+                  'V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.')
+              : tr(
+                  'V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.'),
       actions: [
         if (_visited)
           WalkthroughAction(tr('Next'), widget.host.next, primary: true),

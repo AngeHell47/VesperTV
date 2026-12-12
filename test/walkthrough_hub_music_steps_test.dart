@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -262,16 +263,30 @@ void main() {
       expect(await _available(tester, const MusicStep()), isFalse);
     });
 
+    // Owner, 2026-12-12: Android names the YouTube Music account; the
+    // no-YouTube rule is for Apple builds (App Store ones never list the
+    // step), so computers keep the plain words.
+    for (final android in [true, false]) {
     for (final size in _sizes) {
-      testWidgets('sign in / Spotify / skip (${size.width.toInt()})',
-          (tester) async {
+      testWidgets(
+          'sign in / Spotify / skip (${size.width.toInt()}, '
+          '${android ? 'Android' : 'computer'})', (tester) async {
+        if (!android) debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+        expect(MusicStep.namesAccount, android);
         final host = await _pump(tester, const MusicStep(), size: size);
         expect(tester.takeException(), isNull);
-        // Never names the service V-Musik plays from.
-        expect(find.textContaining('YouTube'), findsNothing);
+        final signIn = android ? 'Connect YouTube Music' : 'Sign in';
+        if (android) {
+          expect(find.textContaining('Connect your YouTube Music account'),
+              findsOneWidget);
+          expect(find.text('Sign in'), findsNothing);
+        } else {
+          expect(find.textContaining('YouTube'), findsNothing);
+        }
         expect(find.text('Next'), findsNothing);
 
-        await _tap(tester, 'Sign in');
+        await _tap(tester, signIn);
         await tester.pump();
         expect(host.opened.last.$1, 'music-settings-account');
         host.leave();
@@ -287,7 +302,12 @@ void main() {
         await tester.pump();
         await _tap(tester, 'Next');
         expect(host.calls, ['next']);
+        } finally {
+          // Reset inside the body: Flutter checks it before tear-downs run.
+          debugDefaultTargetPlatformOverride = null;
+        }
       });
+    }
     }
 
     testWidgets('skip', (tester) async {

@@ -6153,4 +6153,8 @@ const Map<String, String> kItStreams = {
       "Importa da Stremio: accedi una volta, poi scegli i tuoi add-on.",
   "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
       "V-Musik è la scheda musica. Accedi per i tuoi suggerimenti rapidi, playlist e libreria, oppure porta le tue playlist Spotify. Entrambe sono facoltative e restano nelle impostazioni di V-Musik.",
+  "V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "V-Musik è la scheda musica. Collega il tuo account YouTube Music per portare qui i tuoi suggerimenti rapidi, playlist, brani che ti piacciono e libreria, oppure importa le tue playlist Spotify. Entrambe sono facoltative e restano nelle impostazioni di V-Musik.",
+  "Connect YouTube Music":
+      "Collega YouTube Music",
 };

@@ -6141,4 +6141,8 @@ const Map<String, String> kEsStreams = {
       "Importar desde Stremio: inicia sesión una vez y elige tus add-ons.",
   "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
       "V-Musik es la pestaña de música. Inicia sesión para tus selecciones rápidas, listas y biblioteca, o trae tus listas de Spotify. Ambas cosas son opcionales y se quedan en los ajustes de V-Musik.",
+  "V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "V-Musik es la pestaña de música. Conecta tu cuenta de YouTube Music para traer tus selecciones rápidas, listas, canciones que te gustan y biblioteca, o importa tus listas de Spotify. Ambas cosas son opcionales y se quedan en los ajustes de V-Musik.",
+  "Connect YouTube Music":
+      "Conectar YouTube Music",
 };

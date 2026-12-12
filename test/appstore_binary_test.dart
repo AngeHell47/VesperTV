@@ -148,6 +148,9 @@ const _streamsAllowed = {
   'Add-ons, by their link (it ends with manifest.json). Several links at once work too.',
   'Import from Stremio: sign in once, then pick your add-ons.',
   'V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.',
+  // Android's V-Musik walkthrough page (owner, 2026-12-12).
+  'V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.',
+  'Connect YouTube Music',
 };
 
 void main() {

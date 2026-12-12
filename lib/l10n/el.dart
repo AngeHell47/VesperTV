@@ -6117,4 +6117,8 @@ const Map<String, String> kElStreams = {
       "Εισαγωγή από το Stremio: συνδεθείτε μία φορά και επιλέξτε τα add-ons σας.",
   "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
       "Το V-Musik είναι η καρτέλα μουσικής. Συνδεθείτε για τις δικές σας γρήγορες επιλογές, λίστες και βιβλιοθήκη, ή φέρτε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
+  "V-Musik is the music tab. Connect your YouTube Music account to bring in your quick picks, playlists, likes and library, or import your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "Το V-Musik είναι η καρτέλα μουσικής. Συνδέστε τον λογαριασμό σας στο YouTube Music για να φέρετε τις γρήγορες επιλογές, τις λίστες, τα αγαπημένα και τη βιβλιοθήκη σας, ή εισαγάγετε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
+  "Connect YouTube Music":
+      "Σύνδεση YouTube Music",
 };
