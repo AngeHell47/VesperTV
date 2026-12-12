@@ -1063,12 +1063,22 @@ the column's top-right corner ran over CP24's logo; "Can we have the Now playing
 channel column keeps the fill, the bar, the playlist name, REC and 4K, never the tag. The tag (same gold outline, 9 / 10 px) sits
 at the right end of the playing row's block on now, vertically centred (`_BlockNowPlaying`): a programme, or the placeholder
 when nothing is listed then ("No program data available", a hole, "No game at this time"); in catch-up the block holding the
-point it was opened at (`CatchupSession.playhead(startOffset)`). The window scrolled to another time = no tag, the bar stays.
+point it was opened at (`CatchupSession.playhead(startOffset)`). The window scrolled to another time = no tag, the fill stays.
 The title keeps 56 px before it and ellipsizes; the tag scales down, and hides under 40 px (title first). Only blocks that can
 wear it (on now, or replayable) get a `select` (`_TimelineRow._markFor` -> `_NowMark`), so a zap rebuilds only those blocks.
 Logos only: the logo always leaves the top strip's 18 px (`_ChannelLabel.logoOnlyTopRoom`, height `logoOnlyHeight`: 20 px on
 Compact UI's 40 px rows), so the playlist name / REC / 4K never cover it; a name standing in for a logo moves down only under a
 playlist name. The plain Live list shows REC / 4K after the programme (no overlap there): unchanged.
+
+**No bar, and the shows on now keep their box (2026-12-11, `claude/guide-now-boxes`):** Kal-el23 (Discord DM, two photos of the
+full-video Timeline guide): the shows on now had no box behind their titles while the later ones did, and the bar beside the
+playing channel's logo "would look cleaner" gone. (1) The 3 px bar is gone; the playing channel's label keeps its faint fill (so
+the row still shows when the window is scrolled to another time) and the NOW PLAYING tag on its programme. (2) A programme on
+now in the full-video guide had a dark fill scaled with Guide transparency (0.45 at the default 45 %, nothing at 100 %, a
+Codex choice of 2026-11-04); the later ones keep their white 0.06 box at every setting. `guideNowFillAlpha` keeps the old
+value up to about 63 % and never goes under `guideNowFillFloor` (0.3) above it. Adding the white lift on top of the dark fill
+was rejected: over dark video the two cancel out. Solid guide (not full video) unchanged (black87). Tests in
+test/guide_now_playing_test.dart (3 fail on the old code).
 
 ## Logos only (2026-12-04, Claude, `claude/hub-wide-ready`)
 Owner: "Can we add a option to hide channel names keeping the logos only", then "narrower and logo is the way. Build it".
