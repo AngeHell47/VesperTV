@@ -236,6 +236,22 @@ void main() {
       expect(storage.getFavorites(), {stream(204).id});
     });
 
+    test("an editor channel number follows its channel's line", () async {
+      final s = manager.editorSession('p')!;
+      await s.saveEdits(PlaylistEdits(numbers: {stream(205).rawId: 9}));
+      await settle();
+      final before = stream(205).rawId;
+      expect(stream(205).number, 9);
+
+      // A line added on top: every ch_<n> below names the channel one up.
+      await update(_rows(above: [('CNN', 100, 'NEWS')]));
+      expect(stream(205).rawId, isNot(before), reason: 'the ids did move');
+      expect(stream(205).number, 9);
+      expect(s.edits.numbers, {stream(205).rawId: 9});
+      expect(stream(204).number, isNot(9),
+          reason: 'not left on the channel that took the old line');
+    });
+
     test('two saved lines that swap places both follow', () async {
       await manager.setChannelOrder('p', 'JAPAN', [
         for (final n in [202, 203, 201, 204, 205, 206]) stream(n).id

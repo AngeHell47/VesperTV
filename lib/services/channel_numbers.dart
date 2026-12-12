@@ -6,7 +6,8 @@ import 'package:flutter/widgets.dart';
 import '../models/channel.dart';
 import 'remote_buttons.dart';
 
-/// Channel numbers: the provider's own (Xtream `num`, M3U `tvg-chno`) and
+/// Channel numbers: the provider's own (Xtream `num`, M3U `tvg-chno`) or the
+/// playlist editor's (`Channel.numberOverride`), and
 /// the remote's number keys (Settings > Appearance > Live TV > Your
 /// provider's channel numbers, off by default; di5cord20 on Discord,
 /// 2026-12-02: "honour channel numbers from providers ... key them in to
@@ -17,6 +18,14 @@ class ChannelNumbers {
 
   static List<Channel>? _scanned;
   static bool _scannedAny = false;
+
+  /// The playlist editor's numbers changed (`PlaylistEdits.numbers`, stamped
+  /// in place on the channels): the next look scans again, even for a list
+  /// it already scanned.
+  static void forget() {
+    _scanned = null;
+    _measured = null;
+  }
 
   /// Whether any channel of [list] has the provider's number. One scan per
   /// list (the guide asks on every build).

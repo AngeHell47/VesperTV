@@ -323,7 +323,7 @@
     "id": "584542ea82d3f852",
     "category": "Live TV",
     "title": "Change channel with the number keys",
-    "answer": "Off by default. On: the guide shows the numbers your provider or server (Tuliprox, Dispatcharr) gives its channels, and typing one on the remote's number keys (or a computer's keyboard) changes channel, in the guide or in full screen. The number shows at the top right with the channel it names; it plays 2 seconds after the last digit, or at once with OK. Back forgets it. A playlist without numbers counts its rows, as Channel numbers does. Each profile has its own. A list saved before this version gets its numbers when you turn it on (Xtream) or at its next update. The Apple TV remote has no number keys.",
+    "answer": "Off by default. On: the guide shows the numbers your provider or server (Tuliprox, Dispatcharr) gives its channels, or your own from the playlist editor, and typing one on the remote's number keys (or a computer's keyboard) changes channel, in the guide or in full screen. The number shows at the top right with the channel it names; it plays 2 seconds after the last digit, or at once with OK. Back forgets it. A playlist without numbers counts its rows, as Channel numbers does. Each profile has its own. A list saved before this version gets its numbers when you turn it on (Xtream) or at its next update. The Apple TV remote has no number keys.",
     "controls": "Settings > Appearance > Live TV > Your provider's channel numbers",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -2037,6 +2037,14 @@
     "title": "Move or copy channels to a group",
     "answer": "Open the editor on your phone or PC, tick channels and use the bottom bar. Move to group: the channels leave their group and show only in the group you pick. Copy to group: they stay where they are and also show in the group you pick. The group can be one of your own custom groups (pick one or type a new name) or a group of any playlist. It is applied on the TV at once, without Save to TV. Reset group puts the ticked channels back in their own groups and removes their copies. On the TV, hold OK on a copy and choose Remove from group, or Move Up / Down to place it in the group it was copied into. Search and Multiview follow the group you picked: a channel moved into a hidden group is left out. On a Kids profile, a channel from a group the profile is not allowed to see stays hidden wherever you put it.",
     "controls": "Settings → Playlists & sources → Playlist editor → Channels",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
+    "id": "0e662c1ad6f06d2d",
+    "category": "Settings",
+    "title": "Give channels your own numbers",
+    "answer": "Open the editor on your phone or PC. In Channels, type a number in a channel's No. box (empty = your provider's number, shown faded), or tick channels and press Number… to number them from the first number you give, in the order of the list; press Save to TV. To lay out a group like your cable lineup, open Channel order… on that group (a custom group too, even with channels from several playlists), put the channels in order and press Number from…: they get numbers in that order on the TV at once (empty = back to the provider's numbers). A number two channels share turns red: the remote opens the first one. The TV shows them, and the remote's number keys find them, with Settings > Appearance > Live TV > Your provider's channel numbers on. They stay through playlist updates, for this profile, and travel with Sync, Transfer and backups.",
+    "controls": "Settings → Playlists & sources → Playlist editor → Channels · Channel order",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {

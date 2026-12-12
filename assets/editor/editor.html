@@ -27,6 +27,8 @@ table{width:100%;border-collapse:collapse}
 td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{color:var(--dim);font-weight:500;font-size:13px}
 td input.name{width:100%;min-width:140px}
+td input.num{width:5.5em}
+input.num.dup{border-color:var(--red)}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:1px 2px;white-space:nowrap}
 button.tag{background:none;color:inherit;cursor:pointer;font:inherit;font-size:12px}button.tag:hover{border-color:var(--gold)}
 .tag.g{border-color:var(--gold);color:var(--gold)}.tag.r{border-color:var(--red);color:var(--red)}.tag.ok{border-color:var(--green);color:var(--green)}
@@ -98,9 +100,9 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
       <p>Everything here changes only what <b>this TV</b> shows. Your provider's playlist is never modified, and your changes are applied again every time the playlist updates. Pick the playlist at the top, make changes, then press <b>Save to TV</b> (bottom right) or the save button of the tab.</p>
     </div>
     <div class="card"><h3 style="margin-top:0">Channels</h3>
-      <p>Search or filter (hidden, renamed, copies, no guide, dead...). Type over a name to rename it. Tick channels, then use the bottom bar: <b>Hide</b>, <b>Show</b>, <b>Reset name</b>, <b>Set logo</b>, <b>Link guide</b> (one guide channel, and its logo if you want, for every ticked channel: handy for many copies of the same channel), <b>Move to group</b> (the channels leave their group and show only in the one you pick), <b>Copy to group</b> (they stay where they are and also show in the one you pick) and <b>Reset group</b> (back in their own groups, copies removed). The destination can be one of your own custom groups (new or existing) or a group of any playlist; it is applied on the TV at once, without Save. <b>Fallbacks</b> on a row: channels to play, in your order, if this one fails (from any playlist).</p></div>
+      <p>Search or filter (hidden, renamed, copies, no guide, dead...). Type over a name to rename it. Type a channel's <b>number</b> in the No. column to give it your own (empty = the provider's; a playlist without numbers stops counting its rows once one channel has a number; the TV shows them with Settings &gt; Appearance &gt; Live TV &gt; Your provider's channel numbers on, and the remote's number keys find them). Tick channels, then use the bottom bar: <b>Hide</b>, <b>Show</b>, <b>Reset name</b>, <b>Number…</b> (from the number you give, in the order of the list), <b>Set logo</b>, <b>Link guide</b> (one guide channel, and its logo if you want, for every ticked channel: handy for many copies of the same channel), <b>Move to group</b> (the channels leave their group and show only in the one you pick), <b>Copy to group</b> (they stay where they are and also show in the one you pick) and <b>Reset group</b> (back in their own groups, copies removed). The destination can be one of your own custom groups (new or existing) or a group of any playlist; it is applied on the TV at once, without Save. <b>Fallbacks</b> on a row: channels to play, in your order, if this one fails (from any playlist).</p></div>
     <div class="card"><h3 style="margin-top:0">Groups</h3>
-      <p><b>Rename</b> a group by typing its new name. <b>Merge</b>: tick two or more groups, press <b>Merge selected</b> and give the new group a name (typing the same name on several groups does the same). <b>Move</b> groups by dragging the &#8942;&#8942; handle (ticked groups move together) or with the arrows, and <b>hide</b> them with the box. Hold <b>Shift</b> and tick a second box to tick every group in between. Press <b>Save groups</b>. <b>Movies</b> and <b>TV Shows</b> at the top list those categories: hide and move them the same way (they keep their provider's names). <b>Channels…</b> on a group (or <b>Channel order…</b>, which also lists your custom groups) puts its channels in your own order: drag them or use the arrows, then <b>Save order</b>. The guide's channel numbers follow it.</p></div>
+      <p><b>Rename</b> a group by typing its new name. <b>Merge</b>: tick two or more groups, press <b>Merge selected</b> and give the new group a name (typing the same name on several groups does the same). <b>Move</b> groups by dragging the &#8942;&#8942; handle (ticked groups move together) or with the arrows, and <b>hide</b> them with the box. Hold <b>Shift</b> and tick a second box to tick every group in between. Press <b>Save groups</b>. <b>Movies</b> and <b>TV Shows</b> at the top list those categories: hide and move them the same way (they keep their provider's names). <b>Channels…</b> on a group (or <b>Channel order…</b>, which also lists your custom groups) puts its channels in your own order: drag them or use the arrows, then <b>Save order</b>. The guide's channel numbers follow it. <b>Number from…</b> there gives the group's channels your own numbers in that order (a group laid out like your cable lineup).</p></div>
     <div class="card"><h3 style="margin-top:0">Favourites</h3>
       <p>Your favourite live channels (the profile in use), from every playlist, in the order the TV lists them. Drag a channel by its &#8942;&#8942; handle, use the arrows, or tap its number to give it a place, then press <b>Save order</b>. <b>&#10005;</b> takes a channel out of Favourites at once (<b>Undo</b> puts it back). A channel that is there only because its whole group is starred says so: &#10005; offers to unstar that group. Search under the list to add channels from any playlist.</p></div>
     <div class="card"><h3 style="margin-top:0">Duplicates &amp; cleanup</h3>
@@ -164,11 +166,12 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
         <option value="noguide">No guide data</option>
         <option value="dead">Dead (tested)</option>
         <option value="fallbacks">Has fallbacks</option>
+        <option value="numbered">Your numbers</option>
       </select>
     </div>
     <div class="row dim" id="count"></div>
     <table>
-      <thead><tr><th><input type="checkbox" id="all"></th><th class="wide">Logo</th><th>Name</th><th class="wide">Group</th><th>Info</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="all"></th><th title="Channel number (empty = the provider's)">No.</th><th class="wide">Logo</th><th>Name</th><th class="wide">Group</th><th>Info</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <div class="row"><button id="more">Show more</button></div>
@@ -221,7 +224,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
 </main>
 <div class="bar" id="chanBar">
   <span id="selMsg" class="dim">0 selected</span>
-  <button id="bHide">Hide</button><button id="bShow">Show</button><button id="bReset">Reset name</button><button id="bLogo">Set logo…</button><button id="bGuide" title="One guide (and its logo) for every ticked channel">Link guide…</button>
+  <button id="bHide">Hide</button><button id="bShow">Show</button><button id="bReset">Reset name</button><button id="bNum" title="Your own numbers for the ticked channels, in the order of the list">Number…</button><button id="bLogo">Set logo…</button><button id="bGuide" title="One guide (and its logo) for every ticked channel">Link guide…</button>
   <button id="bMove" class="mv" title="They leave their group and show only in the one you pick">Move to group…</button><button id="bCopy" class="cp" title="They stay in their group and also show in the one you pick">Copy to group…</button><button id="bPut" title="Back in their own groups, copies removed">Reset group</button>
   <span class="grow"></span>
   <span id="dirty" class="dim"></span>
@@ -232,10 +235,10 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
 <div class="modal" id="coModal"><div class="card">
   <h3 style="margin-top:0">Channel order</h3>
   <div class="row"><label for="coGroup" class="dim">Group</label><select id="coGroup" class="grow"></select></div>
-  <p class="dim">Drag a channel by its &#8942;&#8942; handle, or use the arrows (&#10514; = to the top). The guide's channel numbers follow this order. Press <b>Save order</b> to apply it on the TV.</p>
+  <p class="dim">Drag a channel by its &#8942;&#8942; handle, or use the arrows (&#10514; = to the top). The guide's channel numbers follow this order. Press <b>Save order</b> to apply it on the TV. <b>Number from…</b> gives these channels your own numbers in this order, on the TV at once.</p>
   <div id="coList" style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:8px 0"></div>
   <p id="coMsg" class="dim"></p>
-  <div class="row"><button id="coClose">Close</button><span class="grow"></span><button id="coAz" title="Sort by name, A to Z">A–Z</button><button class="gold" id="coSave" disabled>Save order</button></div>
+  <div class="row"><button id="coClose">Close</button><span class="grow"></span><button id="coNum" title="Your own channel numbers, in this order">Number from…</button><button id="coAz" title="Sort by name, A to Z">A–Z</button><button class="gold" id="coSave" disabled>Save order</button></div>
 </div></div>
 <div class="modal" id="mvModal"><div class="card">
   <h3 style="margin-top:0" id="mvTitle">Move channels to…</h3>
@@ -331,9 +334,9 @@ async function load(id) {
   const loaded = await api('/api/channels?pl=' + encodeURIComponent(id));
   if (epoch !== loadEpoch || pl !== id) return;
   data = loaded;
-  edits = Object.assign({names:{}, logos:{}, hidden:[], shown:[], fallbacks:{}, rules:[]}, data.edits);
+  edits = Object.assign({names:{}, logos:{}, numbers:{}, hidden:[], shown:[], fallbacks:{}, rules:[]}, data.edits);
   renderPresets(data.presets || []);
-  for (const k of ['names','logos','fallbacks']) edits[k] = edits[k] || {};
+  for (const k of ['names','logos','fallbacks','numbers']) edits[k] = edits[k] || {};
   for (const k of ['hidden','shown','rules']) edits[k] = edits[k] || [];
   sel.clear(); setDirty(false);
   $('grp').value = ''; groupOptions();
@@ -405,6 +408,7 @@ function filtered() {
       case 'noguide': return !!c.ne;
       case 'dead': return c.p && c.p.startsWith('dead');
       case 'fallbacks': return !!edits.fallbacks[c.r];
+      case 'numbered': return edits.numbers?.[c.r] !== undefined;
     }
     return true;
   });
@@ -412,10 +416,13 @@ function filtered() {
 function renderChannels() {
   shown = filtered();
   $('count').textContent = shown.length + ' channels';
+  const used = numbersUsed();
   const rows = shown.slice(0, page).map(c => {
     const logo = edits.logos[c.r] || c.l;
+    const own = edits.numbers?.[c.r], dup = own !== undefined && used.get(own) > 1;
     return `<tr class="${isHidden(c) || edits.hidden.includes(c.r) ? 'hidden-row' : ''}">
       <td><input type="checkbox" data-s="${esc(c.r)}" ${sel.has(c.r) ? 'checked' : ''}></td>
+      <td><input class="num${dup ? ' dup' : ''}" data-no="${esc(c.r)}" inputmode="numeric" value="${own ?? ''}" placeholder="${esc(c.no ?? '')}" title="${dup ? 'Another channel of this playlist has number ' + own + ': the remote opens the first one' : c.no ? "The provider's number: " + c.no : 'No number'}"></td>
       <td class="wide">${logo ? `<img class="logo" loading="lazy" src="${esc(logo)}" referrerpolicy="no-referrer">` : ''}</td>
       <td><input class="name" data-n="${esc(c.r)}" value="${esc(edits.names[c.r] || c.d || c.n)}" title="${esc(c.n)}"><div class="dim" style="font-size:12px">${esc(c.n)}</div></td>
       <td class="wide dim">${groupCell(c)}</td><td>${info(c)}</td>
@@ -425,6 +432,25 @@ function renderChannels() {
   $('more').style.display = shown.length > page ? '' : 'none';
   $('selMsg').textContent = sel.size + ' selected';
 }
+// How many channels of this playlist each number names (yours, else the
+// provider's): two with one number get a red box.
+function numbersUsed() {
+  const m = new Map();
+  for (const c of data.channels) { const n = edits.numbers?.[c.r] ?? c.no; if (n) m.set(n, (m.get(n) || 0) + 1); }
+  return m;
+}
+// The No. boxes' red mark (a number two channels share), without re-drawing.
+function markNumbers() {
+  const used = numbersUsed();
+  for (const el of $('rows').querySelectorAll('input.num')) {
+    const own = edits.numbers?.[el.dataset.no], dup = own !== undefined && used.get(own) > 1;
+    el.classList.toggle('dup', dup);
+    if (dup) el.title = 'Another channel of this playlist has number ' + own + ': the remote opens the first one';
+  }
+}
+// A number typed on the page: a whole number from 1 to 999999, else null.
+function numberOf(v) { const n = Number(String(v).trim()); return Number.isInteger(n) && n >= 1 && n <= 999999 ? n : null; }
+const NUMBER_HELP = 'A channel number is a whole number from 1 to 999999.';
 function renderDupes() {
   const q = $('dq').value.trim().toLowerCase();
   const groups = [...copies().values()].filter(l => l.length > 1 && (!q || l.some(c => (c.n + ' ' + shownName(c)).toLowerCase().includes(q))));
@@ -487,8 +513,16 @@ function showTab(t) {
   $('chanBar').style.display = ['channels', 'dupes', 'rules'].includes(t) ? '' : 'none';
 }
 $('rows').addEventListener('change', e => {
-  const s = e.target.dataset.s, n = e.target.dataset.n;
+  const s = e.target.dataset.s, n = e.target.dataset.n, no = e.target.dataset.no;
   if (n !== undefined) { edits.names[n] = e.target.value; setDirty(true); renderDupes(); }
+  if (no !== undefined) {
+    const v = e.target.value.trim();
+    if (!v) delete edits.numbers[no];
+    else { const num = numberOf(v); if (num === null) { alert(NUMBER_HELP); e.target.value = edits.numbers[no] ?? ''; return; } edits.numbers[no] = num; }
+    // Only the red marks change: re-drawing the rows would drop the cursor
+    // (typing a column of numbers with Tab).
+    setDirty(true); markNumbers();
+  }
 });
 // Shift-click a second box = every row between it and the last box
 // clicked takes its state (as in a file manager).
@@ -517,6 +551,28 @@ function bulk(fn) { if (!sel.size) { alert('Select channels first (tick the boxe
 $('bHide').onclick = () => bulk(r => { if (!edits.hidden.includes(r)) edits.hidden.push(r); edits.shown = edits.shown.filter(x => x !== r); });
 $('bShow').onclick = () => bulk(r => { edits.hidden = edits.hidden.filter(x => x !== r); });
 $('bReset').onclick = () => bulk(r => { delete edits.names[r]; delete edits.logos[r]; });
+// Number… : the ticked channels, in the order of the list (then any ticked
+// ones the filter hides), from the number given; empty = the provider's.
+$('bNum').onclick = () => {
+  if (!sel.size) { alert('Select channels first (tick the boxes).'); return; }
+  const listed = new Set(shown.map(c => c.r));
+  const order = [...shown.filter(c => sel.has(c.r)), ...data.channels.filter(c => sel.has(c.r) && !listed.has(c.r))];
+  const v = prompt('Number the ' + order.length + ' ticked channels from (in the order of the list). Empty = back to the provider\'s numbers.', '');
+  if (v === null) return;
+  const plan = numberPlan(order.map(c => c.r), v);
+  if (!plan) { alert(NUMBER_HELP); return; }
+  for (const [r, num] of plan) num === null ? delete edits.numbers[r] : edits.numbers[r] = num;
+  setDirty(true); renderChannels();
+};
+// [ids] numbered in order from [start] (text from a prompt); empty = null
+// for each (back to the provider's). Null when [start] isn't a number or the
+// last would pass 999999.
+function numberPlan(ids, start) {
+  if (!String(start).trim()) return ids.map(id => [id, null]);
+  const first = numberOf(start);
+  if (first === null || first + ids.length - 1 > 999999) return null;
+  return ids.map((id, i) => [id, first + i]);
+}
 $('bGuide').onclick = () => {
   if (!sel.size) { alert('Select channels first (tick the boxes).'); return; }
   const many = data.channels.filter(c => sel.has(c.r)).map(c => c.r);
@@ -588,6 +644,7 @@ function coRender() {
   $('coList').innerHTML = co.list.length ? co.list.map((c, i) => `<div class="row" data-corow="${i}" style="padding:4px 8px;border-bottom:1px solid var(--line);gap:6px">
     <span class="grip" data-cogrip="${i}" title="Drag to move" aria-hidden="true">&#8942;&#8942;</span>
     <span class="dim" style="min-width:2.5em;text-align:right">${i + 1}</span>
+    <span class="tag" title="Channel number" style="min-width:3.5em;text-align:center;${c.no ? '' : 'visibility:hidden'}">${c.no ? 'No. ' + esc(c.no) : ''}</span>
     ${c.l ? `<img class="logo" src="${esc(c.l)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span style="width:36px"></span>'}
     <span class="grow">${esc(c.n)}${c.p ? ` <span class="tag">${esc(c.p)}</span>` : ''}</span>
     <button data-cotop="${i}" aria-label="To the top" title="To the top">&#10514;</button><button data-coup="${i}" aria-label="Move up">&#9650;</button><button data-codn="${i}" aria-label="Move down">&#9660;</button></div>`).join('')
@@ -634,6 +691,34 @@ $('coGroup').onchange = () => {
 $('coClose').onclick = () => {
   if (co.dirty && !confirm('Close without saving the order?')) return;
   $('coModal').style.display = 'none';
+};
+// Number from… : these channels (any playlist's: a custom group spans
+// playlists) get numbers in the order shown, on the TV at once.
+$('coNum').onclick = async () => {
+  if (!co.list.length) return;
+  const v = prompt('Number these ' + co.list.length + ' channels from (in this order). Empty = back to the provider\'s numbers.', co.list[0].no || '1');
+  if (v === null) return;
+  const plan = numberPlan(co.list.map(c => c.id), v);
+  if (!plan) { alert(NUMBER_HELP); return; }
+  const numbers = Object.fromEntries(plan);
+  try {
+    const r = await api('/api/numbers', {numbers});
+    if (r.error) throw new Error(r.error);
+    // The page's copy of this playlist's layer gets them too, so a later
+    // Save to TV keeps them.
+    const prefix = pl + '::';
+    for (const [id, num] of plan) {
+      if (!id.startsWith(prefix)) continue;
+      const raw = id.slice(prefix.length);
+      num === null ? delete edits.numbers[raw] : edits.numbers[raw] = num;
+    }
+    // Unsaved order: the rows keep their place (back to the provider = no
+    // number shown until the next load).
+    if (co.dirty) { for (const [id, num] of plan) { const c = co.list.find(x => x.id === id); if (c) c.no = num ?? undefined; } coRender(); }
+    else await coLoad(co.g);
+    $('coMsg').textContent = r.changed ? 'Numbered on the TV' + (co.dirty ? '. The order still needs Save order.' : '.') : 'Nothing changed.';
+    renderChannels();
+  } catch (e) { if (e.message !== 'auth' && e.message !== 'viewer') $('coMsg').textContent = 'Could not number them: ' + e.message; }
 };
 $('coAz').onclick = () => {
   co.list.sort((a, b) => a.n.localeCompare(b.n, undefined, {numeric: true, sensitivity: 'base'})); co.dirty = true; coRender();

@@ -935,9 +935,9 @@ class SettingsCatalog {
               // The Siri Remote has no number keys: nothing to type there.
               help: isAppleTv
                   ? tr(
-                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.")
+                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. A playlist without numbers counts its rows.")
                   : tr(
-                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows."),
+                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows."),
               value: prefs.providerChannelNumbers,
               onChanged: (on) {
                 prefs.setProviderChannelNumbers(on);

@@ -518,9 +518,16 @@ class PlaylistEditorServer extends ChangeNotifier {
                 'n': c.name,
                 if (c.logoUrl != null && c.logoUrl!.isNotEmpty) 'l': c.logoUrl,
                 if (c.playlistId != s.profile.id) 'p': names[c.playlistId],
+                if (c.number != null) 'no': c.number,
               },
           ],
         };
+      case ('POST', '/api/numbers'):
+        // Channel order > Number from… (di5cord20, Discord 2026-12-11: a
+        // group laid out like his cable lineup): editor channel numbers by
+        // composite id, any playlist's (a custom group spans playlists);
+        // null = back to the provider's. Saved on the TV at once.
+        return _setNumbers(body);
       case ('POST', '/api/order'):
         final s = _session(q['pl']);
         if (s == null || body is! Map) return null;
@@ -829,6 +836,55 @@ class PlaylistEditorServer extends ChangeNotifier {
   PlaylistSession? _session(String? id) =>
       id == null ? null : _playlists.editorSession(id);
 
+  /// `POST /api/numbers` {numbers: {`playlistId::rawId`: n or null}}: each
+  /// playlist's editor layer gets its channels' numbers (null removes one).
+  Future<Object?> _setNumbers(Object? body) async {
+    if (body is! Map || body['numbers'] is! Map) return null;
+    final given = body['numbers'] as Map;
+    if (given.length > 3000) return null;
+    final byPlaylist = <String, Map<String, int?>>{};
+    for (final e in given.entries) {
+      final id = e.key;
+      if (id is! String) return null;
+      final cut = id.indexOf('::');
+      if (cut <= 0 || cut + 2 >= id.length) return null;
+      final n = e.value == null ? null : PlaylistEdits.numberOf(e.value);
+      if (e.value != null && n == null) {
+        return {
+          'error': 'Channel numbers are whole numbers from 1 to '
+              '${PlaylistEdits.maxNumber}.',
+        };
+      }
+      (byPlaylist[id.substring(0, cut)] ??= {})[id.substring(cut + 2)] = n;
+    }
+    var changed = 0;
+    final names = <String>[];
+    for (final e in byPlaylist.entries) {
+      final s = _session(e.key);
+      if (s == null) continue;
+      final next = PlaylistEdits.decode(s.edits.encode());
+      var mine = 0;
+      for (final n in e.value.entries) {
+        if (next.numbers[n.key] == n.value) continue;
+        if (n.value == null) {
+          next.numbers.remove(n.key);
+        } else {
+          next.numbers[n.key] = n.value!;
+        }
+        mine++;
+      }
+      if (mine == 0) continue;
+      await s.saveEdits(next);
+      changed += mine;
+      names.add(s.profile.name);
+    }
+    if (changed > 0) {
+      lastChange = names.join(', ');
+      notifyListeners();
+    }
+    return {'ok': true, 'changed': changed};
+  }
+
   static Set<String> _stringSet(Object? list) => {
         if (list is List)
           for (final x in list)
@@ -1052,6 +1108,9 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (c.nameOverride != null) 'd': c.nameOverride,
             'g': c.group,
             if (c.sourceLogoUrl != null) 'l': c.sourceLogoUrl,
+            // The provider's channel number (the page shows the editor's
+            // own from edits.numbers).
+            if (c.sourceNumber != null) 'no': c.sourceNumber,
             if (s.hiddenChannels.contains(c.rawId)) 'th': 1,
             if (s.editHidden.contains(c.rawId)) 'eh': 1,
             if (s.savedHiddenGroups.contains(s.liveGroupOf(c))) 'gh': 1,

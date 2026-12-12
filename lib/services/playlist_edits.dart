@@ -190,6 +190,7 @@ class PlaylistEdits {
   PlaylistEdits({
     Map<String, String>? names,
     Map<String, String>? logos,
+    Map<String, int>? numbers,
     Set<String>? hidden,
     Set<String>? shown,
     Map<String, List<String>>? fallbacks,
@@ -202,6 +203,7 @@ class PlaylistEdits {
     this.hideSeparators = false,
   })  : names = names ?? {},
         logos = logos ?? {},
+        numbers = numbers ?? {},
         hidden = hidden ?? {},
         shown = shown ?? {},
         fallbacks = fallbacks ?? {},
@@ -289,6 +291,27 @@ class PlaylistEdits {
   /// rawId -> logo URL.
   final Map<String, String> logos;
 
+  /// rawId -> the channel number shown and typed instead of the provider's
+  /// (di5cord20, Discord 2026-12-11: "override or create custom channel
+  /// numbers", a group laid out like his cable lineup). 1 to [maxNumber].
+  final Map<String, int> numbers;
+
+  /// The remote's number box takes 6 digits (`ChannelNumberKeys`).
+  static const maxNumber = 999999;
+
+  /// A channel number from the editor page: a whole number 1 to
+  /// [maxNumber], given as a number or as text; anything else is null.
+  static int? numberOf(Object? v) {
+    final n = v is int
+        ? v
+        : v is num && v == v.roundToDouble()
+            ? v.toInt()
+            : v is String
+                ? int.tryParse(v.trim())
+                : null;
+    return n != null && n >= 1 && n <= maxNumber ? n : null;
+  }
+
   /// Hidden by hand in the editor (separate from the TV's own Hide
   /// channel list, which stays as it always was).
   final Set<String> hidden;
@@ -316,6 +339,7 @@ class PlaylistEdits {
       vodGroupNames.isEmpty &&
       seriesGroupNames.isEmpty &&
       logos.isEmpty &&
+      numbers.isEmpty &&
       hidden.isEmpty &&
       rules.isEmpty &&
       fallbacks.isEmpty &&
@@ -397,6 +421,7 @@ class PlaylistEdits {
       final display = manual ?? (hasRename ? ruleName(c) : c.sourceName);
       c.nameOverride = display == c.sourceName ? null : display;
       c.logoOverride = logos[c.rawId];
+      c.numberOverride = numbers[c.rawId];
       if (shown.contains(c.rawId)) continue;
       if (hidden.contains(c.rawId) ||
           (hideSeparators && isSeparator(c)) ||
@@ -432,6 +457,7 @@ class PlaylistEdits {
         if (vodGroupNames.isNotEmpty) 'vodGroupNames': vodGroupNames,
         if (seriesGroupNames.isNotEmpty) 'seriesGroupNames': seriesGroupNames,
         if (logos.isNotEmpty) 'logos': logos,
+        if (numbers.isNotEmpty) 'numbers': numbers,
         if (hidden.isNotEmpty) 'hidden': hidden.toList(),
         if (shown.isNotEmpty) 'shown': shown.toList(),
         if (fallbacks.isNotEmpty) 'fallbacks': fallbacks,
@@ -491,6 +517,12 @@ class PlaylistEdits {
       vodGroupNames: strMap(json['vodGroupNames'], 120),
       seriesGroupNames: strMap(json['seriesGroupNames'], 120),
       logos: strMap(json['logos'], 1000),
+      numbers: {
+        if (json['numbers'] case final Map m)
+          for (final e in m.entries)
+            if (e.key is String)
+              if (numberOf(e.value) case final n?) e.key as String: n,
+      },
       hidden: strSet(json['hidden']),
       shown: strSet(json['shown']),
       fallbacks: fallbacks,

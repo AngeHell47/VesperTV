@@ -4549,8 +4549,8 @@ const Map<String, String> kDe = {
       "Diese Playlist ist für dieses Profil deaktiviert – aktiviere sie unter Einstellungen > Playlist-Manager, um zu schauen.",
   // Settings > Appearance > Live TV > Your provider's channel numbers.
   "Your provider's channel numbers": "Kanalnummern Ihres Anbieters",
-  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
-      "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Geben Sie eine mit den Zifferntasten der Fernbedienung ein, um den Sender zu wechseln. Eine Liste ohne Nummern zählt ihre Zeilen.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, oder Ihre eigenen aus dem Playlist-Editor, im Guide. Geben Sie eine mit den Zifferntasten der Fernbedienung ein, um den Sender zu wechseln. Eine Liste ohne Nummern zählt ihre Zeilen.",
   "No channel {n}": "Kein Sender {n}",
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Zu einem Tag springen",
@@ -4606,8 +4606,8 @@ const Map<String, String> kDe = {
   // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
       "Neue digitale Veröffentlichungen von Filmen und Serien im Media Hub. Sie spielen von Ihrem eigenen Medienserver.",
-  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
-      "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Eine Liste ohne Nummern zählt ihre Zeilen.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. A playlist without numbers counts its rows.":
+      "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, oder Ihre eigenen aus dem Playlist-Editor, im Guide. Eine Liste ohne Nummern zählt ihre Zeilen.",
   // Settings > Playback > Player app, Open in external player (2026-12-03).
   "Player app": "Player-App",
   "The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android's list. Once one is chosen, the player's options row has an External player button.":
