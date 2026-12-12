@@ -150,6 +150,12 @@ class StreamOpenCheck {
     _opened[player] = _Opened(uri, all);
   }
 
+  /// The link [player] opened last and its headers ([noteOpened]).
+  static ({Uri uri, Map<String, String> headers})? openedOf(Object player) {
+    final o = _opened[player];
+    return o == null ? null : (uri: o.uri, headers: o.headers);
+  }
+
   /// mpv on [player] said "Failed to open": ask the provider and log what
   /// it answered under [tag]. Null when nothing was asked (not a network
   /// stream, or the same address was asked less than a minute ago).
@@ -168,7 +174,71 @@ class StreamOpenCheck {
     final answer = await ask(opened.uri, opened.headers);
     debugPrint('DesktopPlayer[$tag]: provider answer: ${answer.logText}');
     _answers[player] = _Answered(opened.uri, answer, DateTime.now());
+    // An HLS playlist the provider sends: what its first part answers (the
+    // segment or variant mpv asks next; LOG-WZJQCV: "Error when loading
+    // first segment" through the DNS relay, the provider's 200 above).
+    final type = answer.contentType?.toLowerCase() ?? '';
+    if (!answer.refused && answer.status != null && type.contains('mpegurl')) {
+      final part = await firstPartOf(opened.uri, opened.headers);
+      if (part != null) {
+        debugPrint("DesktopPlayer[$tag]: the playlist's first part: $part");
+      }
+    }
     return answer;
+  }
+
+  /// The playlist at [uri] read once more (redirects followed by hand, so
+  /// a relative link resolves against where it really came from), then its
+  /// first link asked for: "segment, http, same host: HTTP 200 video/mp2t".
+  /// Never the address. Null when the playlist can't be read again.
+  static Future<String?> firstPartOf(
+      Uri uri, Map<String, String> headers) async {
+    final client = clientFactory();
+    try {
+      var at = uri;
+      http.StreamedResponse? res;
+      for (var hop = 0; hop < 6; hop++) {
+        final req = http.Request('GET', at)
+          ..headers.addAll(headers)
+          ..followRedirects = false;
+        res = await client.send(req).timeout(_timeout);
+        final location = res.headers['location'];
+        if (res.statusCode >= 300 && res.statusCode < 400 && location != null) {
+          await res.stream.drain<void>().catchError((Object _) {});
+          at = at.resolve(location);
+          continue;
+        }
+        break;
+      }
+      if (res == null || res.statusCode >= 400) {
+        return 'the playlist again: HTTP ${res?.statusCode ?? '?'}';
+      }
+      final body = await _start(res.stream, limit: 64 * 1024);
+      final line = const LineSplitter()
+          .convert(body)
+          .map((l) => l.trim())
+          .firstWhere((l) => l.isNotEmpty && !l.startsWith('#'),
+              orElse: () => '');
+      if (line.isEmpty) return 'no link in the playlist';
+      final next = at.resolve(line);
+      final kind =
+          body.contains('#EXT-X-STREAM-INF') ? 'variant playlist' : 'segment';
+      final where = [
+        kind,
+        next.scheme,
+        if (next.host != at.host) 'another host' else 'same host',
+        if (at != uri)
+          'after ${at.host == uri.host ? 'a redirect' : 'a redirect to another host'}',
+      ].join(', ');
+      final part = await ask(next, headers);
+      return '$where: ${part.logText}';
+    } on TimeoutException {
+      return 'the playlist again: no answer in ${_timeout.inSeconds} s';
+    } catch (e) {
+      return 'the playlist again: ${e.runtimeType}';
+    } finally {
+      client.close();
+    }
   }
 
   /// The refusal message for [player]'s stream, when the provider refused
@@ -217,8 +287,9 @@ class StreamOpenCheck {
     }
   }
 
-  /// The first bytes of a refusal's body (up to 2 s, 1 KB).
-  static Future<String> _start(Stream<List<int>> body) async {
+  /// The first bytes of a body (up to 2 s, [limit] bytes: 1 KB).
+  static Future<String> _start(Stream<List<int>> body,
+      {int limit = 1024}) async {
     final out = <int>[];
     final done = Completer<void>();
     late StreamSubscription<List<int>> sub;
@@ -227,7 +298,7 @@ class StreamOpenCheck {
     });
     sub = body.listen((chunk) {
       out.addAll(chunk);
-      if (out.length >= 1024 && !done.isCompleted) done.complete();
+      if (out.length >= limit && !done.isCompleted) done.complete();
     }, onDone: () {
       if (!done.isCompleted) done.complete();
     }, onError: (Object _) {
@@ -236,7 +307,7 @@ class StreamOpenCheck {
     await done.future;
     timer.cancel();
     await sub.cancel();
-    return utf8.decode(out.take(1024).toList(), allowMalformed: true);
+    return utf8.decode(out.take(limit).toList(), allowMalformed: true);
   }
 
   /// One line of readable text: tags and controls out, spaces collapsed,

@@ -171,4 +171,57 @@ void main() {
     expect(long.length, 123);
     expect(long, endsWith('...'));
   });
+
+  group('first part of an HLS playlist (LOG-WZJQCV)', () {
+    final hls = Uri.parse('https://panel.example/live/u/p/101.m3u8');
+
+    test('a redirect, then a segment on another host that refuses', () async {
+      answer((r) {
+        if (r.url.path.endsWith('101.m3u8')) {
+          return http.Response('', 302,
+              headers: {'location': 'http://edge.example/hls/101/index.m3u8'});
+        }
+        if (r.url.path.endsWith('index.m3u8')) {
+          return http.Response(
+              '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\n'
+              'http://cdn.example/seg/1.ts\n',
+              200,
+              headers: {'content-type': 'application/x-mpegurl'});
+        }
+        return http.Response('Max connections reached', 458);
+      });
+      final part = await StreamOpenCheck.firstPartOf(
+          hls, const {'User-Agent': 'TiviMate'});
+      expect(
+          part,
+          startsWith('segment, http, another host, after a redirect '
+              'to another host: HTTP 458'));
+      expect(part, contains('connection limit'));
+      expect(part, isNot(contains('example')));
+      // The headers go with every request.
+      expect(
+          requests.every((r) => r.headers['User-Agent'] == 'TiviMate'), isTrue);
+    });
+
+    test('a relative variant on the same host that answers', () async {
+      answer((r) {
+        if (r.url.path.endsWith('101.m3u8')) {
+          return http.Response(
+              '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow/index.m3u8\n', 200,
+              headers: {'content-type': 'application/vnd.apple.mpegurl'});
+        }
+        return http.Response('#EXTM3U', 200,
+            headers: {'content-type': 'application/x-mpegurl'});
+      });
+      final part = await StreamOpenCheck.firstPartOf(hls, const {});
+      expect(part, startsWith('variant playlist, https, same host: HTTP 200'));
+      expect(requests.last.url.path, '/live/u/p/low/index.m3u8');
+    });
+
+    test('a playlist with no link', () async {
+      answer((r) => http.Response('#EXTM3U\n', 200));
+      expect(await StreamOpenCheck.firstPartOf(hls, const {}),
+          'no link in the playlist');
+    });
+  });
 }

@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/channel.dart';
 import '../utils/hls_playlist.dart';
+import 'mpv_tls_fallback.dart';
 import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
 
@@ -61,9 +62,11 @@ class PlaylistDnsRelay {
   final Map<String, HttpClient> _clients = {};
 
   /// The address [url] (one of [channel]'s streams) opens on: the relay's
-  /// when [channel]'s playlist has its own DNS here, else [url].
-  Future<String> urlFor(Channel channel, String url) async {
-    if (!used || channel.playlistId.isEmpty) return url;
+  /// when [channel]'s playlist has its own DNS here, or for [mpv] when its
+  /// server is one mpv's own TLS can't reach ([MpvTlsFallback]: Dart does
+  /// the TLS, with the playlist's DNS or the system's); else [url].
+  Future<String> urlFor(Channel channel, String url, {bool mpv = false}) async {
+    if (channel.playlistId.isEmpty) return url;
     if (Channel.isArchiveId(channel.rawId) ||
         Channel.isHubLiveId(channel.rawId) ||
         Channel.isRecordingId(channel.rawId)) {
@@ -75,8 +78,9 @@ class PlaylistDnsRelay {
         uri.host.isEmpty) {
       return url;
     }
-    final choice = PlaylistDns.instance.streamChoiceFor(channel);
-    if (choice == null) return url;
+    final choice = used ? PlaylistDns.instance.streamChoiceFor(channel) : null;
+    final tls = mpv && MpvTlsFallback.covers(uri);
+    if (choice == null && !tls) return url;
     try {
       final server = await _ensureServer();
       // The channel's headers + its playlist's User-Agent
@@ -84,7 +88,8 @@ class PlaylistDnsRelay {
       final sid = _sessionFor(channel.playlistId,
           PlaylistUserAgent.instance.channelHeaders(channel));
       debugPrint('PlaylistDnsRelay: a stream opens through the relay '
-          '($choice)');
+          '(${choice ?? 'system DNS'}${tls ? ", TLS by the app: mpv's "
+              'failed on its server' : ''})');
       return _wrap(server.port, sid, uri);
     } catch (e) {
       debugPrint('PlaylistDnsRelay: relay not started (${e.runtimeType}): '

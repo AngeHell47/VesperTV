@@ -2,13 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/aether/aether_player.dart';
 import 'package:nox_iptv/services/aether/aether_timeshift.dart';
+import 'package:nox_iptv/services/aether/hdr_streams.dart';
 import 'package:nox_iptv/services/aether/player_engine.dart';
 import 'package:nox_iptv/services/desktop_timeshift.dart';
 
 /// Which engine plays full screen on Apple 18+ (dev-notes/aether-engine.md).
 void main() {
-  setUp(PlayerEngine.debugReset);
-  tearDown(PlayerEngine.debugReset);
+  setUp(() {
+    PlayerEngine.debugReset();
+    HdrChannels.debugReset();
+  });
+  tearDown(() {
+    PlayerEngine.debugReset();
+    HdrChannels.debugReset();
+  });
 
   Channel channel(String url) => Channel(
       id: 'p::1',
@@ -32,10 +39,14 @@ void main() {
     expect(PlayerEngine.newAetherPlayer(c), isNull);
   });
 
-  test('AetherEngine here: Automatic and AetherEngine use it, mpv does not',
-      () {
+  test(
+      'AetherEngine here: Automatic uses it for a known HDR stream, '
+      'AetherEngine always, mpv never', () {
     PlayerEngine.debugSet(available: true);
     final c = channel('http://example.com/live/1.ts');
+    // Automatic: nothing known about the stream yet = mpv first.
+    expect(PlayerEngine.useAetherFor(c), isFalse);
+    HdrChannels.record(c.id, StreamRange.hdr10);
     expect(PlayerEngine.useAetherFor(c), isTrue);
     PlayerEngine.choice = PlayerEngineChoice.aether;
     expect(PlayerEngine.useAetherFor(c), isTrue);
@@ -43,11 +54,12 @@ void main() {
     expect(PlayerEngine.useAetherFor(c), isFalse);
   });
 
-  test('Automatic: a link that failed goes to mpv for the rest of the run',
-      () {
+  test('Automatic: a link that failed goes to mpv for the rest of the run', () {
     PlayerEngine.debugSet(available: true);
     final failed = channel('http://example.com/movie.avi');
     final other = channel('http://example.com/movie.mkv');
+    // Both known HDR (same id): only the failed link goes to mpv.
+    HdrChannels.record(failed.id, StreamRange.dolbyVision);
     const decoderTrouble =
         AetherFailure(kind: 'nativeItemFailed', message: 'refused');
     expect(PlayerEngine.shouldFallBack(decoderTrouble), isTrue);

@@ -10,7 +10,8 @@ import 'package:media_kit/media_kit.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/playlist_profile.dart';
-import 'aether/player_engine.dart' show isAetherPlayer;
+import 'aether/hdr_streams.dart' show HdrChannels, MpvVideoFacts;
+import 'aether/player_engine.dart' show PlayerEngine, isAetherPlayer;
 import 'channel_copy_fallback.dart';
 import 'desktop_audio.dart';
 import 'desktop_stream_setup.dart';
@@ -503,6 +504,13 @@ class DesktopLiveRecovery {
             double.tryParse((await _readProperty('estimated-vf-fps')).trim());
     final codec = codecLabel(await _readProperty('video-codec'));
     if (_recovering || _opens != opens) return;
+    // Apple 18+: the preview teaches the Automatic engine which channels
+    // are DV / HDR (full screen then opens them on AetherEngine at once).
+    if (PlayerEngine.aetherAvailable && !channel.transientPlayback) {
+      final facts = await MpvVideoFacts.read(player);
+      if (facts != null) HdrChannels.record(channel.id, facts.range);
+      if (_recovering || _opens != opens) return;
+    }
     recordMeasured(
         channel,
         ProbeResult(

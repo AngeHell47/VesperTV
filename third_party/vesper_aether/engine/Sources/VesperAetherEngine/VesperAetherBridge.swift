@@ -475,6 +475,13 @@ final class AetherSession {
     if live, let dvr = a["dvr"] as? Double, dvr > 0 {
       options.dvrWindowSeconds = dvr
     }
+    // The cushion behind live (Settings > Playback > Live buffer, at least
+    // 4 s: PlayerEngine.liveCushionSeconds). The engine's own join held
+    // ~1.5-2 s and stalled on a slow, bursty provider (LOG-CSS4JW).
+    if live, let cushion = a["liveCushion"] as? Double, cushion > 0 {
+      options.liveEdgeCushionSeconds = cushion
+      send(["type": "log", "text": "live cushion \(cushion) s behind live"])
+    }
     options.autoplay = (a["autoplay"] as? Bool) ?? true
     if let languages = a["audioLanguages"] as? [String], !languages.isEmpty {
       options.preferredAudioLanguages = languages

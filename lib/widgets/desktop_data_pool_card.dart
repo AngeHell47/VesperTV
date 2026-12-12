@@ -10,7 +10,7 @@ import '../services/aether/aether_player.dart';
 import '../services/desktop_audio.dart';
 import '../services/rebuffer_count.dart';
 import 'data_pool_card.dart';
-import '../utils/desktop_platform.dart' show isAppleTv;
+import '../utils/desktop_platform.dart' show isAppleTv, isIosTarget;
 
 /// Data pool on Windows: the same card as Android's [DataPoolCard], fed
 /// from mpv's own properties instead of ExoPlayer's tracks. Polls once a
@@ -165,15 +165,23 @@ class DesktopStreamStats {
   }
 
   /// mpv's transfer function: PQ = HDR10, HLG, else SDR (null = no video).
-  String? get hdr => this['vesper-dynamic-range'].isNotEmpty
-      // AetherEngine names it (Dolby Vision, HDR10+...).
-      ? this['vesper-dynamic-range']
-      : switch (this['video-params/gamma'].toLowerCase()) {
-          '' => null,
-          'pq' => 'HDR10',
-          'hlg' => 'HLG',
-          _ => 'SDR',
-        };
+  /// iPhone / iPad: mpv tone-maps HDR to SDR there (`hwdec-image-format
+  /// nv12`, desktop_stream_setup.dart), so the line says what the screen
+  /// gets too: owner, 2026-12-12, saw the difference beside AetherEngine.
+  String? get hdr {
+    // AetherEngine names it (Dolby Vision, HDR10+...).
+    if (this['vesper-dynamic-range'].isNotEmpty) {
+      return this['vesper-dynamic-range'];
+    }
+    final range = switch (this['video-params/gamma'].toLowerCase()) {
+      '' => null,
+      'pq' => 'HDR10',
+      'hlg' => 'HLG',
+      _ => 'SDR',
+    };
+    if (range == null || range == 'SDR' || !isIosTarget) return range;
+    return tr('{range} (shown as SDR)', {'range': range});
+  }
 
   /// "Hardware (d3d11va)" or "Software" (mpv's `hwdec-current`).
   String? get decoder {

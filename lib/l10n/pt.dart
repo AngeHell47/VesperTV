@@ -4746,8 +4746,8 @@ const Map<String, String> kPt = {
       "As barras de separadores no fundo do ecrã (separadores principais, Media Hub) passam a vidro fosco transparente: a página desliza por baixo delas, desfocada. Só para este perfil.",
   // Settings > Playback > Video player (AetherEngine, iOS / tvOS 18+).
   "Video player": "Leitor de vídeo",
-  "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
-      "Automático: o ecrã inteiro reproduz com o AetherEngine, através do leitor de vídeo da própria Apple: o Dolby Vision e o HDR mudam o modo da TV e o Dolby Atmos chega ao seu recetor. Uma emissão que ele não consegue abrir é reproduzida com o mpv. AetherEngine: nunca passa para o mpv (para experimentar). mpv: o leitor que o VesperTV sempre teve. A pré-visualização, o mini leitor e o Multiview usam sempre o mpv. Aplica-se a partir do próximo canal ou filme.",
+  "Automatic: full screen goes on with mpv, on the preview's own stream, and uses AetherEngine (through Apple's own video player) for Dolby Vision and HDR, so the TV switches to its HDR mode, and for Dolby Atmos or TrueHD sound that its tags or name announce, so Atmos with height reaches your receiver. A channel or film that played that way once opens with AetherEngine straight away. A stream AetherEngine can't open plays with mpv. AetherEngine: every full screen, never switches to mpv (also Atmos that nothing announced). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
+      "Automático: o ecrã inteiro continua com o mpv, no próprio fluxo da pré-visualização, e usa o AetherEngine (através do leitor de vídeo da Apple) para Dolby Vision e HDR, para que a televisão mude para o modo HDR, e para o som Dolby Atmos ou TrueHD que as etiquetas ou o nome anunciam, para que o Atmos com altura chegue ao seu recetor. Um canal ou filme que já foi reproduzido assim abre logo com o AetherEngine. Um fluxo que o AetherEngine não consegue abrir é reproduzido com o mpv. AetherEngine: todo o ecrã inteiro, nunca muda para o mpv (também o Atmos que nada anuncia). mpv: o leitor que o VesperTV sempre teve. A pré-visualização, o mini leitor e o Multiview usam sempre o mpv. Aplica-se a partir do próximo canal ou filme.",
   "Stream info in Multiview":
       "Informação da stream no Multiview",
   "Every Multiview screen shows the lines ticked below for its own stream. Multiview's top bar and each screen's OK menu have a Stream info button that turns it on and off.":
@@ -5967,6 +5967,7 @@ const Map<String, String> kPt = {
       "O toque mais leve move a seleção.",
   "Try a swipe after picking: it changes at once.":
       "Experimente deslizar depois de escolher: a mudança é imediata.",
+  "{range} (shown as SDR)": "{range} (mostrado em SDR)",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

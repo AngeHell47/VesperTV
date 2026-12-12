@@ -854,6 +854,22 @@ class StorageService {
   Future<void> setReal4kChannels(Set<String> ids) =>
       _prefs.setStringList(AppConstants.keyReal4kChannels, ids.toList());
 
+  Set<String> getHdrChannels() =>
+      (_prefs.getStringList(AppConstants.keyHdrChannels) ?? const []).toSet();
+  Future<void> setHdrChannels(Set<String> ids) =>
+      _prefs.setStringList(AppConstants.keyHdrChannels, ids.toList());
+
+  Set<String> getAtmosTitles() =>
+      (_prefs.getStringList(AppConstants.keyAtmosTitles) ?? const []).toSet();
+  Future<void> setAtmosTitles(Set<String> ids) =>
+      _prefs.setStringList(AppConstants.keyAtmosTitles, ids.toList());
+
+  Set<String> getMpvTlsHosts() =>
+      (_prefs.getStringList(AppConstants.keyMpvTlsHosts) ?? const [])
+          .toSet();
+  Future<void> setMpvTlsHosts(Set<String> hosts) =>
+      _prefs.setStringList(AppConstants.keyMpvTlsHosts, hosts.toList());
+
   /// Expand catalog's last sort for [category] ('vod'/'series'), by name.
   String? getCatalogSort(String category) =>
       _prefs.getString('${AppConstants.keyCatalogSortPrefix}$category');
@@ -3252,6 +3268,10 @@ class StorageService {
     AppConstants.keyExternalPlayer,
     // Which engines this device has (iOS / tvOS 18+ only).
     AppConstants.keyPlayerEngine,
+    // Which channels decoded HDR here (the Automatic engine's memory).
+    AppConstants.keyHdrChannels,
+    AppConstants.keyAtmosTitles,
+    AppConstants.keyMpvTlsHosts,
     // V-Musik's plays and queue: rewritten with every song (a sync upload
     // each time), and the quick picks are this device's own listening.
     AppConstants.keyMusicHistory,

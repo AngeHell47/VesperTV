@@ -24,13 +24,89 @@ Apple client among them. Pinned to **7.78.0** (`engine/Package.swift`, exact).
 Settings > Playback > **Video player** (only where the engine can run; device-only
 key `vesper_player_engine`, kept by a backup, never transferred):
 
-- **Automatic** (default): AetherEngine; a stream that fails to open there (before
+- **Automatic** (default): AetherEngine only for DV / HDR (since 2026-12-12, see
+  "Automatic = DV / HDR only" below); a stream that fails to open there (before
   its first picture, not a provider refusal) plays with mpv in the same screen
   at the same place, and that link stays on mpv for the rest of the run
   (`PlayerEngine.noteFailed`).
-- **AetherEngine**: no switch to mpv (for testing what fails).
+- **AetherEngine**: every full screen, no switch to mpv (for testing what fails;
+  Atmos with height on SDR films).
 - **mpv**: as before.
 
+### Automatic = DV / HDR only (2026-12-12, `claude/aether-when-hdr`)
+Owner (his wife's iPhone): "From the preview to full screen it does feel like it's
+reconnecting. Screen goes black for a split second"; Binary01 (Discord, iPhone, a
+slower provider) got the black "for a while", and a 1-connection account can't
+overlap two. Owner: "had Aether kicks in when DV or HDR is needed. Because 4k ESPN are
+HDR for example with TNT and skysports too." Decision table `PlayerEngine.decideWith`
+(`EngineStart` keepPreview / mpv / aether + `watch`), facts in
+`lib/services/aether/hdr_streams.dart`:
+- **From the preview**: the preview's mpv player and stream go full screen as they
+  are, unless the stream is already known DV / HDR (then the old let-go + reopen).
+- **Opened directly** (OK twice, a movie, Continue Watching): known DV / HDR =
+  AetherEngine at once; else mpv.
+- **Known** (`knownRangeOf`): `HdrChannels` (device-only `vesper_hdr_channels`, 500
+  max; earned by an HDR decode on mpv or AetherEngine's `sourceFormat`, lost by an
+  SDR one; the preview teaches it too: `DesktopLiveRecovery._measure` at 5 s / 20 s),
+  then Media Hub's stream tags (`archiveStreamFormats`: Dolby Vision, HDR10(+), HDR,
+  HLG), then the channel's name (HDR / HDR10 / HLG / Dolby Vision; a bare "DV" is not
+  trusted in a channel name).
+- **Watch** (`_checkHdr`, mpv full screen, once per open): `MpvVideoFacts` =
+  `video-params/gamma` pq / hlg, `primaries` bt.2020, `colormatrix` dolbyvision,
+  `current-tracks/video/dolby-vision-profile`; DV / HDR = remembered + one switch
+  (`_useAether`: mpv lets go, up to 3 s, AetherEngine opens at the same place). Not in
+  catch-up, trailers or PiP.
+- **Zaps / next episode** (`_openMedia`): AetherEngine player + a target not known HDR =
+  mpv (`_useMpv`); mpv + known HDR = AetherEngine (`_useAether`).
+- **Cover** while AetherEngine opens after mpv (`EngineSwitchCover`): the channel's
+  logo + a spinner over the black until its first frame. Not the preview's last frame:
+  on Apple TV it is on mpv's native plane (no Flutter texture), and mpv's screenshot of
+  an HDR frame is not tone-mapped while it would hold the one connection longer.
+- Send log: `PlayerEngine: <ch>: full screen stays on the preview's mpv (keepPreview
+  (watching for HDR): not known HDR)`, `full screen stays on mpv (SDR h264 1080p)`,
+  `full screen -> AetherEngine (HDR10 pq bt2020)` / `(remembered HDR)` / `(tags say
+  Dolby Vision)`.
+- **Atmos / TrueHD** (owner, same day: "Yes they should start with Aether"): known before
+  opening only (`knownForAether`): `AtmosTitles` (device-only `vesper_atmos_titles`, learned
+  from AetherEngine's `atmosTracks` and mpv's `audio-codec-name` truehd, never unlearned:
+  mpv can't see E-AC-3 JOC), Media Hub stream name / title / file name (`atmosWordIn`:
+  Atmos, DDPA5.1, TrueHD / True-HD), a channel name. No switch after mpv decodes the sound
+  (a second open just for audio). mpv makes plain channels of Atmos (tvOS has no
+  passthrough), so untagged Atmos needs the AetherEngine choice.
+- **mpv could not open it** (LOG-WZJQCV, iPhone iOS 27.2.1, playlist "Trex"): mpv "Failed to
+  open" + the provider answering that link 200 (`StreamOpenCheck`) =
+  `PlayerEngine.noteMpvFailed`: that link's full screen goes to AetherEngine for the run
+  (a dead preview isn't kept; an mpv full screen on it switches through `mpvFailures`).
+  That log's cause: mpv's own TLS (`tls: mbedtls_ssl_handshake returned -0x4e` after
+  `tcp: ffurl_read returned 0xffffffc4` = ETIMEDOUT) on the https link, while Dart's request
+  and AetherEngine (Apple's TLS) got 200. media_kit_libs_ios_video 1.1.4 = libmpv-darwin-build
+  v0.6.0 = ffmpeg 6.0 + **mbedTLS 3.4.1**, whose default build has no TLS 1.3 (on by default
+  from 3.6): a server that only speaks TLS 1.3 (or ciphers mbedTLS 3.4 lacks) can't be opened
+  by mpv on iPhone / iPad / Apple TV / Mac. Not confirmed against that host (no Trex playlist
+  on the PC); confirmed on the PC's Windows libmpv (also mbedTLS): a local TLS 1.3-only server
+  = "tls: A fatal alert ..." + "Failed to open", TLS 1.2 opens in 0.04 s. **Fixed by
+  `MpvTlsFallback`** (lib/services/mpv_tls_fallback.dart): mpv's TLS failing on a link the app's
+  own request gets answered (an ffmpeg `tls:` error line, or "Failed to open" on an https link
+  + StreamOpenCheck < 400) notes the server's host (device-only `vesper_mpv_tls_hosts`, 50);
+  from then on its mpv streams (previews, full screen, Multiview tiles, every place through
+  `openDesktopStream`) open through `PlaylistDnsRelay` (`urlFor(mpv: true)`), where Dart does
+  the TLS with the playlist's DNS or the system's. Live channels reconnect into it by
+  themselves (DesktopLiveRecovery); a movie that never showed a picture reopens
+  (`MpvTlsFallback.added`). `mpvFailureStep`: the relay first, and only a failure through
+  the relay goes to AetherEngine (the reverse rule). iPhone / iPad / Apple TV / Mac /
+  Windows; not Linux (system libmpv) or Android. Send log `MpvTls:` + the relay's line
+  "TLS by the app". StreamOpenCheck now also logs the playlist's first part ("segment, http,
+  another host: HTTP 458 ..."), for the DNS-relay case ("hls: Error when loading first
+  segment").
+- **Live cushion** (LOG-CSS4JW, Binary01, iPhone, a slow bursty provider, every channel
+  stalled ~8 s in: "#524 the client is running thin: 1.92s / 1.43s of fetched runway",
+  `edgeCushion=off`): the bridge sets `LoadOptions.liveEdgeCushionSeconds`
+  (`PlayerEngine.liveCushionSeconds`: Live buffer, at least 4 s, Gradual 8 s, max 45). It
+  costs that much delay behind live (a raw TS channel fills it at 1x after its burst). Swift:
+  compiled on the iOS / tvOS CI only.
+- Tests: test/player_engine_hdr_test.dart (decision table, memory, tags, names).
+
+### Before 2026-12-12
 Every full screen AetherEngine can play uses it (owner, 2026-12-03, after 1160
 played every live channel on mpv: "aether should be used in every fullscreen when
 selected"). A live channel taken over from the guide's or Home's preview: the
@@ -216,6 +292,9 @@ own lines); `AetherVideo: at WxH x,y (...)`.
   (`demuxerBytesFetched` -> download speed from the deltas, `_withDownloadRate`).
   `networkThroughputMbps` on the engine's own routes is AVPlayer reading the loopback server
   (1167 overlay: 1731.7 Mbps on a 1 Gbit/s box), so it is only used on the remote-HLS bypass.
-- **Not yet:** live HDR10 accepted (above), the iPhone (plane behind Flutter, iPhone 8 / iOS 16
-  never loading the framework), Rebuffers from the engine's phases (#32 assumes `rebuffering` /
+- **iPhone: owner-confirmed 2026-12-12** (his wife's iPhone): a 4K HDR10 channel (HEVC 50 fps)
+  on mpv beside AetherEngine: "Yes I do see the difference actually". mpv tone-maps HDR to SDR on
+  iPhone / iPad (`hwdec-image-format nv12`), so its Data pool line reads "HDR10 (shown as SDR)"
+  there (`DesktopStreamStats.hdr`); AetherEngine shows the HDR.
+- **Not yet:** live HDR10 accepted (above), iPhone 8 / iOS 16 never loading the framework, Rebuffers from the engine's phases (#32 assumes `rebuffering` /
   `stalled(...)`), one App Store validation.
