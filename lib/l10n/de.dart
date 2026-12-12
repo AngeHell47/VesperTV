@@ -5896,6 +5896,13 @@ const Map<String, String> kDe = {
       "V-Musik: deine Musik, in einem eigenen Tab",
   "You can switch any time in {place}.":
       "Du kannst jederzeit wechseln unter {place}.",
+  // Playback > Live TV (HVACMike, 2026-12-12).
+  "Free the connection when you leave":
+      "Verbindung beim Verlassen freigeben",
+  "With a live channel playing, VesperTV lets go of its connection to your provider 2 minutes after you leave the app with the Home button, so another TV or app can use your account. Coming back plays the channel again at live, a moment slower than usual.":
+      "Läuft ein Live-Sender, gibt VesperTV seine Verbindung zu deinem Anbieter 2 Minuten, nachdem du die App mit der Home-Taste verlassen hast, frei, damit ein anderer Fernseher oder eine andere App dein Konto nutzen kann. Beim Zurückkehren läuft der Sender wieder live, einen Moment langsamer als sonst.",
+  "With a live channel playing, VesperTV lets go of its connection to your provider as soon as you leave the app (the TV button, another app, the screen saver), so another TV or app can use your account. Coming back plays the channel again at live.":
+      "Läuft ein Live-Sender, gibt VesperTV die Verbindung zu Ihrem Anbieter frei, sobald Sie die App verlassen (die TV-Taste, eine andere App, der Bildschirmschoner), damit ein anderer Fernseher oder eine andere App Ihr Konto nutzen kann. Wenn Sie zurückkommen, läuft der Sender wieder live.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

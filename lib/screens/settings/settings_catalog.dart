@@ -1517,6 +1517,25 @@ class SettingsCatalog {
                     'Before a live channel opens, VesperTV asks your provider how many of the account\'s connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.'),
                 value: _storage.getConnectionCheck(),
                 onChanged: (v) => _save(() => _storage.setConnectionCheck(v))),
+            // HVACMike (onn 4K Pro): leaving with Home kept the provider's
+            // connection for minutes. Owner, 2026-12-12: behind a switch,
+            // off (warm returns stay as quick as before).
+            // Apple TV: at once (tvOS suspends the app: AppleTvComeback).
+            // Not iPhone / iPad: a live channel plays on in the background
+            // there (its sound), so the connection is in use.
+            if (Platform.isAndroid || isAppleTv)
+              SettingsToggle(
+                  id: 'free_connection_away',
+                  icon: Icons.link_off,
+                  title: tr('Free the connection when you leave'),
+                  help: isAppleTv
+                      ? tr(
+                          'With a live channel playing, VesperTV lets go of its connection to your provider as soon as you leave the app (the TV button, another app, the screen saver), so another TV or app can use your account. Coming back plays the channel again at live.')
+                      : tr(
+                          'With a live channel playing, VesperTV lets go of its connection to your provider 2 minutes after you leave the app with the Home button, so another TV or app can use your account. Coming back plays the channel again at live, a moment slower than usual.'),
+                  value: _storage.getFreeConnectionAway(),
+                  onChanged: (v) =>
+                      _save(() => _storage.setFreeConnectionAway(v))),
           ]),
         SettingsSection(title: tr('Movies & TV Shows'), [
           if (archive != null)

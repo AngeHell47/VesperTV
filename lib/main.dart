@@ -52,7 +52,8 @@ import 'screens/from_another_device_screen.dart';
 import 'screens/startup_profile_screen.dart';
 import 'services/app_log.dart';
 import 'services/audio_track_preferences.dart';
-import 'services/apple_tv_comeback.dart' show appleTvRelaunchDue;
+import 'services/apple_tv_comeback.dart'
+    show AppleTvComeback, appleTvRelaunchDue;
 import 'services/apple_tv_menu.dart';
 import 'services/apple_tv_render_size.dart';
 import 'services/apple_tv_storage.dart';
@@ -1284,6 +1285,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       Tuliprox.instance.attach(_storage);
 
       Real4kChannels.init(_storage);
+      // Apple TV: Free the connection when you leave (read at each hide).
+      AppleTvComeback.freeConnectionAway = _storage.getFreeConnectionAway;
       // Where catch-up programmes were left (per viewer).
       CatchupResume.init(_storage);
       ArchiveReadyWatch.instance.init(_storage);

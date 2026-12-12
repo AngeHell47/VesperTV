@@ -12,6 +12,17 @@
 /// earlier, back at 18:11, nothing reopened it). Away [after] or more, the
 /// channel is reloaded at live instead (`PlaybackService.comeBack`). A short
 /// absence carries on as before (the viewer's report: a brief sleep was fine).
+///
+/// The paused player still held the provider's connection while the app was
+/// away: ExoPlayer keeps its socket open once its buffer is full, and Live
+/// pause & rewind's copy kept downloading. HVACMike (Discord, onn 4K Pro,
+/// 2026-12-11) left with the remote's Home button, and another app's
+/// Multiview then said "too many connections" for 5-15 min. So [after]
+/// away with the player still paused, the player is let go
+/// (`PlaybackService` `_releaseWhileHidden`): the stream's connection
+/// closes, and coming back plays the channel again at live, which a return
+/// after [after] did anyway. A player still playing then (phone
+/// picture-in-picture, background sound) is kept.
 class LiveComeback {
   LiveComeback._();
 
@@ -26,6 +37,16 @@ class LiveComeback {
     required bool sameChannel,
   }) =>
       playedLive && sameChannel && away >= after;
+
+  /// Whether the player is let go [after] away: the live channel that played
+  /// when the app left is still open and its player no longer plays (paused
+  /// by video_player when the app left the screen).
+  static bool letsGo({
+    required bool playedLive,
+    required bool sameChannel,
+    required bool stillPlaying,
+  }) =>
+      playedLive && sameChannel && !stillPlaying;
 
   /// "3 h 24 min", "5 min", "40 s" for the Send-log line.
   static String awayLabel(Duration away) {

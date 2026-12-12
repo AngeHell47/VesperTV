@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/live_comeback.dart';
 import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuPlaylist, CuStorage, FakePlayer;
@@ -48,6 +51,26 @@ void main() {
           isFalse);
     });
 
+    test('letsGo: a paused live player is let go, a playing one kept', () {
+      expect(
+          LiveComeback.letsGo(
+              playedLive: true, sameChannel: true, stillPlaying: false),
+          isTrue);
+      // Phone picture-in-picture / background sound: still playing.
+      expect(
+          LiveComeback.letsGo(
+              playedLive: true, sameChannel: true, stillPlaying: true),
+          isFalse);
+      expect(
+          LiveComeback.letsGo(
+              playedLive: true, sameChannel: false, stillPlaying: false),
+          isFalse);
+      expect(
+          LiveComeback.letsGo(
+              playedLive: false, sameChannel: true, stillPlaying: false),
+          isFalse);
+    });
+
     test('away labels', () {
       expect(LiveComeback.awayLabel(const Duration(seconds: 40)), '40 s');
       expect(LiveComeback.awayLabel(const Duration(minutes: 5)), '5 min');
@@ -72,9 +95,14 @@ void main() {
     late CuPlaylist playlist;
     late List<FakePlayer> players;
 
+    late CuStorage storage;
+
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      final storage = CuStorage();
+      // Settings > Playback > Live TV > Free the connection when you leave
+      // (off by default): on for these, one test below turns it off.
+      SharedPreferences.setMockInitialValues(
+          {AppConstants.keyFreeConnectionAway: true});
+      storage = CuStorage();
       await storage.init();
       playlist = CuPlaylist(storage);
       players = [];
@@ -161,6 +189,143 @@ void main() {
       await settle(tester);
       expect(players.length, before);
       expect(players.last.value.isPlaying, isFalse);
+    });
+
+    // HVACMike (Discord, onn 4K Pro, 2026-12-11): Home left the paused
+    // player holding the provider's connection for 5-15 min.
+    cbTest('2 min away paused: the player goes, back = the channel again',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      final before = players.length;
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(minutes: 1));
+      await tester.pump(const Duration(minutes: 1));
+      expect(playback.controller, same(first), reason: 'not yet');
+      now = now.add(const Duration(minutes: 1, seconds: 1));
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      await settle(tester);
+      expect(playback.controller, isNull, reason: 'player let go');
+      expect(first.disposed, isTrue, reason: 'its connection closed');
+      expect(playback.currentChannel?.id, live.id,
+          reason: 'the channel stays the open one');
+      expect(playback.isPlayingSomething, isTrue);
+      expect(playback.switching, isTrue);
+
+      now = now.add(const Duration(minutes: 30));
+      await back(tester);
+      await settle(tester);
+      expect(players.length, before + 1, reason: 'a fresh player at live');
+      expect(playback.controller, same(players.last));
+      expect(players.last.value.isPlaying, isTrue);
+      expect(playback.switching, isFalse);
+      expect(playback.currentChannel?.id, live.id);
+    });
+
+    cbTest('switch off (the default): kept while away, back = a reload',
+        (tester) async {
+      await storage.setFreeConnectionAway(false);
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      final before = players.length;
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(minutes: 3));
+      await tester.pump(const Duration(minutes: 3));
+      await settle(tester);
+      expect(playback.controller, same(first), reason: 'never let go');
+      expect(first.disposed, isFalse);
+      // Back after 3 min: the old reload at live, as before the switch.
+      await back(tester);
+      await settle(tester);
+      expect(players.length, greaterThanOrEqualTo(before));
+      expect(playback.controller, isNotNull);
+      expect(playback.controller!.value.isPlaying, isTrue);
+      expect(playback.currentChannel?.id, live.id);
+    });
+
+    cbTest('back: the viewer playing the channel meanwhile is never stopped',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      playback.noteHidden();
+      await players.last.pause();
+      now = now.add(const Duration(minutes: 3));
+      await tester.pump(const Duration(minutes: 3));
+      await settle(tester);
+      expect(playback.controller, isNull);
+
+      // Each play waits on the recording popup (confirmOpen) until let go.
+      final waits = <Completer<bool>>[];
+      PlaybackService.confirmOpen = (_) {
+        final c = Completer<bool>();
+        waits.add(c);
+        return c.future;
+      };
+      addTearDown(() => PlaybackService.confirmOpen = null);
+      final back = playback.comeBack();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(waits, hasLength(1), reason: 'the replay asks first');
+      // The viewer presses OK on the same channel in the guide.
+      final viewer = playback.play(live);
+      await tester.pump();
+      expect(waits, hasLength(2));
+      waits[0].complete(true); // the replay: overtaken, gives up
+      await tester.pump();
+      await back;
+      expect(playback.currentChannel?.id, live.id,
+          reason: "the viewer's play is not stopped");
+      waits[1].complete(true);
+      await viewer;
+      await settle(tester);
+      expect(playback.controller, same(players.last));
+      expect(players.last.value.isPlaying, isTrue);
+    });
+
+    cbTest('2 min away still playing (picture-in-picture): kept',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      playback.noteHidden();
+      now = now.add(const Duration(minutes: 3));
+      await tester.pump(const Duration(minutes: 3));
+      await settle(tester);
+      expect(playback.controller, same(first));
+      expect(first.disposed, isFalse);
+    });
+
+    cbTest('back before 2 min: nothing let go later', (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 30));
+      await back(tester);
+      await first.play();
+      await tester.pump(const Duration(minutes: 3));
+      await settle(tester);
+      expect(playback.controller, same(first));
+      expect(first.disposed, isFalse);
+    });
+
+    cbTest('paused by the viewer before leaving: never let go',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      await playback.togglePlayPause();
+      final first = players.last;
+      playback.noteHidden();
+      now = now.add(const Duration(minutes: 10));
+      await tester.pump(const Duration(minutes: 10));
+      await settle(tester);
+      expect(playback.controller, same(first),
+          reason: 'Live pause & rewind keeps the paused copy');
     });
   });
 }
