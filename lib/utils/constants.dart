@@ -168,6 +168,13 @@ class AppConstants {
   /// another playlist.
   static const String keyConnectionCheck = 'vesper_connection_check';
 
+  /// Device-only, off: Settings > Playback > Live TV > Free the connection
+  /// when you leave (Android): a live channel left with Home lets go of its
+  /// provider connection after 2 min (HVACMike). Off by default (owner,
+  /// 2026-12-12): coming back then starts a new player instead of
+  /// reloading the same one.
+  static const String keyFreeConnectionAway = 'vesper_free_connection_away';
+
   /// Device-only (never transferred or synced; a backup keeps it), Android:
   /// Settings > Playback > Player > Open in the external player
   /// automatically + Player app (`ExternalPlayer`). The prefix of the three

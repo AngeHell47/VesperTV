@@ -616,6 +616,14 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "65d75ff66490dae4",
+    "category": "Full screen",
+    "title": "Let another device use your account while VesperTV is in the background",
+    "answer": "Off unless you turn it on. With a live channel playing, VesperTV lets go of its connection to your provider 2 minutes after you leave the app with the Home button, so another TV, phone or app can use an account that allows only one or two connections. Coming back to VesperTV plays the channel again at live, a moment slower than usual. A channel you paused yourself before leaving is kept.",
+    "controls": "Settings › Playback › Live TV › Free the connection when you leave ANDROID",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "2acc550702f96a60",
     "category": "Full screen",
     "title": "Sources on a Tuliprox channel",

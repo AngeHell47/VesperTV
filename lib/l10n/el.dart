@@ -5930,6 +5930,11 @@ const Map<String, String> kEl = {
       "Το πιο ελαφρύ άγγιγμα μετακινεί την επιλογή.",
   "Try a swipe after picking: it changes at once.":
       "Δοκιμάστε ένα σύρσιμο μετά την επιλογή: αλλάζει αμέσως.",
+  // Playback > Live TV (HVACMike, 2026-12-12).
+  "Free the connection when you leave":
+      "Αποδέσμευση της σύνδεσης όταν φεύγετε",
+  "With a live channel playing, VesperTV lets go of its connection to your provider 2 minutes after you leave the app with the Home button, so another TV or app can use your account. Coming back plays the channel again at live, a moment slower than usual.":
+      "Με ένα ζωντανό κανάλι, το VesperTV αποδεσμεύει τη σύνδεσή του με τον πάροχό σας 2 λεπτά αφού βγείτε από την εφαρμογή με το κουμπί Αρχικής, ώστε μια άλλη τηλεόραση ή εφαρμογή να μπορεί να χρησιμοποιήσει τον λογαριασμό σας. Όταν επιστρέψετε, το κανάλι παίζει ξανά ζωντανά, λίγο πιο αργά από ό,τι συνήθως.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

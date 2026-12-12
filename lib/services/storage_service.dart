@@ -2265,6 +2265,12 @@ class StorageService {
   Future<void> setConnectionCheck(bool value) =>
       _prefs.setBool(AppConstants.keyConnectionCheck, value);
 
+  /// See [AppConstants.keyFreeConnectionAway]. Off unless turned on.
+  bool getFreeConnectionAway() =>
+      _prefs.getBool(AppConstants.keyFreeConnectionAway) ?? false;
+  Future<void> setFreeConnectionAway(bool value) =>
+      _prefs.setBool(AppConstants.keyFreeConnectionAway, value);
+
   /// See [AppConstants.keyExternalPlayerMode]: `off`, `live`, `vod` or
   /// `all`. Off unless picked.
   String getExternalPlayerMode() =>
@@ -3529,6 +3535,8 @@ class StorageService {
     AppConstants.keyDataOverlayMultiview,
     // Each box decides whether it asks its provider before a channel opens.
     AppConstants.keyConnectionCheck,
+    // And whether it lets go of a live connection while it's left.
+    AppConstants.keyFreeConnectionAway,
   };
 
   static bool _syncable(String key) =>

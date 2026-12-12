@@ -5785,6 +5785,11 @@ const Map<String, String> kUk = {
       "Найлегший дотик переміщує вибір.",
   "Try a swipe after picking: it changes at once.":
       "Після вибору спробуйте свайп: зміна діє одразу.",
+  // Playback > Live TV (HVACMike, 2026-12-12).
+  "Free the connection when you leave":
+      "Звільняти з'єднання, коли ви виходите",
+  "With a live channel playing, VesperTV lets go of its connection to your provider 2 minutes after you leave the app with the Home button, so another TV or app can use your account. Coming back plays the channel again at live, a moment slower than usual.":
+      "Коли грає канал наживо, VesperTV звільняє своє з'єднання з провайдером через 2 хвилини після того, як ви вийшли із застосунку кнопкою «Додому», щоб інший телевізор чи застосунок міг користуватися вашим обліковим записом. Коли ви повернетеся, канал знову гратиме наживо, трохи повільніше, ніж зазвичай.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
