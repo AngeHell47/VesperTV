@@ -116,20 +116,35 @@ class PlayOnTvSender {
   static void _print(String line) => debugPrint(line);
 
   /// TVs on the Wi-Fi: every TV answering the probe within [wait].
+  ///
+  /// No await sits inside a try / finally here, and the socket is closed
+  /// in plain order: TestFlight 1245 (iPhone) died with a garbage value
+  /// right where `targets` took this function's result, after the old
+  /// try / finally version returned (cause unproven: memory went bad
+  /// between the return and the resume; this keeps the code simple).
   Future<List<PlayOnTvTv>> discover(
       {Duration wait = const Duration(milliseconds: 1500)}) async {
-    final found = <String, PlayOnTvTv>{};
-    RawDatagramSocket? socket;
+    final RawDatagramSocket socket;
     try {
       socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
-      socket.broadcastEnabled = true;
-      final done = Completer<void>();
-      final sub = socket.listen((event) {
-        if (event != RawSocketEvent.read) return;
-        final d = socket!.receive();
-        if (d == null || !isLocalAddress(d.address)) return;
+    } catch (e) {
+      log('PlayOnTv: discovery failed (${e.runtimeType})');
+      return <PlayOnTvTv>[];
+    }
+    final found = <String, PlayOnTvTv>{};
+    void read() {
+      // Every datagram waiting, not one per read event.
+      for (var n = 0; n < 64; n++) {
+        final Datagram? d;
+        try {
+          d = socket.receive();
+        } catch (_) {
+          return;
+        }
+        if (d == null) return;
+        if (!isLocalAddress(d.address)) continue;
         final b = PlayOnTvBeacon.decode(d.data);
-        if (b == null) return;
+        if (b == null) continue;
         found[b.id] = PlayOnTvTv(
             name: b.name,
             kind: b.kind,
@@ -139,35 +154,50 @@ class PlayOnTvSender {
             syncTag: b.syncTag,
             features: b.features)
           ..onWifi = true;
-        // An iPhone's refused broadcast can come back as a socket error.
-      }, onError: (Object _) {});
-      final probe = PlayOnTvBeacon.probe();
-      final targets = await (probeTargets ?? _defaultTargets)();
-      var sent = 0;
-      for (final t in targets) {
-        try {
-          socket.send(probe, t, discoveryPort);
-        } catch (_) {
-          // iPhone: broadcasts need an entitlement we don't have; the
-          // sweep's unicast probes still go.
-        }
-        // A short breath every 32 packets: the send buffer stays free.
-        if (++sent % 32 == 0) {
-          await Future<void>.delayed(const Duration(milliseconds: 4));
-        }
       }
-      Timer(wait, () {
-        if (!done.isCompleted) done.complete();
-      });
-      await done.future;
-      await sub.cancel();
-    } catch (e) {
-      log('PlayOnTv: discovery failed (${e.runtimeType})');
-    } finally {
-      socket?.close();
     }
-    log('PlayOnTv: ${found.length} TV(s) answered on the Wi-Fi');
-    return found.values.toList();
+
+    final sub = socket.listen((event) {
+      if (event == RawSocketEvent.read) read();
+      // An iPhone's refused broadcast can come back as a socket error.
+    }, onError: (Object _) {});
+    try {
+      socket.broadcastEnabled = true;
+    } catch (_) {
+      // The sweep's unicast probes still go.
+    }
+    List<InternetAddress> targets;
+    try {
+      targets = await (probeTargets ?? _defaultTargets)();
+    } catch (_) {
+      targets = <InternetAddress>[];
+    }
+    await _sendProbes(socket, targets);
+    await Future<void>.delayed(wait);
+    await sub.cancel();
+    socket.close();
+    final tvs = found.values.toList();
+    log('PlayOnTv: ${tvs.length} TV(s) answered on the Wi-Fi');
+    return tvs;
+  }
+
+  /// One probe to each of [targets], a short breath every 32 packets so
+  /// the send buffer stays free.
+  Future<void> _sendProbes(
+      RawDatagramSocket socket, List<InternetAddress> targets) async {
+    final probe = PlayOnTvBeacon.probe();
+    var sent = 0;
+    for (final t in targets) {
+      try {
+        socket.send(probe, t, discoveryPort);
+      } catch (_) {
+        // iPhone: broadcasts need an entitlement we don't have; the
+        // sweep's unicast probes still go.
+      }
+      if (++sent % 32 == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 4));
+      }
+    }
   }
 
   /// Broadcast, the subnet broadcasts, and every address of this phone's
@@ -282,7 +312,9 @@ class PlayOnTvSender {
       }
       onUpdate?.call(list());
     }));
-    for (final tv in await wifi) {
+    // The probe's answers in a local of their own before the loop.
+    final onWifi = await wifi;
+    for (final tv in onWifi) {
       if (access != null &&
           tv.id != null &&
           tv.syncTag.isNotEmpty &&
