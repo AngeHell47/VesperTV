@@ -1360,6 +1360,14 @@
     "url": "https://vespertv.app/remote.html#V-Musik"
   },
   {
+    "id": "27186f682705f288",
+    "category": "V-Musik",
+    "title": "Make V-Musik yours: genres, countries, artists",
+    "answer": "No YouTube Music account and nothing to import from Spotify? Tell V-Musik what you like. Personalize has three steps: Genres (Rock, Hip-hop, Jazz, K-Pop, Francophone, Latin, Chill...), then Countries (optional: whose charts and top artists you want; yours is first), then Artists , suggested from the genres and countries you picked: picking one adds artists like them right after it, and the search finds any artist by name. On a remote, the arrows walk the tiles and OK picks or un-picks; ↓ past the last row (or hold ↓ 2 seconds) reaches Next, hold ↑ 2 seconds goes back to the top. On a phone, tap the tiles. Leaving the page keeps what you picked; Reset clears it. Home then has Quick picks made from your picks, Your artists (each one's station) and rows for your genres and countries (Top in France...). As you listen, your own history takes over Quick picks and the picks keep a couple of rows; signed in to YouTube Music, your account's Home comes first and the picks add a row or two after its first shelves. A new listener sees Make V-Musik yours at the top of Home with Personalize and Not now (it never comes back after Not now; Personalize stays in V-Musik settings). Each profile has its own picks, and they sync with its library. A Kids profile keeps its safe search and no music videos. On an iPhone or Apple TV it works the same, through the V-Musik server.",
+    "controls": "V-Musik settings > Personalize · Home's Make V-Musik yours · the setup walkthrough",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
     "id": "f51d53e73930d8df",
     "category": "V-Musik",
     "title": "V-Musik settings, in sections",

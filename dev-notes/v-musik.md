@@ -716,3 +716,62 @@ updater; the APK stays the same size (the code is there), the gain is the work t
 ## Phone Now playing: the controls over the cover (2026-12-11, `claude/vmusik-phone-overlay`)
 
 Owner (an iPhone photo, the controls row boxed): "For V-Musik phone. That part should be an overlay similar to the stream playback. This way we can tuck the pill down and clean the screen". `_tall` (phones, portrait; TV keeps the row) no longer has `_controls()` in its Column: shuffle · previous · play / pause · next · repeat are over the cover (`_coverWithOverlay`: a 42 % black scrim rounded like the cover, 44 / 56 / 72 px `_RoundButton`s in a scale-down `FittedBox`). Shown 4 s when the page opens; a tap on the cover shows / hides it; hidden 4 s after the last touch while playing (a pointer-down re-arms), kept while paused (the timer starts again when playing resumes); 200 ms fade like the video player's bars; hidden = no taps, but the buttons stay in the screen reader's tree (`alwaysIncludeSemantics`) and `accessibleNavigation` keeps it up. The cover grows (up to half the screen's height, never more than the room under the top bar: `LayoutBuilder`). With a panel open (Lyrics / Up next / Sound / Info) a 44 px previous / play / next row (`_compactTransport`) sits under the seek bar; the panel pill is tucked down (4 px under it, inside the SafeArea). Labels, semantics, headphone / lock-screen keys and `_playNode` (TV) unchanged. Tests: test/music_now_playing_overlay_test.dart (15). Not run on a phone. Also fixed: the landscape page (`_wide`) overflowed by 12 px at 844 x 390 (a phone on its side, there since before): under 480 px high (`short`) its gaps are 8 / 6 / 8 (were 22 / 14 / 22) and its padding 4 / 6 (was 8 / 16); a TV (540 and up) keeps its own. Tested at 844 x 390 and 932 x 430, art view and all four panels.
+
+## Personalize: Make V-Musik yours (2026-12-12, `claude/vmusik-personalize`)
+
+Owner: "a *personalize* where a user chose the kind of music they want to be shown, by genre or artist or
+countries even ... Gives new user without a YouTube music or Spotify a good start".
+
+**What the service gives signed out** (WEB_REMIX, checked live 2026-12-12; trimmed saved answers in test/fixtures/music):
+- `FEmusic_moods_and_genres`: 14 moods + 27 genres (Rock, Hip-hop, K-Pop, Francophone, Latin, Arabic...), each a
+  `FEmusic_moods_and_genres_category` + params. The params are the same in every language (hl=fr checked).
+- A genre page: shelves Songs (50, with artist ids), Featured playlists, Community playlists, Music videos, Albums.
+  **No artists shelf**: suggestions come from the songs' artists (`genreArtists`, pictures = their song's cover).
+- `FEmusic_charts` + `formData.selectedValues: ["FR"]`: that country's video charts (Trending 20, Daily Top, Top 100)
+  and its Top artists (40). The page's country menu lists 70 countries (codes inside `formItemEntityKey`, base64
+  `explore_charts_country_menu_<n><CC>`; `ZZ` = Global): `MusicTaste.chartCountries` (Global left out). No song chart
+  signed out.
+- Artist pages: top songs, the Mix (`RDEM...`), "Fans might also like" = related artists (`relatedArtists`).
+- Search with the Artists chip: artists by name.
+- `FEmusic_tastebuilder` (the service's own taste builder) answers only "Sign in": ours is client-side. No language
+  filter exists; genres (K-Pop, Francophone, Latin...) and country charts cover it.
+
+**Built:**
+- `MusicTaste` (music_taste.dart): genres (mood collections with params), artists, countries, `dismissed`; saved in the
+  music library JSON under `taste` (`MusicLibrary.taste`, `setTaste`, `resetTaste`, `dismissTastePrompt`): per profile
+  (`_vk`) and synced with the library. An older build re-saving the library drops it (unknown field).
+- `MusicTasteSuggest`: genres = `moods()`; artists = each picked genre's songs' artists + each picked country's top
+  artists, in turns (`interleave`); nothing picked = the device country's top artists; picking an artist inserts its
+  related artists right after its tile (never before: focus stays); search = `search().artists`.
+- `MusicCatalog.charts({country})` everywhere: YtmClient sends the form data (two-letter codes only), the V-Musik
+  server passes `c` through (an older server ignores it and answers its own), `ServerMusicCatalog` sends it.
+- Page `MusicPersonalizeScreen` (V-Musik settings > Personalize, every platform; Home's offer; the walkthrough's V-Musik
+  page): Genres -> Countries -> Artists (countries before artists: a country's top artists are its best suggestions).
+  Own grid focus (`_GridFocus`: Left / Right in a row, Up / Down a column, Down past the last row = Next, Up from the
+  top = the search field on Artists), `MusicHoldKeys` (hold Down = Next, hold Up = top), a scroll view keyed per step
+  (one kept across steps stayed scrolled down). Saved when the page is left (Done, Back). Caps: 12 genres, 5 countries,
+  40 artists.
+- Home (`MusicHome.load`, `TasteHome`, `tasteHomeOf`): up to 8 artists' pages, 4 genres' pages, 3 countries' charts,
+  kept 6 h or until the picks change. Thin history (`distinctRecent` < 15 songs in 60 days): Quick picks = history's
+  picks then the picks' songs up to 20 ("Based on your picks" when history gave none), all rows (Your artists =
+  stations, each genre's playlists, Top in {country}). Richer history: history's Quick picks alone; the picks keep
+  stations + one row. Signed in (account or the box's): the account's Home, the picks (stations + one row) after its
+  first two shelves. `tastePrompt` = no picks, not dismissed, nothing played, not signed in: "Make V-Musik yours" with
+  Personalize / Not now. Home reloads when the picks change (MusicLibrary listener).
+- Kids: every request already carries `enableSafetyMode` and MusicKids drops videos (genre songs filtered `isVideo` too).
+- Apple: the page and Home's rows go through `MusicCatalog.current` = the V-Musik server; no text names the service
+  (check_apple_path.sh: 0 words).
+
+- **Home never waits for the picks** (Julius' review): `load()` answers with Home's own shelves; the picks' rows come
+  through `MusicHomeData.morePicks` (the whole Home again, one rebuild in `_MusicHomeTabState.refresh`, dropped if a newer
+  load came), unless kept from an earlier load (6 h, same picks). Their 15 pages are asked 4 at a time (`inTurns`,
+  `MusicHome.maxAsked`); two loads share one fetch (`_tasteRunning`). `load(waitForPicks: true)`: the answer has them
+  (Android Auto's Quick picks, tests). The pages are parsed on the UI isolate like every other V-Musik answer
+  (`YtmClient._read`: there is no off-isolate parse pattern for InnerTube answers yet; a genre page is the biggest,
+  ~2.5 MB of JSON before trimming).
+- **An older build drops the picks**: the library JSON's `taste` is a field older builds don't know; when such a build
+  (or a synced device on one) saves the library, `taste` is gone, like the watch list's done mark. Personalize again
+  brings it back.
+
+Tests: test/music_personalize_test.dart (25), music_server_test (+charts country), walkthrough_hub_music_steps_test
+(+Personalize). Not on a device yet.

@@ -6058,6 +6058,45 @@ const Map<String, String> kEs = {
       "{n} px",
   "Changes show here first. Apply puts them on every row and grid of movies and shows, for this profile.":
       "Los cambios se ven primero aquí. Aplicar los lleva a todas las filas y cuadrículas de películas y series, para este perfil.",
+  // V-Musik: Personalize (2026-12-12).
+  "Personalize":
+      "Personalizar",
+  "Make V-Musik yours":
+      "Haz tuyo V-Musik",
+  "Step {n} of {total}":
+      "Paso {n} de {total}",
+  "Genres":
+      "Géneros",
+  "Pick the kinds of music you like.":
+      "Elige los tipos de música que te gustan.",
+  "Optional: countries whose charts and artists you want to see.":
+      "Opcional: países cuyas listas y artistas quieres ver.",
+  "Pick artists you like: their songs and stations fill your Home.":
+      "Elige artistas que te gusten: sus canciones y emisoras llenan tu Inicio.",
+  "Search for an artist":
+      "Buscar un artista",
+  "{n} picked":
+      "{n} elegidos",
+  "No artists found.":
+      "No se encontraron artistas.",
+  "Search for an artist you like.":
+      "Busca un artista que te guste.",
+  "Pick genres, artists and countries you like: Home starts from them.":
+      "Elige géneros, artistas y países que te gusten: el Inicio parte de ellos.",
+  "Your artists":
+      "Tus artistas",
+  "From your picks":
+      "De tus elecciones",
+  "Based on your picks":
+      "Según tus elecciones",
+  "Top in {country}":
+      "Top en {country}",
+  "Pick genres, artists and countries you like":
+      "Elige géneros, artistas y países que te gusten",
+  "Genres: {n}":
+      "Géneros: {n}",
+  "Artists: {n}":
+      "Artistas: {n}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

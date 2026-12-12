@@ -14,8 +14,10 @@ import '../../utils/app_store.dart';
 import '../../services/app_preferences.dart';
 import '../../services/app_restart.dart';
 import '../../services/cloud_sync_service.dart' show describeSyncDevice;
+import '../../services/music/music_library.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music/music_sound.dart';
+import '../../services/music/music_taste.dart';
 import '../../services/music/ytm_account.dart';
 import '../../services/music/ytm_client.dart';
 import '../../services/music/ytm_link.dart';
@@ -27,6 +29,7 @@ import 'music_equalizer_screen.dart';
 import 'music_glass_screen.dart';
 import 'music_google_sign_in.dart';
 import 'music_output_picker.dart';
+import 'music_personalize_screen.dart';
 import 'music_server_settings.dart';
 import 'music_settings_parts.dart';
 import 'music_storage_screen.dart';
@@ -100,6 +103,22 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
       Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => page, settings: RouteSettings(name: name)));
 
+  /// What Personalize holds: "2 genres · 5 artists · 1 country".
+  static String _tasteLine() {
+    final taste = MusicLibrary.instance?.taste;
+    if (taste == null || taste.isEmpty) {
+      return tr('Pick genres, artists and countries you like');
+    }
+    return [
+      if (taste.genres.isNotEmpty)
+        tr('Genres: {n}', {'n': '${taste.genres.length}'}),
+      if (taste.artists.isNotEmpty)
+        tr('Artists: {n}', {'n': '${taste.artists.length}'}),
+      if (taste.countries.isNotEmpty)
+        taste.countries.map(MusicTaste.flagOf).join(' '),
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final tv = context.watch<AppPreferences?>()?.isTelevision ?? false;
@@ -134,8 +153,19 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
             onTap: () => unawaited(
                 _open(const MusicAccountScreen(), 'music-settings-account')),
           ),
+        // Every build, Apple too (its suggestions come from the V-Musik
+        // server): the picks a Home starts from.
         MusicSettingsSection(
+          key: const ValueKey('music-settings-personalize'),
           autofocus: kAppStoreBinary && tv,
+          icon: Icons.favorite_border,
+          title: tr('Personalize'),
+          subtitle: _tasteLine(),
+          onTap: () => unawaited(openMusicPersonalize(context).then((_) {
+            if (mounted) setState(() {});
+          })),
+        ),
+        MusicSettingsSection(
           icon: Icons.graphic_eq,
           title: tr('Playback'),
           subtitle: tr('Sound, equalizer and what plays next'),

@@ -120,7 +120,10 @@ class _Catalog implements MusicCatalog {
   }
 
   @override
-  Future<List<MusicShelf>> charts() async => const [];
+  Future<List<MusicShelf>> charts({String? country}) async {
+    calls.add('charts ${country ?? '-'}');
+    return const [];
+  }
   @override
   Future<List<MusicShelf>> newReleases() async =>
       throw const MusicUnavailable('down');
@@ -378,6 +381,13 @@ void main() {
     await music.rate('abcdefghijk', like: true);
     expect(catalogs['main']!.liked, ['abcdefghijk']);
     await expectLater(music.newReleases(), throwsA(isA<MusicUnavailable>()));
+
+    // Personalize on Apple: a picked country's charts come through the box;
+    // anything but a two-letter code is the box's own charts.
+    await music.charts(country: 'FR');
+    await music.charts();
+    expect(catalogs['main']!.calls.where((c) => c.startsWith('charts')),
+        ['charts FR', 'charts -']);
   });
 
   test('each login gets its own profile\'s music', () async {

@@ -6034,6 +6034,45 @@ const Map<String, String> kEl = {
       "{n} px",
   "Changes show here first. Apply puts them on every row and grid of movies and shows, for this profile.":
       "Οι αλλαγές φαίνονται πρώτα εδώ. Η Εφαρμογή τις βάζει σε κάθε σειρά και πλέγμα ταινιών και σειρών, για αυτό το προφίλ.",
+  // V-Musik: Personalize (2026-12-12).
+  "Personalize":
+      "Εξατομίκευση",
+  "Make V-Musik yours":
+      "Κάντε το V-Musik δικό σας",
+  "Step {n} of {total}":
+      "Βήμα {n} από {total}",
+  "Genres":
+      "Είδη",
+  "Pick the kinds of music you like.":
+      "Επιλέξτε τα είδη μουσικής που σας αρέσουν.",
+  "Optional: countries whose charts and artists you want to see.":
+      "Προαιρετικά: χώρες των οποίων τα charts και τους καλλιτέχνες θέλετε να βλέπετε.",
+  "Pick artists you like: their songs and stations fill your Home.":
+      "Επιλέξτε καλλιτέχνες που σας αρέσουν: τα τραγούδια και οι σταθμοί τους γεμίζουν την Αρχική σας.",
+  "Search for an artist":
+      "Αναζήτηση καλλιτέχνη",
+  "{n} picked":
+      "{n} επιλεγμένα",
+  "No artists found.":
+      "Δεν βρέθηκαν καλλιτέχνες.",
+  "Search for an artist you like.":
+      "Αναζητήστε έναν καλλιτέχνη που σας αρέσει.",
+  "Pick genres, artists and countries you like: Home starts from them.":
+      "Επιλέξτε είδη, καλλιτέχνες και χώρες που σας αρέσουν: η Αρχική ξεκινά από αυτά.",
+  "Your artists":
+      "Οι καλλιτέχνες σας",
+  "From your picks":
+      "Από τις επιλογές σας",
+  "Based on your picks":
+      "Με βάση τις επιλογές σας",
+  "Top in {country}":
+      "Κορυφαία: {country}",
+  "Pick genres, artists and countries you like":
+      "Επιλέξτε είδη, καλλιτέχνες και χώρες που σας αρέσουν",
+  "Genres: {n}":
+      "Είδη: {n}",
+  "Artists: {n}":
+      "Καλλιτέχνες: {n}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
