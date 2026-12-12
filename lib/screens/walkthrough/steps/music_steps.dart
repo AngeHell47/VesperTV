@@ -10,6 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../../services/app_preferences.dart';
 import '../../../services/music/music_player.dart';
 import '../../../utils/app_store.dart';
+import '../../music/music_personalize_screen.dart';
 import '../../music/music_settings_screen.dart';
 import '../../music/spotify_import_screen.dart';
 import '../walkthrough_card.dart';
@@ -53,6 +54,12 @@ class MusicStep extends WalkthroughStep {
   static Route<void> spotifyRoute() => MaterialPageRoute<void>(
       builder: (_) => const SpotifyImportScreen(),
       settings: const RouteSettings(name: 'music-spotify'));
+
+  /// V-Musik settings > Personalize (genres, countries, artists): a start
+  /// for a listener with no account and nothing to import.
+  static Route<void> personalizeRoute() => MaterialPageRoute<void>(
+      builder: (_) => const MusicPersonalizeScreen(),
+      settings: const RouteSettings(name: 'music-personalize'));
 
   static String coach() => tr('When you are done here, press Back to go on.');
 
@@ -99,6 +106,8 @@ class _MusicPageState extends State<_MusicPage> {
           WalkthroughAction(tr('Next'), widget.host.next, primary: true),
         signIn,
         if (spotify != null) spotify,
+        WalkthroughAction(tr('Personalize'),
+            () => unawaited(_open(MusicStep.personalizeRoute()))),
         if (!_visited)
           WalkthroughAction(tr('Skip V-Musik'), widget.host.skipSection),
       ],

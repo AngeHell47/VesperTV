@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../storage_service.dart';
 import 'music_models.dart';
+import 'music_taste.dart';
 
 /// A playlist the viewer made in V-Musik (or imported: [source]).
 @immutable
@@ -342,6 +343,31 @@ class MusicLibrary extends ChangeNotifier {
     return changed;
   }
 
+  // --- Personalize ------------------------------------------------------------
+
+  /// What this profile picked in V-Musik settings > Personalize (genres,
+  /// artists, countries): saved with the library, so it syncs with it.
+  MusicTaste get taste => _lib.taste;
+
+  /// Saves new picks (a Home prompt put away stays put away).
+  Future<void> setTaste(MusicTaste taste) async {
+    final lib = _lib.copy()
+      ..taste = taste.copyWith(at: _now(), dismissed: _lib.taste.dismissed);
+    await _saveLibrary(lib);
+  }
+
+  /// Personalize > Reset: no picks; Home offers "Make V-Musik yours" again.
+  Future<void> resetTaste() async {
+    final lib = _lib.copy()..taste = MusicTaste.empty;
+    await _saveLibrary(lib);
+  }
+
+  /// Home's "Make V-Musik yours" > Not now.
+  Future<void> dismissTastePrompt() async {
+    final lib = _lib.copy()..taste = _lib.taste.copyWith(dismissed: true);
+    await _saveLibrary(lib);
+  }
+
   // --- What was played -------------------------------------------------------
 
   /// Newest first.
@@ -405,7 +431,8 @@ class MusicLibrary extends ChangeNotifier {
 }
 
 class _Library {
-  _Library(this.liked, this.playlists, this.saved, this.songs);
+  _Library(this.liked, this.playlists, this.saved, this.songs,
+      [this.taste = MusicTaste.empty]);
 
   _Library.empty() : this([], [], [], {});
 
@@ -414,8 +441,12 @@ class _Library {
   final List<MusicCollection> saved;
   final Map<String, MusicTrack> songs;
 
-  _Library copy() => _Library(
-      List.of(liked), List.of(playlists), List.of(saved), Map.of(songs));
+  /// Personalize's picks. An older build saving the library leaves them
+  /// out (an unknown field): they come back with the next Personalize.
+  MusicTaste taste;
+
+  _Library copy() => _Library(List.of(liked), List.of(playlists),
+      List.of(saved), Map.of(songs), taste);
 
   /// Songs nothing uses any more.
   void prune() {
@@ -445,6 +476,7 @@ class _Library {
           for (final t in (json['songs'] as List?) ?? const [])
             if (MusicTrack.fromJson(t) case final track?) track.videoId: track
         },
+        MusicTaste.fromJson(json['taste']),
       );
     } catch (_) {
       return _Library.empty();
@@ -456,6 +488,7 @@ class _Library {
         'playlists': [for (final p in playlists) p.toJson()],
         'saved': [for (final c in saved) _collectionToJson(c)],
         'songs': [for (final t in songs.values) t.toJson()],
+        if (!taste.isEmpty || taste.dismissed) 'taste': taste.toJson(),
       };
 }
 

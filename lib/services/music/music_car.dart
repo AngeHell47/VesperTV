@@ -262,8 +262,10 @@ class MusicCar {
 
   /// Home's Quick picks; signed in, the account's own Home's first row of
   /// songs; with nothing played yet, YouTube Music's new and popular songs.
+  /// The car waits for Personalize's songs (no screen to show first): a new
+  /// listener's Quick picks are made from them.
   Future<List<MusicTrack>> _quickPicks() async {
-    final data = await _home.load();
+    final data = await _home.load(waitForPicks: true);
     if (data.quickPicks.isNotEmpty) return data.quickPicks;
     for (final shelf in data.youtube) {
       final songs = shelf.tracks.toList();

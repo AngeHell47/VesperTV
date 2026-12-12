@@ -526,8 +526,9 @@ class ServerMusicCatalog implements MusicCatalog {
       MusicWire.shelvesFrom(_map(await _get('home'))['sh']);
 
   @override
-  Future<List<MusicShelf>> charts() async =>
-      MusicWire.shelvesFrom(_map(await _get('charts'))['sh']);
+  Future<List<MusicShelf>> charts({String? country}) async =>
+      MusicWire.shelvesFrom(_map(await _get(
+          'charts', {if (country != null) 'c': country}))['sh']);
 
   @override
   Future<List<MusicShelf>> newReleases() async =>

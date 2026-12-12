@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -21,6 +22,7 @@ import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'music_menus.dart';
 import 'music_page_screen.dart';
+import 'music_personalize_screen.dart';
 import 'music_settings_screen.dart';
 import 'music_widgets.dart';
 import 'spotify_import_screen.dart';
@@ -225,22 +227,93 @@ class MusicHomeTab extends _RowsTab {
 class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
   MusicHomeData? _data;
   bool _loading = true;
+  int _loads = 0;
 
   /// The sign-in Home was made with: another one (or none) = load again.
   String? _account = YtmAccounts.instance.active?.key;
+
+  /// Personalize's picks Home was made with (and whether its prompt was put
+  /// away): new ones = load again.
+  String? _taste = _tasteKey();
+  final MusicLibrary? _library = MusicLibrary.instance;
+
+  static String? _tasteKey() {
+    final taste = MusicLibrary.instance?.taste;
+    return taste == null ? null : '${taste.signature}#${taste.dismissed}';
+  }
 
   @override
   void initState() {
     super.initState();
     YtmAccounts.instance.addListener(_accountChanged);
+    _library?.addListener(_libraryChanged);
     unawaited(refresh(first: true));
   }
 
   @override
   void dispose() {
     YtmAccounts.instance.removeListener(_accountChanged);
+    _library?.removeListener(_libraryChanged);
     super.dispose();
   }
+
+  void _libraryChanged() {
+    if (!mounted) return;
+    final key = _tasteKey();
+    if (key == _taste) return;
+    _taste = key;
+    unawaited(refresh(first: true));
+  }
+
+  Future<void> _personalize() async {
+    await openMusicPersonalize(context);
+  }
+
+  /// Home's "Make V-Musik yours": a gentle offer, never a wall.
+  (String, Widget) _tastePrompt() => (
+        'taste-prompt',
+        Column(
+          key: const ValueKey('music-taste-prompt'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(widget.tv ? 28 : 20, 18, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Make V-Musik yours'),
+                      style: MusicStyle.shelfTitle(context, tv: widget.tv)),
+                  const SizedBox(height: 4),
+                  Text(
+                      tr('Pick genres, artists and countries you like: Home starts from them.'),
+                      style: const TextStyle(
+                          color: MusicStyle.muted, fontSize: 15)),
+                ],
+              ),
+            ),
+            MusicChips(
+              handle: rows.row('taste-prompt'),
+              tv: widget.tv,
+              selected: 0,
+              labels: [tr('Personalize'), tr('Not now')],
+              onTap: (i) => i == 0
+                  ? unawaited(_personalize())
+                  : unawaited(_library?.dismissTastePrompt()),
+            ),
+          ],
+        )
+      );
+
+  /// Personalize's rows: the picked artists' stations, the picked genres'
+  /// playlists and countries' charts.
+  List<(String, Widget)> _tasteRows(MusicHomeData data) => [
+        if (data.tasteStations.isNotEmpty)
+          stationCards('taste-stations', data.tasteStations,
+              title: tr('Your artists'), kicker: tr('From your picks')),
+        for (final (i, s) in data.tasteShelves.indexed)
+          cards('taste-$i-${s.title}', s.title, s.items,
+              kicker: tr('From your picks')),
+      ];
 
   void _accountChanged() {
     if (!mounted) return;
@@ -264,10 +337,19 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
       debugPrint('Music: Home did not load: $e');
     }
     if (!mounted) return;
+    final ticket = ++_loads;
     setState(() {
       if (data != null) _data = data;
       _loading = false;
     });
+    // Personalize's rows come after Home showed: one rebuild, unless a newer
+    // load (another account, new picks, Retry) came meanwhile.
+    final more = data?.morePicks;
+    if (more != null) {
+      final full = await more.catchError((Object _) => null);
+      if (!mounted || ticket != _loads || full == null) return;
+      setState(() => _data = full);
+    }
     if (first && widget.tv) {
       // The pill keeps the remote; Down lands on the first row.
     }
@@ -338,7 +420,8 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
             onTap: (i) => unawaited(openMusicPage(context, moods[i])),
           )
         ),
-      if (!data.organic && !data.signedIn)
+      if (data.tastePrompt) _tastePrompt(),
+      if (!data.organic && !data.signedIn && !data.tastePrompt)
         (
           'welcome',
           Padding(
@@ -351,7 +434,9 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
         ),
       if (data.quickPicks.isNotEmpty)
         grid('quick', tr('Quick picks'), data.quickPicks,
-            kicker: tr('Based on what you play')),
+            kicker: data.picksFromTaste
+                ? tr('Based on your picks')
+                : tr('Based on what you play')),
       if (data.listenAgain.isNotEmpty)
         cards('again', tr('Listen again'), data.listenAgain),
       if (data.stations.isNotEmpty)
@@ -359,7 +444,14 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
             title: tr('Your stations'), kicker: tr('Station')),
       if (data.forgotten.isNotEmpty)
         cards('forgotten', tr('Forgotten favourites'), data.forgotten),
-      for (final (i, s) in data.youtube.indexed) shelf(s, 'yt', i),
+      // Signed in: the account's own Home first, the picks after its first
+      // two shelves.
+      if (!data.signedIn) ..._tasteRows(data),
+      for (final (i, s) in data.youtube.indexed) ...[
+        shelf(s, 'yt', i),
+        if (data.signedIn && i == math.min(1, data.youtube.length - 1))
+          ..._tasteRows(data),
+      ],
     ];
   }
 }

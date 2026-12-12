@@ -235,10 +235,22 @@ class YtmClient implements MusicCatalog {
       _read('browse', {'browseId': 'FEmusic_home'}, parseShelves)
           .then(_shelvesForKids);
 
+  /// YouTube Music's Charts page, signed out: its video charts and top
+  /// artists. A [country] is the page's own country menu
+  /// (`formData.selectedValues`, as its site sends it); a code the menu
+  /// doesn't list answers the page's own choice.
   @override
-  Future<List<MusicShelf>> charts() =>
-      _read('browse', {'browseId': 'FEmusic_charts'}, parseShelves)
-          .then(_shelvesForKids);
+  Future<List<MusicShelf>> charts({String? country}) => _read(
+          'browse',
+          {
+            'browseId': 'FEmusic_charts',
+            if (country != null && RegExp(r'^[A-Z]{2}$').hasMatch(country))
+              'formData': {
+                'selectedValues': [country]
+              },
+          },
+          parseShelves)
+      .then(_shelvesForKids);
 
   @override
   Future<List<MusicShelf>> newReleases() =>

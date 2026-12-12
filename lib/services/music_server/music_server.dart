@@ -672,7 +672,14 @@ class MusicServer extends ChangeNotifier {
             ],
           },
         ('GET', 'home') => {'sh': MusicWire.shelves(await catalog.home())},
-        ('GET', 'charts') => {'sh': MusicWire.shelves(await catalog.charts())},
+        // A country's charts (Personalize on the iPhone / Apple TV): an older
+        // server leaves `c` out and answers its own.
+        ('GET', 'charts') => {
+            'sh': MusicWire.shelves(await catalog.charts(
+                country: RegExp(r'^[A-Z]{2}$').hasMatch(q['c'] ?? '')
+                    ? q['c']
+                    : null))
+          },
         ('GET', 'new') => {
             'sh': MusicWire.shelves(await catalog.newReleases())
           },

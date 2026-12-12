@@ -5967,6 +5967,45 @@ const Map<String, String> kPt = {
       "O toque mais leve move a seleção.",
   "Try a swipe after picking: it changes at once.":
       "Experimente deslizar depois de escolher: a mudança é imediata.",
+  // V-Musik: Personalize (2026-12-12).
+  "Personalize":
+      "Personalizar",
+  "Make V-Musik yours":
+      "Torne o V-Musik seu",
+  "Step {n} of {total}":
+      "Passo {n} de {total}",
+  "Genres":
+      "Géneros",
+  "Pick the kinds of music you like.":
+      "Escolha os tipos de música de que gosta.",
+  "Optional: countries whose charts and artists you want to see.":
+      "Opcional: países cujas tabelas e artistas quer ver.",
+  "Pick artists you like: their songs and stations fill your Home.":
+      "Escolha artistas de que gosta: as músicas e estações deles enchem o seu Início.",
+  "Search for an artist":
+      "Procurar um artista",
+  "{n} picked":
+      "{n} escolhidos",
+  "No artists found.":
+      "Nenhum artista encontrado.",
+  "Search for an artist you like.":
+      "Procure um artista de que gosta.",
+  "Pick genres, artists and countries you like: Home starts from them.":
+      "Escolha géneros, artistas e países de que gosta: o Início parte deles.",
+  "Your artists":
+      "Os seus artistas",
+  "From your picks":
+      "Das suas escolhas",
+  "Based on your picks":
+      "Com base nas suas escolhas",
+  "Top in {country}":
+      "Top em {country}",
+  "Pick genres, artists and countries you like":
+      "Escolha géneros, artistas e países de que gosta",
+  "Genres: {n}":
+      "Géneros: {n}",
+  "Artists: {n}":
+      "Artistas: {n}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

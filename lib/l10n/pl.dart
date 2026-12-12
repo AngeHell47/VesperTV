@@ -5799,6 +5799,45 @@ const Map<String, String> kPl = {
       "Najlżejsze dotknięcie przesuwa zaznaczenie.",
   "Try a swipe after picking: it changes at once.":
       "Po wyborze spróbuj przeciągnąć: zmiana działa od razu.",
+  // V-Musik: Personalize (2026-12-12).
+  "Personalize":
+      "Personalizuj",
+  "Make V-Musik yours":
+      "Dopasuj V-Musik do siebie",
+  "Step {n} of {total}":
+      "Krok {n} z {total}",
+  "Genres":
+      "Gatunki",
+  "Pick the kinds of music you like.":
+      "Wybierz rodzaje muzyki, które lubisz.",
+  "Optional: countries whose charts and artists you want to see.":
+      "Opcjonalnie: kraje, których listy przebojów i artystów chcesz widzieć.",
+  "Pick artists you like: their songs and stations fill your Home.":
+      "Wybierz artystów, których lubisz: ich utwory i stacje wypełnią Twój ekran główny.",
+  "Search for an artist":
+      "Szukaj artysty",
+  "{n} picked":
+      "Wybrano: {n}",
+  "No artists found.":
+      "Nie znaleziono artystów.",
+  "Search for an artist you like.":
+      "Wyszukaj artystę, którego lubisz.",
+  "Pick genres, artists and countries you like: Home starts from them.":
+      "Wybierz gatunki, artystów i kraje, które lubisz: od nich zaczyna się ekran główny.",
+  "Your artists":
+      "Twoi artyści",
+  "From your picks":
+      "Z Twoich wyborów",
+  "Based on your picks":
+      "Na podstawie Twoich wyborów",
+  "Top in {country}":
+      "Top: {country}",
+  "Pick genres, artists and countries you like":
+      "Wybierz gatunki, artystów i kraje, które lubisz",
+  "Genres: {n}":
+      "Gatunki: {n}",
+  "Artists: {n}":
+      "Artyści: {n}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

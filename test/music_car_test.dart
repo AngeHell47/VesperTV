@@ -129,7 +129,9 @@ class FakeHome extends MusicHome {
   MusicHomeData data = const MusicHomeData();
 
   @override
-  Future<MusicHomeData> load({bool refresh = false}) async => data;
+  Future<MusicHomeData> load(
+          {bool refresh = false, bool waitForPicks = false}) async =>
+      data;
 }
 
 void main() {

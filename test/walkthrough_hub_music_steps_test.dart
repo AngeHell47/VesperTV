@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
+import 'package:nox_iptv/screens/music/music_personalize_screen.dart';
 import 'package:nox_iptv/screens/settings/archive_sources_screen.dart';
 import 'package:nox_iptv/screens/walkthrough/steps/devices_steps.dart';
 import 'package:nox_iptv/screens/walkthrough/steps/guide_steps.dart';
@@ -283,6 +284,18 @@ void main() {
         await _tap(tester, 'Import from Spotify');
         await tester.pump();
         expect(host.opened.last.$1, 'music-spotify');
+        host.leave();
+        await tester.pump();
+
+        // Personalize: V-Musik settings' own page (genres, countries,
+        // artists) for a listener with no account and nothing to import.
+        await _tap(tester, 'Personalize');
+        await tester.pump();
+        expect(host.opened.last.$1, 'music-personalize');
+        expect(
+            (host.routes.last as MaterialPageRoute<void>)
+                .builder(tester.element(find.byType(WalkthroughCard))),
+            isA<MusicPersonalizeScreen>());
         host.leave();
         await tester.pump();
         await _tap(tester, 'Next');

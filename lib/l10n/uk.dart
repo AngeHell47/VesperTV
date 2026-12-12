@@ -5785,6 +5785,45 @@ const Map<String, String> kUk = {
       "Найлегший дотик переміщує вибір.",
   "Try a swipe after picking: it changes at once.":
       "Після вибору спробуйте свайп: зміна діє одразу.",
+  // V-Musik: Personalize (2026-12-12).
+  "Personalize":
+      "Персоналізувати",
+  "Make V-Musik yours":
+      "Зробіть V-Musik своїм",
+  "Step {n} of {total}":
+      "Крок {n} з {total}",
+  "Genres":
+      "Жанри",
+  "Pick the kinds of music you like.":
+      "Оберіть стилі музики, які вам подобаються.",
+  "Optional: countries whose charts and artists you want to see.":
+      "Необов'язково: країни, чиї чарти та виконавців ви хочете бачити.",
+  "Pick artists you like: their songs and stations fill your Home.":
+      "Оберіть виконавців, які вам подобаються: їхні пісні та станції наповнять вашу Головну.",
+  "Search for an artist":
+      "Шукати виконавця",
+  "{n} picked":
+      "Вибрано: {n}",
+  "No artists found.":
+      "Виконавців не знайдено.",
+  "Search for an artist you like.":
+      "Знайдіть виконавця, який вам подобається.",
+  "Pick genres, artists and countries you like: Home starts from them.":
+      "Оберіть жанри, виконавців і країни, які вам подобаються: Головна починається з них.",
+  "Your artists":
+      "Ваші виконавці",
+  "From your picks":
+      "З вашого вибору",
+  "Based on your picks":
+      "За вашим вибором",
+  "Top in {country}":
+      "Топ: {country}",
+  "Pick genres, artists and countries you like":
+      "Оберіть жанри, виконавців і країни, які вам подобаються",
+  "Genres: {n}":
+      "Жанри: {n}",
+  "Artists: {n}":
+      "Виконавці: {n}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

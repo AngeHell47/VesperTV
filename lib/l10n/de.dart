@@ -5861,6 +5861,45 @@ const Map<String, String> kDe = {
       "Schon die leichteste Berührung bewegt die Auswahl.",
   "Try a swipe after picking: it changes at once.":
       "Wischen Sie nach der Auswahl einmal: Die Änderung gilt sofort.",
+  // V-Musik: Personalize (2026-12-12).
+  "Personalize":
+      "Personalisieren",
+  "Make V-Musik yours":
+      "Mach V-Musik zu deinem",
+  "Step {n} of {total}":
+      "Schritt {n} von {total}",
+  "Genres":
+      "Genres",
+  "Pick the kinds of music you like.":
+      "Wähle die Musikrichtungen, die du magst.",
+  "Optional: countries whose charts and artists you want to see.":
+      "Optional: Länder, deren Charts und Künstler du sehen möchtest.",
+  "Pick artists you like: their songs and stations fill your Home.":
+      "Wähle Künstler, die du magst: Ihre Songs und Sender füllen deine Startseite.",
+  "Search for an artist":
+      "Nach einem Künstler suchen",
+  "{n} picked":
+      "{n} gewählt",
+  "No artists found.":
+      "Keine Künstler gefunden.",
+  "Search for an artist you like.":
+      "Suche nach einem Künstler, den du magst.",
+  "Pick genres, artists and countries you like: Home starts from them.":
+      "Wähle Genres, Künstler und Länder, die du magst: Die Startseite beginnt damit.",
+  "Your artists":
+      "Deine Künstler",
+  "From your picks":
+      "Aus deiner Auswahl",
+  "Based on your picks":
+      "Nach deiner Auswahl",
+  "Top in {country}":
+      "Top in {country}",
+  "Pick genres, artists and countries you like":
+      "Wähle Genres, Künstler und Länder, die du magst",
+  "Genres: {n}":
+      "Genres: {n}",
+  "Artists: {n}":
+      "Künstler: {n}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

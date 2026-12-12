@@ -72,7 +72,9 @@ abstract class MusicCatalog {
   /// The start page: new and popular music, or the account's own.
   Future<List<MusicShelf>> home();
 
-  Future<List<MusicShelf>> charts();
+  /// The charts where the device is, or of [country] (a two-letter code from
+  /// `MusicTaste.chartCountries`; Personalize's countries).
+  Future<List<MusicShelf>> charts({String? country});
 
   Future<List<MusicShelf>> newReleases();
 
@@ -163,7 +165,7 @@ class _NoMusic implements MusicCatalog {
   Future<List<MusicShelf>> home() async => _none();
 
   @override
-  Future<List<MusicShelf>> charts() async => _none();
+  Future<List<MusicShelf>> charts({String? country}) async => _none();
 
   @override
   Future<List<MusicShelf>> newReleases() async => _none();
