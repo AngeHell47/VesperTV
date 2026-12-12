@@ -838,6 +838,7 @@ class PlaybackService extends ChangeNotifier {
   /// Sources pick since +813 (owner photo, TVA Montreal, 2026-11-18).
   Future<void> play(Channel channel,
       {bool recordHistory = true, bool switchSource = false}) async {
+    _playCalls++;
     // V-Musik: a channel / film starting pauses the music.
     if (!kAppStoreBinary && MusicPlayer.supported) {
       unawaited(MusicPlayer.instance.pauseForVideo());
@@ -2456,6 +2457,19 @@ class PlaybackService extends ChangeNotifier {
   DateTime? _hiddenAt;
   String? _liveWhenHidden;
 
+  /// [LiveComeback.after] after the app left with a live channel playing:
+  /// [_releaseWhileHidden].
+  Timer? _hiddenRelease;
+
+  /// The live channel whose player [_releaseWhileHidden] let go while the
+  /// app was away: [comeBack] plays it again.
+  Channel? _releasedWhileHidden;
+
+  /// [play] calls so far: [_playReleased] tells its own play from one the
+  /// viewer started meanwhile (the same channel from the guide, a Home
+  /// card, a launcher card, an AI app).
+  int _playCalls = 0;
+
   /// The app left the screen (Android, main.dart's lifecycle listener).
   void noteHidden() {
     if (_hiddenAt != null) return;
@@ -2470,6 +2484,51 @@ class PlaybackService extends ChangeNotifier {
             c.value.isPlaying
         ? ch.id
         : null;
+    _hiddenRelease?.cancel();
+    _hiddenRelease = _liveWhenHidden == null
+        ? null
+        : Timer(LiveComeback.after, () => unawaited(_releaseWhileHidden()));
+  }
+
+  /// Still away [LiveComeback.after] after leaving with a live channel
+  /// playing, and its player paused: the player goes, so the provider's
+  /// connection closes (and Live pause & rewind's copy stops downloading).
+  /// The channel stays the open one ([currentChannel], [switching]), so the
+  /// guide / full screen are as they were and [comeBack] plays it again at
+  /// live ([LiveComeback]).
+  Future<void> _releaseWhileHidden() async {
+    _hiddenRelease = null;
+    final liveId = _liveWhenHidden;
+    final c = controller;
+    final ch = currentChannel;
+    if (_hiddenAt == null || liveId == null || c == null || ch == null) {
+      return;
+    }
+    final stillPlaying = c.value.isPlaying;
+    if (!LiveComeback.letsGo(
+        playedLive: true,
+        sameChannel: ch.id == liveId && catchup == null,
+        stillPlaying: stillPlaying)) {
+      if (stillPlaying) {
+        debugPrint('LiveComeback: away ${LiveComeback.awayLabel(
+            LiveComeback.after)}, still playing (picture-in-picture or '
+            'sound), keeping the stream');
+      }
+      return;
+    }
+    debugPrint('LiveComeback: away ${LiveComeback.awayLabel(
+        LiveComeback.after)}, letting go of the stream of ${ch.name} (its '
+        'connection closes until VesperTV is back)');
+    _releasedWhileHidden = ch;
+    _nativeZapGeneration++;
+    _playGen++;
+    _cancelNativeSwitchHolds();
+    _stopTimeshift();
+    // Its Tuliprox stream ends on the server now ([Tuliprox.release]).
+    unawaited(Tuliprox.instance.release(ch));
+    switching = true;
+    await _teardown();
+    notifyListeners();
   }
 
   /// Back on screen: a live channel that was playing when the app left
@@ -2477,10 +2536,26 @@ class PlaybackService extends ChangeNotifier {
   Future<void> comeBack() async {
     final at = _hiddenAt;
     final liveId = _liveWhenHidden;
+    final released = _releasedWhileHidden;
     _hiddenAt = null;
     _liveWhenHidden = null;
+    _releasedWhileHidden = null;
+    final releasePending = _hiddenRelease != null;
+    _hiddenRelease?.cancel();
+    _hiddenRelease = null;
+    if (released != null) return _playReleased(released, at);
     if (at == null || liveId == null) return;
     final away = clock().difference(at);
+    // Away long enough, yet the 2 min timer never ran: Android froze the
+    // app in the background (cached-app freezer) or the box slept, and the
+    // paused player kept its connection all along. For the Send log (the
+    // release then needs Android's help, not a Dart timer).
+    if (releasePending &&
+        away >= LiveComeback.after + const Duration(seconds: 30)) {
+      debugPrint('LiveComeback: away ${LiveComeback.awayLabel(away)}, the '
+          '${LiveComeback.awayLabel(LiveComeback.after)} release never ran '
+          '(app frozen or box asleep while away)');
+    }
     final ch = currentChannel;
     final reload = LiveComeback.reloads(
         away: away,
@@ -2496,6 +2571,35 @@ class PlaybackService extends ChangeNotifier {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (currentChannel?.id != liveId || catchup != null) return;
     await reloadCurrentChannel();
+  }
+
+  /// Back on screen after [_releaseWhileHidden] let [channel]'s player go:
+  /// it plays again, at live. Nothing when another channel / player took
+  /// over meanwhile.
+  Future<void> _playReleased(Channel channel, DateTime? at) async {
+    bool stillOpen() =>
+        currentChannel?.id == channel.id && controller == null;
+    if (!stillOpen()) return;
+    final away = at == null ? LiveComeback.after : clock().difference(at);
+    debugPrint('LiveComeback: away ${LiveComeback.awayLabel(away)}, '
+        'playing ${channel.name} again at live');
+    // The activity's surfaces come back first (they were rebuilt on return).
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (!stillOpen()) return;
+    final calls = _playCalls;
+    await play(channel, recordHistory: false);
+    // Nothing played (a refusal, a recording's popup cancelled): no
+    // spinner left behind; an error stays on screen. Not when the viewer
+    // started a play meanwhile: still waiting on its own steps (the
+    // recording popup, the connection check), it would be stopped.
+    if (stillOpen() && _playCalls == calls + 1) {
+      switching = false;
+      if (error == null) {
+        await stop();
+      } else {
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> reloadCurrentChannel() async {
@@ -3036,6 +3140,7 @@ class PlaybackService extends ChangeNotifier {
   @override
   void dispose() {
     SubtitleDelay.instance.removeListener(_subtitleDelayChanged);
+    _hiddenRelease?.cancel();
     _stopTimeshift();
     _reconnectLog.dispose();
     _vodStallLog.dispose();
