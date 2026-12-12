@@ -4126,6 +4126,15 @@ const Map<String, String> kIt = {
   "Transparent": "Trasparente",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Il colore delle linee tra le colonne e nella guida. Solo per questo profilo.",
+  // Settings > Appearance > Guide text (2026-12-11).
+  "Guide text": "Testo della guida",
+  "Theme match": "Come il tema",
+  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
+      "Il colore dei titoli dei programmi e dei nomi dei canali nella guida Timeline. Solo per questo profilo.",
+  // Settings > Appearance > Now playing tag (2026-12-11).
+  "Now playing tag": "Etichetta «In riproduzione»",
+  "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
+      "Il colore dell’etichetta «In riproduzione» sul programma del canale in onda, nella guida Timeline. Solo per questo profilo.",
   "Back {seconds} s": "Indietro {seconds} s",
   "Ahead {seconds} s": "Avanti {seconds} s",
   "◀ Rewind": "◀ Indietro",

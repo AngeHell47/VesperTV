@@ -4112,6 +4112,15 @@ const Map<String, String> kEs = {
   "Transparent": "Transparente",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "El color de las líneas entre las columnas y en la guía. Solo para este perfil.",
+  // Settings > Appearance > Guide text (2026-12-11).
+  "Guide text": "Texto de la guía",
+  "Theme match": "Igual que el tema",
+  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
+      "El color de los títulos de los programas y los nombres de los canales en la guía Timeline. Solo para este perfil.",
+  // Settings > Appearance > Now playing tag (2026-12-11).
+  "Now playing tag": "Etiqueta «Reproduciendo ahora»",
+  "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
+      "El color de la etiqueta «Reproduciendo ahora» en el programa del canal que se está viendo, en la guía Timeline. Solo para este perfil.",
   "Back {seconds} s": "Atrás {seconds} s",
   "Ahead {seconds} s": "Adelante {seconds} s",
   "◀ Rewind": "◀ Retroceder",

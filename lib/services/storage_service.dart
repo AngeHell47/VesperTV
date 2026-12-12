@@ -1989,6 +1989,18 @@ class StorageService {
   Future<void> setColumnLines(String value) =>
       _prefs.setString(_vk(AppConstants.keyColumnLines), value);
 
+  /// See [AppConstants.keyGuideTextColor]; '' = white.
+  String getGuideTextColor() =>
+      _prefs.getString(_vk(AppConstants.keyGuideTextColor)) ?? '';
+  Future<void> setGuideTextColor(String value) =>
+      _prefs.setString(_vk(AppConstants.keyGuideTextColor), value);
+
+  /// See [AppConstants.keyNowPlayingTagColor]; '' = the theme's colour.
+  String getNowPlayingTagColor() =>
+      _prefs.getString(_vk(AppConstants.keyNowPlayingTagColor)) ?? '';
+  Future<void> setNowPlayingTagColor(String value) =>
+      _prefs.setString(_vk(AppConstants.keyNowPlayingTagColor), value);
+
   /// See [AppConstants.keyFrostedTabBar]; off unless set.
   /// See [AppConstants.keyOledBlack].
   bool getOledBlack() =>

@@ -16,6 +16,7 @@ import 'package:nox_iptv/services/real_4k_channels.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
+import 'package:nox_iptv/utils/group_colors.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -195,6 +196,7 @@ void main() {
       bool fullVideo = false,
       int? transparency,
       Channel? playing,
+      String tagColor = '',
       Size size = const Size(1280, 720)}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -213,6 +215,7 @@ void main() {
     if (logosOnly) prefs.setGuideLogosOnly(true);
     if (compact) prefs.setUiSize('compact');
     if (large) prefs.setUiSize('large');
+    if (tagColor.isNotEmpty) prefs.setNowPlayingTagColor(tagColor);
     final playlist = _Playlist(storage);
     final playback = _Playback(storage, playlist);
     playback.currentChannel = playing;
@@ -345,6 +348,31 @@ void main() {
     expect(tag(), findsOneWidget);
     expect(insideBlock(tester, tag(), 'No program data available'), isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  // Owner, 2026-12-11: "a separate option for the now playing tag".
+  testWidgets('the tag wears the theme colour, or its own choice',
+      (tester) async {
+    await pumpHome(tester, playing: _a);
+    Color? colour() => tester.widget<Text>(tag()).style?.color;
+    final ctx = tester.element(find.byType(TvHomeScreen));
+    expect(colour(), Theme.of(tester.element(tag())).colorScheme.primary,
+        reason: 'default');
+    final prefs = Provider.of<AppPreferences>(ctx, listen: false);
+    prefs.setNowPlayingTagColor('green');
+    await tester.pump();
+    expect(colour(), GroupColor.of('green'));
+    final box = tester.widget<Container>(
+        find.byKey(const ValueKey('guide-block-now-playing')));
+    expect((box.decoration as BoxDecoration).border!.top.color,
+        GroupColor.of('green'));
+    // Guide text doesn't change it.
+    prefs.setGuideTextColor('red');
+    await tester.pump();
+    expect(colour(), GroupColor.of('green'));
+    prefs.setNowPlayingTagColor('white');
+    await tester.pump();
+    expect(colour(), Colors.white);
   });
 
   testWidgets('nothing playing: no tag', (tester) async {

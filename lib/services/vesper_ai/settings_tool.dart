@@ -534,6 +534,45 @@ final List<_AiSetting> _aiSettings = [
           'profile).',
       (b) => b.prefs.oledBlack,
       (b, on) => b.prefs.setOledBlack(on)),
+  // Owner, 2026-12-11: the guide's writing, like Settings.
+  _AiSetting(
+      'guide_text_color',
+      'look',
+      'Guide text',
+      'The colour of the programme titles and channel names in the '
+          'Timeline guide (this profile); theme = the theme\'s colour.',
+      choices: [
+        ('default', 'Default'),
+        ('theme', 'Theme match'),
+        for (final c in GroupColor.presets) (c.id, c.name),
+      ],
+      read: (b) => switch (b.prefs.guideTextColor) {
+            '' => 'default',
+            'accent' => 'theme',
+            final v => v,
+          },
+      write: (b, v) async => b.prefs.setGuideTextColor(switch ('$v') {
+            'default' => '',
+            'theme' => 'accent',
+            final v => v,
+          })),
+  // Owner, 2026-12-11: the NOW PLAYING tag apart from the guide's text.
+  _AiSetting(
+      'now_playing_tag_color',
+      'look',
+      'Now playing tag',
+      'The colour of the Timeline guide\'s Now playing tag on the channel '
+          'playing (this profile); theme = the theme\'s colour (default).',
+      choices: [
+        ('theme', 'Theme match'),
+        ('white', 'White'),
+        for (final c in GroupColor.presets) (c.id, c.name),
+      ],
+      read: (b) => b.prefs.nowPlayingTagColor.isEmpty
+          ? 'theme'
+          : b.prefs.nowPlayingTagColor,
+      write: (b, v) async =>
+          b.prefs.setNowPlayingTagColor(v == 'theme' ? '' : '$v')),
   // Owner, 2026-12-03: phones only (FrostedTabBar).
   _switch(
       'frosted_tab_bar',

@@ -388,6 +388,38 @@ void main() {
     expect(prefs.columnLines, '');
   });
 
+  // Owner, 2026-12-11: the guide's writing.
+  test('guide_text_color: default white, theme match, a group colour',
+      () async {
+    final list = await box.call('settings', {'action': 'list'});
+    expect(setting(list, 'guide_text_color')['value'], 'default');
+    expect(setting(list, 'guide_text_color')['choices'],
+        containsAll(['theme', 'red', 'pink']));
+    await box.call('settings',
+        {'action': 'set', 'key': 'guide_text_color', 'value': 'theme'});
+    expect(prefs.guideTextColor, 'accent');
+    final again = await box.call('settings', {'action': 'list'});
+    expect(setting(again, 'guide_text_color')['value'], 'theme');
+    await box.call('settings',
+        {'action': 'set', 'key': 'guide_text_color', 'value': 'red'});
+    expect(prefs.guideTextColor, 'red');
+    await box.call('settings',
+        {'action': 'set', 'key': 'guide_text_color', 'value': 'default'});
+    expect(prefs.guideTextColor, '');
+  });
+
+  test('now_playing_tag_color: theme by default, its own colour', () async {
+    final list = await box.call('settings', {'action': 'list'});
+    expect(setting(list, 'now_playing_tag_color')['value'], 'theme');
+    await box.call('settings',
+        {'action': 'set', 'key': 'now_playing_tag_color', 'value': 'pink'});
+    expect(prefs.nowPlayingTagColor, 'pink');
+    expect(prefs.guideTextColor, '', reason: 'separate from Guide text');
+    await box.call('settings',
+        {'action': 'set', 'key': 'now_playing_tag_color', 'value': 'theme'});
+    expect(prefs.nowPlayingTagColor, '');
+  });
+
   // Owner, 2026-12-05: the opt-in Favourites tab (movies + shows).
   test('favourites_tab: off by default, turns the tab on', () async {
     final list = await box.call('settings', {'action': 'list'});

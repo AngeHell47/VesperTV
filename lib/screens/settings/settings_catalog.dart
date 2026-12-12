@@ -583,6 +583,37 @@ class SettingsCatalog {
                   'A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.'),
               value: prefs.oledBlack,
               onChanged: prefs.setOledBlack),
+          // Owner, 2026-12-11: the guide's writing in the groups' colours
+          // or the theme's.
+          SettingsChoice(
+              id: 'guide_text_color',
+              icon: Icons.format_color_text,
+              title: tr('Guide text'),
+              help: tr(
+                  'The colour of the programme titles and channel names in the Timeline guide. Just for this profile.'),
+              options: [
+                SettingsOption('', tr('Default')),
+                SettingsOption('accent', tr('Theme match')),
+                for (final c in GroupColor.presets)
+                  SettingsOption(c.id, tr(c.name)),
+              ],
+              selected: prefs.guideTextColor,
+              onPick: prefs.setGuideTextColor),
+          // Owner, 2026-12-11: its own colour, apart from Guide text.
+          SettingsChoice(
+              id: 'now_playing_tag_color',
+              icon: Icons.label_outline,
+              title: tr('Now playing tag'),
+              help: tr(
+                  'The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.'),
+              options: [
+                SettingsOption('', tr('Theme match')),
+                SettingsOption('white', tr('White')),
+                for (final c in GroupColor.presets)
+                  SettingsOption(c.id, tr(c.name)),
+              ],
+              selected: prefs.nowPlayingTagColor,
+              onPick: prefs.setNowPlayingTagColor),
           // Owner, 2026-11-27: styles users make themselves.
           SettingsLink(
               id: 'my_live_styles',

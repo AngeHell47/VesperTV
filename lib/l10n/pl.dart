@@ -3960,6 +3960,15 @@ const Map<String, String> kPl = {
   "Transparent": "Przezroczysty",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Kolor linii między kolumnami i w przewodniku. Tylko dla tego profilu.",
+  // Settings > Appearance > Guide text (2026-12-11).
+  "Guide text": "Tekst przewodnika",
+  "Theme match": "Jak motyw",
+  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
+      "Kolor tytułów programów i nazw kanałów w przewodniku Timeline. Tylko dla tego profilu.",
+  // Settings > Appearance > Now playing tag (2026-12-11).
+  "Now playing tag": "Etykieta „Teraz odtwarzane”",
+  "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
+      "Kolor etykiety „Teraz odtwarzane” na programie odtwarzanego kanału w przewodniku Timeline. Tylko dla tego profilu.",
   "Back {seconds} s": "Wstecz {seconds} s",
   "Ahead {seconds} s": "Naprzód {seconds} s",
   "◀ Rewind": "◀ Cofnij",

@@ -6652,6 +6652,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _logosOnly = prefs.guideLogosOnly;
     _columnLineColor =
         columnLineColorOf(prefs.columnLines, Theme.of(context).colorScheme);
+    _guideTextColor =
+        guideTextColorOf(prefs.guideTextColor, Theme.of(context).colorScheme);
     // Turning the phone to portrait lands on the content page (what was
     // on the right in landscape); Back then walks to groups and tabs.
     // Home has no content page: it is the second one (owner, 2026-11-13:
@@ -12148,6 +12150,11 @@ bool _logosOnly = false;
 /// each TV home build, like [_largeUi].
 Color? _columnLineColor;
 
+/// Settings > Appearance > Guide text (`guideTextColorOf`): the Timeline
+/// guide's programme titles and channel names; null = white. Set by
+/// [_TvHomeScreenState.build] like [_columnLineColor].
+Color? _guideTextColor;
+
 /// Tab / group / live-list row metrics for the three interface sizes.
 double get _rowIconSize => _compactUi ? 18 : (_largeUi ? 26 : 20);
 double get _rowOuterPadding => _compactUi ? 1.5 : (_largeUi ? 4 : 3);
@@ -16073,7 +16080,9 @@ class _ChannelLabel extends StatelessWidget {
           child: GuideChannelName(
               channel: channel,
               twoLines: true,
-              style: TextStyle(color: Colors.white, fontSize: fontSize)),
+              style: TextStyle(
+                  color: _guideTextColor ?? Colors.white,
+                  fontSize: fontSize)),
         );
     final url = channel.logoUrl;
     // The name standing in for a logo goes under the playlist name (the
@@ -16178,7 +16187,9 @@ class _ChannelLabel extends StatelessWidget {
                 child: GuideChannelName(
                   channel: channel,
                   twoLines: wrap && !(_compactUi && strip),
-                  style: TextStyle(color: Colors.white, fontSize: fontSize),
+                  style: TextStyle(
+                      color: _guideTextColor ?? Colors.white,
+                      fontSize: fontSize),
                 ),
               ),
             ],
@@ -17013,13 +17024,19 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                     maxLines: _compactUi ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
+                        // Guide text (Settings > Appearance): the chosen
+                        // colour, dimmed like white for placeholders and
+                        // past programmes; focus keeps the theme's.
                         color: _focused
                             ? focusText
                             : widget.program == null
-                                ? Colors.white54
+                                ? (_guideTextColor?.withValues(alpha: 0.54) ??
+                                    Colors.white54)
                                 : widget.ended
-                                    ? Colors.white60
-                                    : Colors.white,
+                                    ? (_guideTextColor?.withValues(
+                                            alpha: 0.6) ??
+                                        Colors.white60)
+                                    : (_guideTextColor ?? Colors.white),
                         fontSize: 12,
                         fontStyle: widget.program == null
                             ? FontStyle.italic
@@ -17223,7 +17240,10 @@ class _BlockNowPlaying extends StatelessWidget {
 
   Widget _withTag(BuildContext context, bool playing) {
     if (!playing) return child;
-    final scheme = Theme.of(context).colorScheme;
+    // Settings > Appearance > Now playing tag (theme colour by default).
+    final color = nowPlayingTagColorOf(
+        context.select<AppPreferences, String>((p) => p.nowPlayingTagColor),
+        Theme.of(context).colorScheme);
     return LayoutBuilder(builder: (context, box) {
       final room = box.maxWidth - minTitle;
       if (!box.hasBoundedWidth || room < minTag) return child;
@@ -17238,7 +17258,7 @@ class _BlockNowPlaying extends StatelessWidget {
               key: const ValueKey('guide-block-now-playing'),
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
-                border: Border.all(color: scheme.primary),
+                border: Border.all(color: color),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -17246,7 +17266,7 @@ class _BlockNowPlaying extends StatelessWidget {
                 maxLines: 1,
                 softWrap: false,
                 style: TextStyle(
-                  color: scheme.primary,
+                  color: color,
                   fontSize: _largeUi ? 10 : 9,
                   fontWeight: FontWeight.w800,
                 ),
