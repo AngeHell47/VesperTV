@@ -62,10 +62,15 @@ class HomeRows {
   /// instead of keeping, and later saving, its old list.
   static final editedElsewhere = ValueNotifier<int>(0);
 
-  /// Recordings are made here (Android): else the Recent recordings row is
+  /// Recordings are made here (Android), or Apple TV / iPhone has a network
+  /// folder saved to watch another device's recordings from
+  /// ([RecordingService.homeFromNetwork]): else the Recent recordings row is
   /// never shown nor offered (its saved choice is kept).
   static bool get recordingsHere =>
-      debugRecordingsHere ?? RecordingService.supported;
+      debugRecordingsHere ??
+      (RecordingService.supported ||
+          (RecordingService.homeFromNetwork &&
+              RecordingService.instance.networkFolderSet.value));
 
   /// Tests: [recordingsHere] on any host.
   @visibleForTesting

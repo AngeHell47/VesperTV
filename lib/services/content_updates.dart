@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/l10n.dart';
 import '../models/playlist_profile.dart';
+import '../utils/desktop_platform.dart';
 import 'box_in_use.dart';
 import 'catalog_database.dart';
 import 'epg_service.dart';
@@ -38,6 +39,21 @@ class ContentUpdates {
   static const budget = Duration(minutes: 8);
 
   static bool get supported => !kIsWeb && Platform.isAndroid;
+
+  /// Computers, iPhone and Apple TV (media_kit, no WorkManager): no job,
+  /// so the app checks by itself every hour while it is on screen
+  /// ([OnScreenUpdates]): the same update and rules as Android's job on
+  /// screen ([runInApp] `onScreen`), with the same switch
+  /// ("Update while VesperTV is not in use" there). Julius, 2026-12-12:
+  /// an Apple TV left open all day never updated and the next launch asked
+  /// "Update content now?".
+  static bool get screenChecksSupported =>
+      !kIsWeb && !Platform.isAndroid && usesMediaKit;
+
+  /// The switch exists here: Android's job or the on-screen checks.
+  static bool get switchShown => supported || screenChecksSupported;
+
+  static OnScreenUpdates? _screen;
 
   /// Schedules or cancels the hourly job. Called when the switch changes and
   /// at every launch (an update or a restore may have lost it).
@@ -77,6 +93,12 @@ class ContentUpdates {
   /// Send log: whether it's on, when the job last looked, its last runs.
   static Future<String> diagnostics() async {
     final storage = _storage;
+    if (!supported) {
+      if (storage == null) return 'ContentUpdates: on-screen checks not attached';
+      return 'ContentUpdates: on-screen checks '
+          '${storage.getContentUpdates() ? 'on, every hour' : 'off'}\n'
+          '${screenDiagnostics(storage)}';
+    }
     String native;
     try {
       native = await channel.invokeMethod<String>('diagnostics') ??
@@ -211,6 +233,20 @@ class ContentUpdates {
     required Future<bool> Function() refreshGuide,
     required Future<(int, int)> Function(bool Function() stop) syncPlaylists,
   }) {
+    if (screenChecksSupported) {
+      _storage = storage;
+      _screen?.dispose();
+      _screen = OnScreenUpdates(
+        enabled: storage.getContentUpdates,
+        run: () => runInApp(
+          storage: storage,
+          refreshGuide: refreshGuide,
+          syncPlaylists: syncPlaylists,
+          onScreen: true,
+        ),
+      )..attach();
+      return;
+    }
     if (!supported) return;
     _storage = storage;
     channel.setMethodCallHandler((call) async {
@@ -231,6 +267,84 @@ class ContentUpdates {
     _lifecycle = AppLifecycleListener(
         onHide: () => unawaited(saveNextDue(storage).catchError((_) {})));
     unawaited(schedule(storage));
+  }
+}
+
+/// The hourly on-screen check of computers, iPhone and Apple TV
+/// ([ContentUpdates.screenChecksSupported]): every [every] while VesperTV
+/// is on screen and the switch is on, [run] (`runInApp` on screen: in use =
+/// nothing loaded; nothing due = nothing loaded either). The clock stops
+/// while the app is in the background and starts a full [every] again when
+/// it comes back. One run at a time.
+class OnScreenUpdates {
+  OnScreenUpdates({
+    required this.run,
+    required this.enabled,
+    this.every = const Duration(hours: 1),
+  });
+
+  final Future<ContentUpdateOutcome> Function() run;
+  final bool Function() enabled;
+  final Duration every;
+
+  Timer? _timer;
+  bool _shown = true;
+  bool _running = false;
+  AppLifecycleListener? _lifecycle;
+
+  /// Checks done since [attach] (tests, Send log).
+  int checks = 0;
+
+  bool get waiting => _timer?.isActive ?? false;
+
+  /// Starts the clock and follows the app's comings and goings.
+  void attach() {
+    _lifecycle?.dispose();
+    _lifecycle = AppLifecycleListener(onHide: hidden, onShow: shown);
+    _arm();
+  }
+
+  void _arm() {
+    _timer?.cancel();
+    _timer = _shown ? Timer(every, () => unawaited(tick())) : null;
+  }
+
+  /// One check (the clock's; tests call it).
+  Future<void> tick() async {
+    if (_running || !_shown) return;
+    _running = true;
+    try {
+      if (enabled()) {
+        checks++;
+        await run();
+      }
+    } catch (e) {
+      debugPrint('ContentUpdates: on-screen check failed: $e');
+    } finally {
+      _running = false;
+      _arm();
+    }
+  }
+
+  /// The app went to the background: the clock stops.
+  void hidden() {
+    _shown = false;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// Back on screen: a full hour from now.
+  void shown() {
+    if (_shown) return;
+    _shown = true;
+    _arm();
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
   }
 }
 

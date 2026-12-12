@@ -58,6 +58,20 @@ class NetworkFile {
 
   String? get poster => _s('poster') ?? _s('logo');
 
+  /// What the saving device wrote it as: `channel` / `game` (a recording)
+  /// or `download`; null without details.
+  String? get kind => _s('kind');
+
+  /// A recording (a channel's or a game's), not a download.
+  bool get isRecording => kind == 'channel' || kind == 'game';
+
+  /// When it was recorded (the details' date), else the file's own time.
+  DateTime get date => switch (details?['date']) {
+        final num ms when ms > 0 =>
+          DateTime.fromMillisecondsSinceEpoch(ms.toInt()),
+        _ => modified,
+      };
+
   int get durationSec => (details?['durationSec'] as num?)?.toInt() ?? 0;
 
   String get extension {

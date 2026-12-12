@@ -6012,6 +6012,13 @@ const Map<String, String> kPt = {
       "Com um canal em direto, o VesperTV liberta a sua ligação ao fornecedor 2 minutos depois de sair da aplicação com o botão Início, para que outra TV ou aplicação possa usar a sua conta. Ao voltar, o canal volta a dar em direto, um pouco mais devagar do que o habitual.",
   "With a live channel playing, VesperTV lets go of its connection to your provider as soon as you leave the app (the TV button, another app, the screen saver), so another TV or app can use your account. Coming back plays the channel again at live.":
       "Com um canal em direto a ser reproduzido, o VesperTV liberta a ligação ao seu fornecedor assim que sai da app (o botão TV, outra app, a proteção de ecrã), para que outra televisão ou app possa usar a sua conta. Ao voltar, o canal é reproduzido de novo em direto.",
+  // Apple parity: on-screen updates, network recordings on Home (2026-12-12).
+  "Update while VesperTV is not in use":
+      "Atualizar quando o VesperTV não está a ser usado",
+  "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Quando o VesperTV fica no ecrã sem ninguém o usar, o guia e as suas listas atualizam-se no horário habitual, prontos para quando voltar. Nunca enquanto algo reproduz, grava ou toca V-Musik, nem nos 30 minutos após o comando.",
+  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "As gravações mais recentes da sua pasta de rede, numa fila no Início. OK reproduz uma. Só para este perfil.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

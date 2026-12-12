@@ -2222,7 +2222,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             _storage.getRefreshInterval(), _epgSources);
         // With the app hidden, the closed-app update runs here; on screen
         // too while nobody uses the box (BoxInUse).
-        BoxInUse.playerOpen = () => _playbackService.isPlayingSomething;
+        // computers / iPhone / Apple TV: the guide preview and the mini
+        // player are mpv's (full-screen players and Multiview count
+        // themselves: BoxInUse.playerScreens / multiviewOpen).
+        BoxInUse.playerOpen = () =>
+            _playbackService.isPlayingSomething ||
+            DesktopMiniPlayer.instance.channel.value != null;
         BoxInUse.musicPlaying = () =>
             MusicPlayer.instance.playing || MusicPlayer.instance.buffering;
         BoxInUse.recordingNow = () => RecordingService.instance.items

@@ -39,6 +39,7 @@ import '../services/playback_service.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
+import '../services/network_files.dart';
 import '../services/recording_service.dart';
 import '../services/remote_buttons.dart';
 import '../services/startup_jobs.dart';
@@ -47,6 +48,7 @@ import '../services/tracker_sync.dart';
 import '../services/viewer_profile_service.dart';
 import '../utils/image_urls.dart';
 import '../utils/time_format.dart';
+import '../widgets/download_sheet.dart' show playDownloadChannel;
 import '../widgets/hd_network_image.dart';
 import '../widgets/trimmed_logo.dart';
 import '../widgets/hold_to_activate.dart';
@@ -781,9 +783,11 @@ class _HomeScreenState extends State<HomeScreen> {
       // The recordings list is read from disk once per run (main.dart
       // starts it a little after launch): Home opened first waits for it.
       if (visible.contains(HomeRowKind.recordings))
-        RecordingService.instance
-            .init()
-            .then((_) => arrived(HomeRowKind.recordings, _recordingsRow())),
+        RecordingService.instance.init().then((_) async {
+          // Apple TV / iPhone: the network folder's recordings.
+          if (RecordingService.homeFromNetwork) await _loadNetRecordings();
+          arrived(HomeRowKind.recordings, _recordingsRow());
+        }),
       if (visible.contains(HomeRowKind.newMovies))
         _newMoviesRow(playlist).then((r) => arrived(HomeRowKind.newMovies, r)),
       if (visible.contains(HomeRowKind.newShows))
@@ -1188,6 +1192,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// default): this device's recordings, newest first. One still recording
   /// shows with its REC cue; delete is only for a finished one.
   _HomeRow? _recordingsRow() {
+    if (RecordingService.homeFromNetwork) return _networkRecordingsRow();
     final service = RecordingService.instance;
     return _HomeRow(HomeRowKind.recordings, _CardShape.wide, [
       for (final r in RecordingService.recentForHome(service.items))
@@ -1208,6 +1213,30 @@ class _HomeScreenState extends State<HomeScreen> {
           open: (ctx) => playRecording(ctx, r),
         ),
     ]);
+  }
+
+  /// Apple TV / iPhone: what another device recorded into the network
+  /// folder (the Recordings tab's "On the network folder"), newest first.
+  /// OK plays it from the share, as the Recordings tab does.
+  _HomeRow? _networkRecordingsRow() =>
+      _HomeRow(HomeRowKind.recordings, _CardShape.wide, [
+        for (final f in _netRecordings)
+          _HomeItem(
+            key: 'netrec:${f.path}',
+            title: f.title,
+            subtitle: [
+              if (f.group.isNotEmpty) f.group,
+              TimeFormat.dayTime(f.date),
+            ].join(' · '),
+            recording: RecordingService.networkCardEntry(f),
+            open: (ctx) => playDownloadChannel(ctx, f.toChannel()),
+          ),
+      ]);
+
+  List<NetworkFile> _netRecordings = const [];
+
+  Future<void> _loadNetRecordings() async {
+    _netRecordings = await RecordingService.instance.networkRecentForHome();
   }
 
   /// What the Recent recordings row lists (ids and states): the recorder's

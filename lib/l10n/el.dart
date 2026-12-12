@@ -5975,6 +5975,13 @@ const Map<String, String> kEl = {
       "Με ένα ζωντανό κανάλι, το VesperTV αποδεσμεύει τη σύνδεσή του με τον πάροχό σας 2 λεπτά αφού βγείτε από την εφαρμογή με το κουμπί Αρχικής, ώστε μια άλλη τηλεόραση ή εφαρμογή να μπορεί να χρησιμοποιήσει τον λογαριασμό σας. Όταν επιστρέψετε, το κανάλι παίζει ξανά ζωντανά, λίγο πιο αργά από ό,τι συνήθως.",
   "With a live channel playing, VesperTV lets go of its connection to your provider as soon as you leave the app (the TV button, another app, the screen saver), so another TV or app can use your account. Coming back plays the channel again at live.":
       "Όταν παίζει ζωντανό κανάλι, το VesperTV αφήνει τη σύνδεσή του με τον πάροχό σας μόλις βγείτε από την εφαρμογή (το κουμπί TV, άλλη εφαρμογή, η προφύλαξη οθόνης), ώστε άλλη τηλεόραση ή εφαρμογή να μπορεί να χρησιμοποιήσει τον λογαριασμό σας. Όταν επιστρέψετε, το κανάλι παίζει ξανά ζωντανά.",
+  // Apple parity: on-screen updates, network recordings on Home (2026-12-12).
+  "Update while VesperTV is not in use":
+      "Ενημέρωση όταν το VesperTV δεν χρησιμοποιείται",
+  "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Όταν το VesperTV μένει στην οθόνη χωρίς να το χρησιμοποιεί κανείς, ο οδηγός και οι λίστες σας ενημερώνονται με το συνηθισμένο πρόγραμμα, έτοιμα για όταν επιστρέψετε. Ποτέ ενώ κάτι παίζει, εγγράφεται ή παίζει το V-Musik, ούτε για 30 λεπτά μετά το τηλεχειριστήριο.",
+  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές του φακέλου δικτύου σας, σε μια σειρά στην Αρχική. Το OK παίζει μία. Μόνο για αυτό το προφίλ.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

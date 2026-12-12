@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/home_rows.dart';
+import 'package:nox_iptv/services/network_files.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/recording_service.dart';
@@ -268,6 +271,155 @@ void main() {
       await tester.pumpAndSettle();
       expect(card('Hockey Night'), findsWidgets);
       await close(tester);
+    });
+
+    // Apple TV / iPhone (Julius, 2026-12-12; owner: "record from my Homatic
+    // and watch on Apple box"): the row lists the network folder's
+    // recordings, OK plays them from the share.
+    group('Apple TV / iPhone: from the network folder', () {
+      NetworkFile file(String name, String kind, DateTime date,
+              {String? group, bool details = true}) =>
+          NetworkFile(
+            path: 'smb://nas/rec/$name',
+            name: name,
+            size: 1 << 20,
+            modified: date,
+            details: details
+                ? {
+                    'kind': kind,
+                    'title': 'Show $name',
+                    if (group != null) 'group': group,
+                    'date': date.millisecondsSinceEpoch,
+                  }
+                : null,
+          );
+
+      var listed = 0;
+      setUp(() {
+        RecordingService.debugNetworkBrowseOnly = true;
+        RecordingService.instance.debugForgetHomeNetwork();
+        listed = 0;
+        RecordingService.debugNetworkFiles = () async {
+          listed++;
+          return (
+            files: [
+              file('a.ts', 'channel', t0, group: 'TSN'),
+              file('b.mkv', 'game', t0.add(const Duration(days: 1)),
+                  group: 'NHL'),
+              file('c.mkv', 'download', t0.add(const Duration(days: 2))),
+              file('hand.mkv', '', t0.add(const Duration(days: 3)),
+                  details: false),
+            ],
+            error: null
+          );
+        };
+      });
+      tearDown(() {
+        RecordingService.debugNetworkBrowseOnly = null;
+        RecordingService.debugNetworkFiles = null;
+        RecordingService.instance.debugForgetHomeNetwork();
+        RecordingService.instance.networkFolderSet.value = false;
+      });
+
+      test('what the row lists: recordings only, newest first', () {
+        final list = RecordingService.recentNetworkForHome([
+          file('a.ts', 'channel', t0),
+          file('b.mkv', 'game', t0.add(const Duration(days: 1))),
+          file('c.mkv', 'download', t0.add(const Duration(days: 2))),
+          file('d.mkv', '', t0, details: false),
+        ]);
+        expect(list.map((f) => f.name), ['b.mkv', 'a.ts']);
+        final card = RecordingService.networkCardEntry(list.last);
+        expect(card.isChannel, isTrue);
+        expect(card.program, 'Show a.ts');
+        expect(card.channelName, '');
+      });
+
+      test('offered only with a network folder saved', () {
+        HomeRows.debugRecordingsHere = null;
+        expect(RecordingService.homeFromNetwork, isTrue);
+        RecordingService.instance.networkFolderSet.value = false;
+        expect(HomeRows.recordingsHere, isFalse);
+        RecordingService.instance.networkFolderSet.value = true;
+        expect(HomeRows.recordingsHere, isTrue);
+      });
+
+      test('the share is listed at most every 2 minutes', () async {
+        final service = RecordingService.instance;
+        await service.networkRecentForHome(now: t0);
+        await service.networkRecentForHome(
+            now: t0.add(const Duration(minutes: 1)));
+        expect(listed, 1);
+        await service.networkRecentForHome(
+            now: t0.add(const Duration(minutes: 3)));
+        expect(listed, 2);
+        // A share that doesn't answer keeps what was read.
+        RecordingService.debugNetworkFiles =
+            () async => (files: const <NetworkFile>[], error: 'timeout');
+        final kept = await service.networkRecentForHome(
+            now: t0.add(const Duration(minutes: 6)));
+        expect(kept, hasLength(2));
+      });
+
+      test('a failed read with nothing kept is asked again next time',
+          () async {
+        final service = RecordingService.instance;
+        var asked = 0;
+        RecordingService.debugNetworkFiles = () async {
+          asked++;
+          return (files: const <NetworkFile>[], error: 'unreachable');
+        };
+        expect(await service.networkRecentForHome(now: t0), isEmpty);
+        expect(
+            await service.networkRecentForHome(
+                now: t0.add(const Duration(seconds: 10))),
+            isEmpty);
+        expect(asked, 2, reason: 'not remembered as fresh');
+      });
+
+      testWidgets(
+          'a share that never answers: Home is done within the cap, no row',
+          (tester) async {
+        var asked = 0;
+        RecordingService.debugNetworkFiles = () {
+          asked++;
+          return Completer<({List<NetworkFile> files, String? error})>().future;
+        };
+        await show(tester, const HomeScreen(), rows: ['recordings']);
+        await tester.pump(RecordingService.homeListCap);
+        await tester.pumpAndSettle();
+        expect(asked, 1);
+        expect(find.text('Recent recordings'), findsNothing);
+        // Done loading: the empty page's words, not the spinner.
+        expect(find.textContaining('Nothing here yet'), findsOneWidget);
+        await close(tester);
+      });
+
+      testWidgets("the row: the folder's recordings, Play (no delete)",
+          (tester) async {
+        await show(tester, const HomeScreen(), rows: ['recordings']);
+        expect(find.text('Recent recordings'), findsOneWidget);
+        expect(card('Show b.mkv'), findsWidgets);
+        expect(card('Show a.ts'), findsWidgets);
+        expect(card('Show c.mkv'), findsNothing, reason: 'a download');
+        expect(card('hand'), findsNothing);
+        expect(tester.getTopLeft(card('Show b.mkv').first).dx,
+            lessThan(tester.getTopLeft(card('Show a.ts').first).dx),
+            reason: 'newest first');
+        await tester.longPress(card('Show a.ts').first);
+        await tester.pumpAndSettle();
+        final inDialog = find.byType(Dialog);
+        expect(find.descendant(of: inDialog, matching: find.text('Play')),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: inDialog, matching: find.text('Delete recording')),
+            findsNothing,
+            reason: 'Apple only watches the folder');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await close(tester);
+      });
     });
 
     testWidgets('the row editors offer it only where VesperTV records',

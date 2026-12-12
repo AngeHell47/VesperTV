@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../utils/focus_look.dart';
 import '../utils/desktop_platform.dart';
 import '../models/channel.dart';
+import '../services/box_in_use.dart';
 import '../services/app_preferences.dart';
 import '../services/apple_tv_comeback.dart';
 import '../services/epg_service.dart';
@@ -308,6 +309,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   @override
   void initState() {
     super.initState();
+    // In use: no on-screen content update while Multiview is open.
+    BoxInUse.multiviewOpen++;
     _comeback = AppleTvComeback.listen(_onBackOnScreen);
     final storage = context.read<StorageService>();
     _layout = storage.getMultiviewMain()
@@ -1700,6 +1703,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 
   @override
   void dispose() {
+    BoxInUse.multiviewOpen--;
     _comeback?.dispose();
     _headerTimer?.cancel();
     _barTimer?.cancel();

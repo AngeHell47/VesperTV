@@ -2048,3 +2048,16 @@ Owner (iPhone photo): "Clean up the phone pill. We could have the same thing as 
 ## The resume reminder: smaller, and where it sits (2026-12-11, `claude/resume-pill-place`)
 
 Owner (a TV photo of the pill over the guide): "can we make it smaller and add the option to move it. Middle bottom. Bottom right". `ResumePill` (live_resume_hint.dart, shared by `LiveResumeHint` and the computers' `DesktopLiveResumeHint`) is about 70 % of the first one (padding 10x5, radius 16, border 1, dot 7, name 11, hint 9.5 with an 11 arrow, 240 wide at most). Settings > Advanced > Info and tips > Reminder position, only while the reminder is on (`resume_pill_place`, device key `vesper_resume_pill_place`, `LiveResumeHint.pillPlace`, moves at once): Bottom middle (default) / Bottom right / Bottom left, 24 px from the edge inside the SafeArea (`resumePillPositioned`); a portrait phone keeps its 104 px bottom clearance. Taps and hold-Right unchanged. 3 strings x 8 (Bottom left / right reused). Tests: test/live_resume_pill_test.dart (10).
+
+### Recent recordings on Apple TV / iPhone (2026-12-12, `claude/apple-parity-1`)
+
+Owner: "record from my Homatic and watch on Apple box". Apple records nothing, so the row lists the network folder:
+`RecordingService.homeFromNetwork` (not Android, `networkBrowseOnly`) and `HomeRows.recordingsHere` = Android, or that
+with a folder saved (`networkFolderSet`): no folder = never shown nor offered. `networkRecentForHome` lists the share at
+most every 2 minutes (a share that doesn't answer keeps the last list), `recentNetworkForHome` keeps files whose details
+say `kind` channel / game (downloads and hand-put files left out), newest first by the details' `date`, 20 at most;
+`networkCardEntry` draws them as a channel card (logo + programme: the details carry no teams). OK / hold > Play =
+`playDownloadChannel(f.toChannel())`, the Recordings tab's path; no Delete. Settings help says "network folder" there.
+Tuliprox server recordings are not in it (they need the Recordings page's per-playlist server lookup). Computers: not
+offered (they download but don't record). Tests: home_recordings_row_test.dart group "Apple TV / iPhone" (4). Only
+run in tests: not on an Apple TV / iPhone with a real share.

@@ -687,8 +687,11 @@ class SettingsCatalog {
                 id: 'home_recordings',
                 icon: Icons.fiber_smart_record_outlined,
                 title: tr('Recent recordings'),
-                help: tr(
-                    'Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.'),
+                help: RecordingService.homeFromNetwork
+                    ? tr(
+                        'The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.')
+                    : tr(
+                        'Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.'),
                 value: !HomeRows.load(_storage)
                     .hidden
                     .contains(HomeRowKind.recordings),
@@ -2133,13 +2136,20 @@ class SettingsCatalog {
                   'When a content update is due, open on Live TV right away and update Movies and TV Shows behind it. They fill in over the next few minutes, and the remote can feel slower until it finishes. Applies from the next start.'),
               value: prefs.backgroundSync,
               onChanged: prefs.setBackgroundSync),
-          if (ContentUpdates.supported)
+          if (ContentUpdates.switchShown)
             SettingsToggle(
                 id: 'content_updates',
                 icon: Icons.update,
-                title: tr('Update while VesperTV is closed'),
-                help: tr(
-                    'The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby. Also while VesperTV stays on screen with nobody using it: never while something plays, records or V-Musik plays, or for 30 minutes after the remote.'),
+                // Computers, iPhone, Apple TV: no update with the app
+                // closed, only while it stays on screen unused.
+                title: ContentUpdates.supported
+                    ? tr('Update while VesperTV is closed')
+                    : tr('Update while VesperTV is not in use'),
+                help: ContentUpdates.supported
+                    ? tr(
+                        'The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby. Also while VesperTV stays on screen with nobody using it: never while something plays, records or V-Musik plays, or for 30 minutes after the remote.')
+                    : tr(
+                        'While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.'),
                 value: prefs.contentUpdates,
                 onChanged: prefs.setContentUpdates),
         ]),

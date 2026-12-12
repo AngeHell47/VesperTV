@@ -20,8 +20,13 @@ class BoxInUse {
   /// No key, touch or mouse for this long = nobody at the box.
   static const inputWindow = Duration(minutes: 30);
 
-  /// Multiview screens open now (Android's `MultiviewScreen`).
+  /// Multiview screens open now (Android's `MultiviewScreen`, and
+  /// `DesktopMultiviewScreen` on computers / iPhone / Apple TV).
   static int multiviewOpen = 0;
+
+  /// mpv full-screen players open now (`DesktopPlayerScreen`: computers,
+  /// iPhone, Apple TV), playing or paused.
+  static int playerScreens = 0;
 
   /// Why the box is in use, or null when it isn't. Pure: the live checks
   /// are passed in ([current] reads them).
@@ -51,7 +56,7 @@ class BoxInUse {
 
   /// Why the box is in use right now, or null.
   static String? current([DateTime? now]) => reasonOf(
-        player: playerOpen?.call() ?? false,
+        player: (playerOpen?.call() ?? false) || playerScreens > 0,
         multiview: multiviewOpen > 0,
         music: musicPlaying?.call() ?? false,
         recording: recordingNow?.call() ?? false,

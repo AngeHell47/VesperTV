@@ -192,6 +192,90 @@ class RecordingService extends ChangeNotifier {
     return list.take(limit).toList();
   }
 
+  /// Apple TV / iPhone: VesperTV records nothing there, so Home's Recent
+  /// recordings row lists what another device recorded into the network
+  /// folder (owner: "record from my Homatic and watch on Apple box"), once
+  /// one is saved ([networkFolderSet]).
+  static bool get homeFromNetwork => !supported && networkBrowseOnly;
+
+  /// Home's Recent recordings row on Apple ([homeFromNetwork]): the
+  /// folder's recordings (a channel's or a game's, never a download or a
+  /// file put there by hand), ready to play, newest first, at most [limit].
+  static List<NetworkFile> recentNetworkForHome(Iterable<NetworkFile> files,
+      {int limit = 20}) {
+    final list = [
+      for (final f in files)
+        if (f.ready && f.isRecording) f,
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    return list.take(limit).toList();
+  }
+
+  /// The network folder's recordings for Home ([recentNetworkForHome]),
+  /// listed at most every 2 minutes (each read lists the share, and Home
+  /// loads again on every return to it). A share that doesn't answer within
+  /// [homeListCap] (an iPhone away from home, the NAS asleep: the listing
+  /// itself waits up to a minute) keeps what was read before, else nothing,
+  /// and isn't remembered: the next Home asks again. Julius' review: Home
+  /// stayed loading for that minute.
+  Future<List<NetworkFile>> networkRecentForHome({DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final kept = _homeNet;
+    if (kept != null && at.difference(kept.at) < const Duration(minutes: 2)) {
+      return kept.files;
+    }
+    ({List<NetworkFile> files, String? error}) r;
+    try {
+      r = await (debugNetworkFiles ?? networkFiles)().timeout(homeListCap);
+    } on TimeoutException {
+      r = (files: const <NetworkFile>[], error: 'timeout');
+    }
+    if (r.error != null) {
+      debugPrint('RecordingService: network folder for Home: ${r.error}');
+      return kept?.files ?? const [];
+    }
+    final files = recentNetworkForHome(r.files);
+    _homeNet = (at: at, files: files);
+    return files;
+  }
+
+  ({DateTime at, List<NetworkFile> files})? _homeNet;
+
+  /// How long Home waits for the network folder's listing.
+  static const homeListCap = Duration(seconds: 6);
+
+  /// Tests: the share's listing ([networkFiles]) for Home's row; clears
+  /// what was kept.
+  @visibleForTesting
+  static Future<({List<NetworkFile> files, String? error})> Function()?
+      debugNetworkFiles;
+
+  @visibleForTesting
+  void debugForgetHomeNetwork() => _homeNet = null;
+
+  /// A network folder recording drawn as a Recent recordings card: the
+  /// channel's logo and the programme (its details carry no teams).
+  static RecordingEntry networkCardEntry(NetworkFile f) => RecordingEntry(
+        id: f.path,
+        title: f.title,
+        league: '',
+        gameKey: '',
+        leagueId: '',
+        gameStart: f.date,
+        startAt: f.date,
+        endAt: f.date,
+        channelId: '',
+        channelName: f.group,
+        channelLogo: f.poster,
+        program: f.title,
+        playlistId: '',
+        url: '',
+        path: f.path,
+        kind: 'channel',
+        state: RecState.done,
+        bytes: f.size,
+        totalBytes: f.size,
+      );
+
   /// Series recordings (hold OK on a guide programme > Record series),
   /// oldest first.
   List<SeriesRule> get series => List.unmodifiable(_series);
