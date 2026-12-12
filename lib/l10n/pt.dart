@@ -250,6 +250,9 @@ const Map<String, String> kPt = {
   "Home": "Início",
   "Today's games": "Jogos de hoje",
   "Recent channels": "Canais recentes",
+  "Recent recordings": "Gravações recentes",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "As suas últimas gravações numa fila no Início. OK reproduz uma, mantenha OK premido para a reproduzir ou eliminar. Só para este perfil.",
   "Favourite channels": "Canais favoritos",
   "New movies": "Novos filmes",
   "New TV shows": "Novas séries",

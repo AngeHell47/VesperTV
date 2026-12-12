@@ -840,6 +840,14 @@
     "url": "https://vespertv.app/remote.html#Home"
   },
   {
+    "id": "bed979d0b1ddeb16",
+    "category": "Home",
+    "title": "Your recordings on Home",
+    "answer": "Turn this on for a Recent recordings row on Home: the games and programmes this device recorded, the newest first (up to 20). A game card shows both teams, never the score; a channel recording shows the channel's logo and the programme that was on. One still recording shows with a red REC. OK plays it, as in the Recordings tab; Hold OK > Play or Delete recording. With no recordings there is no row. Off by default; just for this profile; move or hide it with the other rows (hold OK on a card > Edit Home rows…). Android only: other devices don't record.",
+    "controls": "Settings > Appearance > Home > Recent recordings ANDROID",
+    "url": "https://vespertv.app/remote.html#Home"
+  },
+  {
     "id": "7292204b66bcb258",
     "category": "Home",
     "title": "Hide profiles on Home",

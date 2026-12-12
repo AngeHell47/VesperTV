@@ -251,6 +251,9 @@ const Map<String, String> kEl = {
   "Home": "Αρχική",
   "Today's games": "Σημερινοί αγώνες",
   "Recent channels": "Πρόσφατα κανάλια",
+  "Recent recordings": "Πρόσφατες εγγραφές",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές σας σε μια σειρά στην Αρχική. Το OK παίζει μία, κρατήστε πατημένο το OK για αναπαραγωγή ή διαγραφή. Μόνο για αυτό το προφίλ.",
   "Favourite channels": "Αγαπημένα κανάλια",
   "New movies": "Νέες ταινίες",
   "New TV shows": "Νέες σειρές",

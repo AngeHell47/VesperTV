@@ -239,6 +239,9 @@ const Map<String, String> kUk = {
   "Home": "Головна",
   "Today's games": "Сьогоднішні ігри",
   "Recent channels": "Нещодавні канали",
+  "Recent recordings": "Нещодавні записи",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Ваші останні записи в рядку на Головній. OK відтворює запис, утримуйте OK, щоб відтворити або видалити його. Лише для цього профілю.",
   "Favourite channels": "Улюблені канали",
   "New movies": "Нові фільми",
   "New TV shows": "Нові серіали",

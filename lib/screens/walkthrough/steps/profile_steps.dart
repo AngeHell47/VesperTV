@@ -396,7 +396,7 @@ class _HomeRowsPageState extends State<HomeRowsPage> {
       (context) => SettingsScaffold(
           title: tr('Home rows'),
           body: ListView(padding: const EdgeInsets.all(16), children: [
-            for (final kind in _rows.order)
+            for (final kind in _rows.offered)
               TvSwitchListTile(
                   title: Text(tr(kind.title)),
                   value: !_rows.hidden.contains(kind),

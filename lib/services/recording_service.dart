@@ -167,6 +167,31 @@ class RecordingService extends ChangeNotifier {
       List.unmodifiable(_items..sort((a, b) => b.startAt.compareTo(a.startAt)));
   AutoTeam? get autoTeam => _autoTeam;
 
+  /// Tests: the list the app's own service holds (no recorder needed).
+  @visibleForTesting
+  void debugSetItems(Iterable<RecordingEntry> items) {
+    _items
+      ..clear()
+      ..addAll(items);
+    notifyListeners();
+  }
+
+  /// Home's Recent recordings row: recordings (not downloads) with
+  /// something to play, plus one still recording (its REC cue), newest
+  /// first, at most [limit]. Scheduled ones, missed ones and failures with
+  /// nothing recorded never show.
+  static List<RecordingEntry> recentForHome(Iterable<RecordingEntry> items,
+      {int limit = 20}) {
+    final list = [
+      for (final r in items)
+        if (!r.isDownload &&
+            (r.state == RecState.recording ||
+                (r.state.finished && r.playable)))
+          r,
+    ]..sort((a, b) => b.startAt.compareTo(a.startAt));
+    return list.take(limit).toList();
+  }
+
   /// Series recordings (hold OK on a guide programme > Record series),
   /// oldest first.
   List<SeriesRule> get series => List.unmodifiable(_series);

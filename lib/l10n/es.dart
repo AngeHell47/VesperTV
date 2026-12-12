@@ -250,6 +250,9 @@ const Map<String, String> kEs = {
   "Home": "Inicio",
   "Today's games": "Partidos de hoy",
   "Recent channels": "Canales recientes",
+  "Recent recordings": "Grabaciones recientes",
+  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Tus últimas grabaciones en una fila de Inicio. OK reproduce una; mantén OK para reproducirla o eliminarla. Solo para este perfil.",
   "Favourite channels": "Canales favoritos",
   "New movies": "Películas nuevas",
   "New TV shows": "Series nuevas",
