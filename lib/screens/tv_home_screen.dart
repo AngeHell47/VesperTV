@@ -2906,6 +2906,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (prefs.isTabHidden(tab)) tab = prefs.fallbackTab;
     _endTabMove(refocus: false);
     ++_browseFocusRequest;
+    // Rows of another tab can have the same playlist + title.
+    _browseRowPlace.clear();
     _disarmLeftEdge();
     // _col1Scope/_col2Scope are shared across every tab (see the widget
     // tree below — Live TV and Movies/TV Shows both build their groups/
@@ -3714,8 +3716,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [fallbackToGroups] false = a node that never builds leaves the remote
   /// where it is (an Up / Down between rows), instead of the groups' first
   /// row.
+  /// [beforeTry] runs before each later try (a row built meanwhile can be
+  /// brought back to its start).
   void _focusBrowseWhenBuilt(FocusNode node,
-      {int? request, int framesLeft = 4, bool fallbackToGroups = true}) {
+      {int? request,
+      int framesLeft = 4,
+      bool fallbackToGroups = true,
+      bool Function()? beforeTry}) {
     final id = request ?? ++_browseFocusRequest;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
@@ -3726,10 +3733,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       if (_focusNodeBuilt(node) && node.canRequestFocus) {
         node.requestFocus();
       } else if (framesLeft > 0) {
+        beforeTry?.call();
         _focusBrowseWhenBuilt(node,
             request: id,
             framesLeft: framesLeft - 1,
-            fallbackToGroups: fallbackToGroups);
+            fallbackToGroups: fallbackToGroups,
+            beforeTry: beforeTry);
       } else if (fallbackToGroups) {
         _focusFirstGroupRow();
       }
@@ -3901,13 +3910,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Records which browse row currently has focus — see
   /// [_browseRowKeys]'s doc comment. Deliberately not wrapped in
   /// `setState`: nothing on screen depends on this value directly, it's
-  /// only read later by [_moveBrowseRowFocus].
-  void _setFocusedBrowseRow(int index) => _focusedBrowseRowIndex = index;
+  /// only read later by [_moveBrowseRowFocus]. Called from a card's
+  /// onFocusGained, so the focused node is that card: kept as the row's
+  /// place ([_browseRowPlace]).
+  void _setFocusedBrowseRow(int index) {
+    _focusedBrowseRowIndex = index;
+    final card = FocusManager.instance.primaryFocus;
+    if (card != null && index < _browseRowKeys.length) {
+      _browseRowPlace[_browseRowKeys[index] ?? _continueRowPlace] = card;
+    }
+  }
+
+  /// The card each browse row was last on, by row (its [_browseRowKeys]
+  /// entry): Up / Down go back there (owner, 1276: "I scroll 20 movies to
+  /// the right. Hit down by accident. I click up again to go back where I
+  /// was. Now I'm back to the first card").
+  final Map<Object, FocusNode> _browseRowPlace = {};
+  static const _continueRowPlace = '__continue_watching__';
 
   /// Explicit Up/Down between browse rows — see [_browseRowKeys]'s doc
   /// comment for why this exists instead of leaving it to default
-  /// traversal. Always lands on the target row's first poster, same
-  /// convention already established by the groups-column quick-jump
+  /// traversal. Lands on the card the target row was last on
+  /// ([_browseRowPlace]) while it's still built; else on the row's first
+  /// poster, same convention already established by the groups-column
+  /// quick-jump
   /// ([_scrollToBrowseGroup]/[_enterBrowseColumn]) rather than trying to
   /// preserve column position — scrolling the target into view is handled
   /// by the existing `onFocusGained` → `_ensureRowVisible` path once that
@@ -3952,6 +3978,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     if (target < 0 || target >= _browseRowKeys.length) return;
     final key = _browseRowKeys[target];
+    final place = _browseRowPlace[key ?? _continueRowPlace];
+    if (place != null && _focusNodeBuilt(place) && place.canRequestFocus) {
+      debugPrint('BrowseFocus: row $target, back to its card');
+      place.requestFocus();
+      return;
+    }
     final node = key == null
         ? _continueWatchingFirstFocusNode
         : _firstPosterFocusNodeForGroup(key.playlistId, key.title);
@@ -3959,15 +3991,52 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       node.requestFocus();
       return;
     }
-    // The lazy list dropped that row (or never built it): bring it into
-    // view, then focus it once it's there. A plain requestFocus on an
-    // unbuilt node does nothing now and moves the remote later, whenever
-    // the row happens to build.
-    debugPrint('BrowseFocus: row $target not built, scrolling to it');
-    if (_browseScrollController.hasClients) {
-      _browseScrollController.jumpTo(target * _categoryRowHeight);
+    final rowKey = key == null
+        ? _continueWatchingRowKey
+        : _keyForGroup(key.playlistId, key.title);
+    // The row is there but scrolled along: its first card left the lazy
+    // list (more than ~5 cards past the left edge, about 13 Rights on a
+    // box), so Up / Down after walking along a row did nothing (found
+    // 2026-12-12 in a widget test: Right x20, Down, Up). Back to its start.
+    if (_rowBackToStart(rowKey)) {
+      debugPrint('BrowseFocus: row $target scrolled along, back to its start');
+    } else {
+      // The lazy list dropped that row (or never built it): bring it into
+      // view, then focus it once it's there. A plain requestFocus on an
+      // unbuilt node does nothing now and moves the remote later, whenever
+      // the row happens to build.
+      debugPrint('BrowseFocus: row $target not built, scrolling to it');
+      if (_browseScrollController.hasClients) {
+        _browseScrollController.jumpTo(target * _categoryRowHeight);
+      }
     }
-    _focusBrowseWhenBuilt(node, fallbackToGroups: false);
+    _focusBrowseWhenBuilt(node,
+        fallbackToGroups: false, beforeTry: () => _rowBackToStart(rowKey));
+  }
+
+  /// Jumps the row under [rowKey] back to its first card (its sideways
+  /// list). False when that row isn't built, or is already at its start.
+  bool _rowBackToStart(GlobalKey rowKey) {
+    final row = rowKey.currentContext;
+    if (row == null || !row.mounted) return false;
+    ScrollableState? strip;
+    void find(Element e) {
+      if (strip != null) return;
+      if (e is StatefulElement &&
+          e.state is ScrollableState &&
+          (e.state as ScrollableState).position.axis == Axis.horizontal) {
+        strip = e.state as ScrollableState;
+        return;
+      }
+      e.visitChildren(find);
+    }
+
+    (row as Element).visitChildren(find);
+    final position = strip?.position;
+    if (position == null || !position.hasPixels) return false;
+    if (position.pixels <= position.minScrollExtent) return false;
+    position.jumpTo(position.minScrollExtent);
+    return true;
   }
 
   /// A Sports Mode destination returns to its home at the navigation edge.
