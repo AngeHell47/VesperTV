@@ -12,7 +12,7 @@ Built by a team, one branch per part, merged by Julius:
 
 ## Order
 
-start, playlist, groups, guide, look, profile, home, sports, hub, music, devices, finish
+start (welcome, mode), playlist, groups, guide, look, profile, home, sports, hub, music, devices, finish
 (`lib/screens/walkthrough/walkthrough_steps.dart`; the other parts' classes go in its comment slots at merge).
 
 ## The framework (The Spartan)
@@ -308,3 +308,28 @@ TV boxes, Apple TV and phones.
   the sky rests).
 - Not run on a box; frame cost on weak boxes unmeasured (the first second of a page repaints the panel's small
   Opacity layers; the sweep and the burst are the busiest moments).
+
+## Basic or Advanced (`mode`, 2026-12-12, branch claude/walkthrough-mode)
+
+Owner: "add the Minimalist option during the setup walkthrough. Explain what it does and sell it as *Your typical basic
+IPTV player* and the *Advance* option which is the full potential of the app as the *Universal Media player*".
+`steps/mode_steps.dart`, right after `welcome`, section `start`; not with `AppPreferences.musicOnly`.
+- Two cards (`ModeChoiceCard`), side by side from 560 px of content, stacked below (phones either way up). Basic: "Your
+  typical basic IPTV player", Minimalist's own help as lines (classic compact guide, groups that fold away, Movies and
+  TV Shows from the playlist, no Refined finish, no Home / profiles / Sports Trak / Media Hub, and V-Musik where it
+  exists). Advanced: "The Universal Media Player" (Home with rows and profiles, Sports Trak, the Media Hub: own media
+  servers and sources, Multiview, V-Musik where it exists). Under them: "You can switch any time in Settings >
+  Appearance > Look > Minimalist." (the place names through tr()).
+- V-Musik is named only where `ModeStep.music` (`!kAppStoreBinary && MusicPlayer.supported`); no service names
+  (add-ons, torrents, debrid, YouTube, Spotify): every string is in the main maps.
+- OK / tap on a card = `prefs.setMinimalist(true / false)` (the same setter; off is a no-op when already off), then
+  next. The only button is Back. The remote starts on the card in use (a post-frame `requestFocus`: the card itself
+  autofocuses its first button): Advanced on a first run, the picked one when Back comes to the page again.
+- Pages that follow: hub (`hideArchive`), music (`hideMusic`), sports (`sportsTabHidden`) already did. Profile
+  section (`profile_ask`, `profile`, `profile_kids`, `startup`) and home (`home_rows`, `home_wallpaper`) now also say
+  no while Minimalist is on (`_basic` in profile_steps.dart). Look, guide, groups, devices stay. With the profile Yes
+  and V-Musik on a TV box: 22 pages with Advanced, 12 with Basic; the progress line counts live.
+- Tests: test/walkthrough_mode_test.dart (13): placement; Basic / Advanced set and clear Minimalist; the left-out
+  pages and the count; home pages; D-pad Left / Right + OK; Back shows the choice; texts (switch line, V-Musik only
+  where it exists, no service words); fits 960x540, a phone, a phone on its side and the Apple TV margins. The
+  walkthrough's own 9-language / Apple TV fit tests cover the page through `walkthroughSteps()`.

@@ -5861,6 +5861,41 @@ const Map<String, String> kDe = {
       "Schon die leichteste Berührung bewegt die Auswahl.",
   "Try a swipe after picking: it changes at once.":
       "Wischen Sie nach der Auswahl einmal: Die Änderung gilt sofort.",
+  // Walkthrough: Basic or Advanced (2026-12-12).
+  "How do you want to use VesperTV?":
+      "Wie möchtest du VesperTV nutzen?",
+  "Keep it simple, or have everything VesperTV can do. Both play your playlists the same way.":
+      "Bleib einfach oder nutze alles, was VesperTV kann. Beide spielen deine Playlists gleich ab.",
+  "Basic":
+      "Einfach",
+  "Your typical basic IPTV player":
+      "Dein typischer einfacher IPTV-Player",
+  "The Universal Media Player":
+      "Der universelle Media-Player",
+  "Live TV with the classic compact guide":
+      "Live-TV mit dem klassischen kompakten Guide",
+  "Groups that fold away":
+      "Gruppen, die sich einklappen",
+  "Movies and TV Shows from your playlist":
+      "Filme und Serien aus deiner Playlist",
+  "A plain look, without Refined finish":
+      "Ein schlichter Look, ohne Edles Finish",
+  "No Home, profiles, {sports}, Media Hub or V-Musik":
+      "Kein Start, keine Profile, kein {sports}, kein Media Hub und kein V-Musik",
+  "No Home, profiles, {sports} or Media Hub":
+      "Kein Start, keine Profile, kein {sports} und kein Media Hub",
+  "Home with your own rows and profiles":
+      "Start mit deinen eigenen Reihen und Profilen",
+  "{sports}: live scores and the channel for each game":
+      "{sports}: Live-Ergebnisse und der Sender jedes Spiels",
+  "The Media Hub: your own media servers and sources":
+      "Der Media Hub: deine eigenen Medienserver und Quellen",
+  "Multiview: several channels at once":
+      "Multiview: mehrere Sender gleichzeitig",
+  "V-Musik: your music, in its own tab":
+      "V-Musik: deine Musik, in einem eigenen Tab",
+  "You can switch any time in {place}.":
+      "Du kannst jederzeit wechseln unter {place}.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

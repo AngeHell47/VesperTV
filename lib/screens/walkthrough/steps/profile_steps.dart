@@ -44,6 +44,12 @@ List<WalkthroughStep> profileWalkthroughSteps() => const [
 bool _declined(WalkthroughAnswers answers) =>
     answers[WalkthroughAnswers.setupProfile] == false;
 
+/// Basic (Minimalist, the walkthrough's `mode` page): no profiles, no Home
+/// and no Open on page (Home, Media Hub, Sports Trak are off), so the whole
+/// section stays out.
+bool _basic(BuildContext context) =>
+    context.read<AppPreferences?>()?.minimalist ?? false;
+
 /// Where VesperTV opens: the walkthrough's answer, else what is saved.
 String _startOf(BuildContext context, WalkthroughAnswers answers) =>
     answers[WalkthroughAnswers.startSection] as String? ??
@@ -57,6 +63,9 @@ class ProfileAskStep extends WalkthroughStep {
   String get id => 'profile_ask';
   @override
   String get section => 'profile';
+  @override
+  bool available(BuildContext context, WalkthroughAnswers answers) =>
+      !_basic(context);
   @override
   Widget build(BuildContext context, WalkthroughHost host) =>
       _ProfileAsk(host: host);
@@ -120,7 +129,7 @@ class ProfileStep extends WalkthroughStep {
   String get section => 'profile';
   @override
   bool available(BuildContext context, WalkthroughAnswers answers) =>
-      !_declined(answers);
+      !_declined(answers) && !_basic(context);
   @override
   Widget build(BuildContext context, WalkthroughHost host) =>
       _ProfilePage(host: host);
@@ -188,7 +197,7 @@ class ProfileKidsStep extends WalkthroughStep {
   String get section => 'profile';
   @override
   bool available(BuildContext context, WalkthroughAnswers answers) =>
-      answers[WalkthroughAnswers.setupProfile] == true;
+      answers[WalkthroughAnswers.setupProfile] == true && !_basic(context);
   @override
   Widget build(BuildContext context, WalkthroughHost host) =>
       _ProfileKidsPage(host: host);
@@ -257,7 +266,7 @@ class StartupStep extends WalkthroughStep {
   String get section => 'profile';
   @override
   bool available(BuildContext context, WalkthroughAnswers answers) =>
-      !_declined(answers);
+      !_declined(answers) && !_basic(context);
   @override
   Widget build(BuildContext context, WalkthroughHost host) =>
       _StartupPage(host: host);
@@ -342,6 +351,7 @@ class HomeRowsStep extends WalkthroughStep {
   @override
   bool available(BuildContext context, WalkthroughAnswers answers) =>
       !_declined(answers) &&
+      !_basic(context) &&
       !context.read<AppPreferences>().homeHidden &&
       _startOf(context, answers) == 'home';
   @override
@@ -404,6 +414,7 @@ class HomeWallpaperStep extends WalkthroughStep {
   @override
   bool available(BuildContext context, WalkthroughAnswers answers) =>
       !_declined(answers) &&
+      !_basic(context) &&
       !context.read<AppPreferences>().homeHidden &&
       _startOf(context, answers) == 'home';
   @override

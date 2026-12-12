@@ -5977,6 +5977,41 @@ const Map<String, String> kFr = {
       "Le moindre effleurement déplace la sélection.",
   "Try a swipe after picking: it changes at once.":
       "Essayez un glissement après votre choix : le changement est immédiat.",
+  // Walkthrough: Basic or Advanced (2026-12-12).
+  "How do you want to use VesperTV?":
+      "Comment voulez-vous utiliser VesperTV?",
+  "Keep it simple, or have everything VesperTV can do. Both play your playlists the same way.":
+      "Restez simple, ou profitez de tout ce que VesperTV peut faire. Les deux lisent vos playlists de la même façon.",
+  "Basic":
+      "De base",
+  "Your typical basic IPTV player":
+      "Le lecteur IPTV de base, tout simplement",
+  "The Universal Media Player":
+      "Le lecteur multimédia universel",
+  "Live TV with the classic compact guide":
+      "La télé en direct avec le guide compact classique",
+  "Groups that fold away":
+      "Des groupes qui se replient",
+  "Movies and TV Shows from your playlist":
+      "Les films et séries de votre playlist",
+  "A plain look, without Refined finish":
+      "Un look sobre, sans Finition raffinée",
+  "No Home, profiles, {sports}, Media Hub or V-Musik":
+      "Pas d'Accueil, de profils, de {sports}, de Media Hub ni de V-Musik",
+  "No Home, profiles, {sports} or Media Hub":
+      "Pas d'Accueil, de profils, de {sports} ni de Media Hub",
+  "Home with your own rows and profiles":
+      "L'Accueil avec vos propres rangées et profils",
+  "{sports}: live scores and the channel for each game":
+      "{sports} : les scores en direct et la chaîne de chaque match",
+  "The Media Hub: your own media servers and sources":
+      "Le Media Hub : vos propres serveurs multimédias et sources",
+  "Multiview: several channels at once":
+      "Multiview : plusieurs chaînes à la fois",
+  "V-Musik: your music, in its own tab":
+      "V-Musik : votre musique, dans son propre onglet",
+  "You can switch any time in {place}.":
+      "Vous pouvez changer à tout moment dans {place}.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -5966,6 +5966,41 @@ const Map<String, String> kIt = {
       "Il tocco più leggero sposta la selezione.",
   "Try a swipe after picking: it changes at once.":
       "Prova uno scorrimento dopo la scelta: cambia subito.",
+  // Walkthrough: Basic or Advanced (2026-12-12).
+  "How do you want to use VesperTV?":
+      "Come vuoi usare VesperTV?",
+  "Keep it simple, or have everything VesperTV can do. Both play your playlists the same way.":
+      "Tienilo semplice, oppure avrai tutto ciò che VesperTV sa fare. Entrambi riproducono le tue playlist allo stesso modo.",
+  "Basic":
+      "Base",
+  "Your typical basic IPTV player":
+      "Il classico lettore IPTV di base",
+  "The Universal Media Player":
+      "Il lettore multimediale universale",
+  "Live TV with the classic compact guide":
+      "TV in diretta con la classica guida compatta",
+  "Groups that fold away":
+      "Gruppi che si richiudono",
+  "Movies and TV Shows from your playlist":
+      "Film e serie dalla tua playlist",
+  "A plain look, without Refined finish":
+      "Un aspetto semplice, senza Finitura raffinata",
+  "No Home, profiles, {sports}, Media Hub or V-Musik":
+      "Niente Home, profili, {sports}, Media Hub o V-Musik",
+  "No Home, profiles, {sports} or Media Hub":
+      "Niente Home, profili, {sports} o Media Hub",
+  "Home with your own rows and profiles":
+      "La Home con le tue file e i tuoi profili",
+  "{sports}: live scores and the channel for each game":
+      "{sports}: risultati in diretta e il canale di ogni partita",
+  "The Media Hub: your own media servers and sources":
+      "Il Media Hub: i tuoi server multimediali e le tue fonti",
+  "Multiview: several channels at once":
+      "Multiview: più canali insieme",
+  "V-Musik: your music, in its own tab":
+      "V-Musik: la tua musica, nella sua scheda",
+  "You can switch any time in {place}.":
+      "Puoi cambiare quando vuoi in {place}.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
