@@ -20,6 +20,7 @@ import 'stream_open_check.dart';
 import 'subtitle_delay.dart';
 import 'live_stream_format.dart';
 import 'live_timeshift.dart';
+import 'linux_render_size.dart';
 import 'mpv_live_cushion.dart';
 import 'playback_speed.dart';
 import 'playlist_dns_relay.dart';
@@ -897,5 +898,8 @@ VideoController desktopVideoController(Player player, {String tag = 'player'}) {
           hwdec: desktopSoftwareHwdec));
   // Apple TV / iPhone: a 4K picture the box can't draw in time goes to 1080p.
   AppleTvRenderSize.attach(player, controller, tag);
+  // Linux: a picture bigger than the screen is drawn at the screen's size
+  // (GitHub #30: 4K drawn at 3840x2160 dropped most frames).
+  LinuxRenderSize.attach(player, controller, tag);
   return controller;
 }
