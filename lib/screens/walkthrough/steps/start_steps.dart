@@ -30,6 +30,7 @@ class WelcomeStep extends WalkthroughStep {
   Widget build(BuildContext context, WalkthroughHost host) {
     final prefs = context.watch<AppPreferences?>();
     return WalkthroughCard(
+      hero: true,
       picture: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: Image.asset('assets/icon/icon_flat.png',

@@ -46,6 +46,7 @@ class FinishStep extends WalkthroughStep {
       ),
     ];
     return WalkthroughCard(
+      celebrate: true,
       picture: Icon(Icons.check_circle_outline,
           size: 64, color: Theme.of(context).colorScheme.primary),
       title: tr("You're all set"),

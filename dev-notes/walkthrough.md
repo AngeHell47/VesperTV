@@ -278,3 +278,33 @@ the touch surface).
 - The App Store binary scan with the walkthrough wired in (it isn't listed in walkthrough_steps.dart on this
   branch, so the compiler drops it here): after the merge, run the `flutter assemble ... VESPER_APPSTORE`
   check from tools/appstore/check_binary.py's header.
+
+## Motion (2026-12-11, owner on test build 1270: "a little more 2026 ... a *wow* effect")
+
+`walkthrough_motion.dart` + `WalkthroughCard` (now a StatefulWidget) + the host. One shared Dart path, so it runs on
+TV boxes, Apple TV and phones.
+- **Page change**: the host tells the new card which way it came (`WalkthroughMotion`: Next +1, Back -1, a skipped
+  section = bigger). The panel slides in 40 px (72 for a skipped section) from that side with a scale 0.96 -> 1 and a
+  fade of its fill and edge, 420 ms (520), easeOutCubic. The old page is gone at once: nothing is kept alive under it,
+  so focus is exactly as before (the new page's primary button autofocuses, hold / Back / the Leave dialog unchanged).
+- **Inside the card**: picture, title, body, child and each button fade + rise 14 px, 60 ms apart (`WalkthroughReveal`,
+  FadeTransition per line, no whole-page layer). One light runs once along the gold edge (`WalkthroughEdgeSweep`, a
+  stroked SweepGradient, 900 ms). The progress bar fills from the page before's value (`WalkthroughProgress.from`).
+- **Sky** (`WalkthroughSky`, behind every page, in the host's Stack): black + two soft glows in the viewer's colour
+  **baked once** (`BakedBackdrop`), ~34 dots drawn by one small painter in its own RepaintBoundary. After each page
+  change the stars twinkle for 4.2 s with a fading envelope and then rest at their base light; the field shifts a few
+  pixels the way the page moved; a shooting star crosses on a section change. The card's Scaffold is see-through when
+  the host's progress line is there (a card on its own stays black).
+- **Welcome** (`hero: true`): the logo scales in (easeOutBack) with a glow, a ring and five sparkles. **Finish**
+  (`celebrate: true`): a one-shot burst of 40 gold / white sparks from the picture, 2.3 s.
+- **Small touches**: a focused button gets a gold glow (`WalkthroughFocusGlow`, 220 ms); a picked colour swatch swells
+  and sends a ring out (`_SwatchState._bloom`, not for the colour already chosen).
+- **Rules kept**: every controller runs once and rests (nothing repeats; the sky and a card stop with their route when
+  the coach opens a real screen: opaque route = TickerMode off); no BackdropFilter; reduce motion
+  (`MediaQuery.disableAnimationsOf`) = no slide, no stars moving, no sweep / hero / burst / bloom / glow, the page only
+  fades in over 180 ms. No new strings.
+- Tests: `test/walkthrough_motion_test.dart` (Next / Back direction, focus on the new page's first button, settles with
+  nothing left running, skipped section moves further, reduce motion = no slide, progress bar, hero + burst on a phone,
+  the sky rests).
+- Not run on a box; frame cost on weak boxes unmeasured (the first second of a page repaints the panel's small
+  Opacity layers; the sweep and the burst are the busiest moments).
