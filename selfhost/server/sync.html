@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Fridou TV · Synchronisation</title>
+<style>
+  :root {color-scheme:dark;font:17px/1.6 system-ui,sans-serif;background:#080f25;color:#eff8ff}
+  * {box-sizing:border-box}
+  body {margin:0;min-height:100vh;display:grid;place-items:center;
+        background:radial-gradient(ellipse at 10% 0,#103651,transparent 70%)}
+  main {width:min(100%,36rem);padding:clamp(22px,6vw,48px)}
+  header {display:flex;align-items:center;gap:12px;font-size:1.35rem;font-weight:700}
+  h1 {margin:2.5rem 0 1.1rem;font-size:clamp(1.7rem,6vw,2.4rem);line-height:1.14;letter-spacing:-.04em}
+  p,li {color:#bacee1}
+  ol {padding-left:1.4rem}
+  li {margin:1rem 0;padding-left:.3rem}
+  li::marker {color:#45f0c6;font-weight:700}
+  strong {color:#f5fbff;font-weight:600}
+  output {font:600 clamp(17px,5vw,29px) ui-monospace,monospace;letter-spacing:.03em;color:#45f0c6}
+  a {display:block;text-align:center;padding:13px;border-radius:12px;margin:1.5rem 0;
+     text-decoration:none;color:#071627;background:#45f0c6;font-weight:700}
+  footer {border-top:1px solid #264563;padding-top:1.2rem;margin-top:2rem;color:#97aec8;font-size:.85rem}
+  [hidden] {display:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg width="37" height="38" viewBox="50 45 166 171" aria-hidden="true">
+    <path fill="#45f0c6" d="M55 51H208L184 88H98V183L55 210Z"/>
+    <path fill="#66a9ff" d="M117 106V177L177 141Z"/>
+  </svg>Fridou TV
+</header>
+<section id="start">
+  <h1>Retrouve tes favoris sur tous tes appareils</h1>
+  <p>Dans Fridou TV, ouvre <strong>Paramètres → Sauvegarde et appareils → Synchronisation</strong>.</p>
+  <ol>
+    <li>Sur le premier appareil, choisis <strong>Configurer la synchronisation</strong>. Garde ton code de récupération en lieu sûr.</li>
+    <li>Choisis <strong>Associer un appareil</strong> pour afficher un QR code.</li>
+    <li>Sur le nouvel appareil, scanne le QR code ou choisis <strong>J’ai un code</strong> et saisis les 16 chiffres.</li>
+  </ol>
+</section>
+<section id="link" hidden>
+  <h1>Associer cet appareil</h1>
+  <output id="code"></output>
+  <a id="android" hidden>Ouvrir Fridou TV</a>
+  <p>Dans <strong>Sauvegarde et appareils → Synchronisation → J’ai un code</strong>, saisis ces chiffres puis confirme.</p>
+  <p>Le code est valable une seule fois pendant 10 minutes. Ne le partage pas.</p>
+</section>
+<footer>Les appareils chiffrent les données avant l’envoi. Le serveur ne reçoit pas la clé de déchiffrement.</footer>
+</main>
+<script>
+  const digits = location.hash.slice(1);
+  if (/^\d{16}$/.test(digits)) {
+    history.replaceState(null, '', location.pathname);
+    document.getElementById('start').hidden = true;
+    document.getElementById('link').hidden = false;
+    document.getElementById('code').textContent = digits.match(/.{4}/g).join(' ');
+    if (/Android/i.test(navigator.userAgent)) {
+      const open = document.getElementById('android');
+      open.href = 'intent://sync?c=' + digits + '#Intent;scheme=fridoutv;package=fr.fridou.tv;end';
+      open.hidden = false;
+    }
+  }
+</script>
+</body>
+</html>

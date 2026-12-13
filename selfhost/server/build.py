@@ -34,17 +34,11 @@ def build(out):
             raise RuntimeError(f'Review the upstream relay before deploying: {old}')
         relay = relay.replace(old, new)
     (out / 'relay.py').write_text(relay, encoding='utf8', newline='\n')
-    for src in (UP / 'sync.html', ROOT / 'assets/pair/pair.html'):
-        page = src.read_text('utf8').replace('VesperTV', 'Fridou TV')
-        page = page.replace('scheme=vespertv;package=com.nox.nox_iptv', 'scheme=fridoutv;package=fr.fridou.tv')
-        page = page.replace('vespertv.app', host)
-        if src.name == 'sync.html':
-            start = page.index('No Fridou TV')
-            end = page.index('It works', start)
-            page = page[:start] + 'Keep this code private. ' + page[end:]
-        # The app header and URL paths are wire protocol, not branding.
-        page = page.replace('X-Fridou TV-App', 'X-VesperTV-App')
-        (out / src.name).write_text(page, encoding='utf8', newline='\n')
+    shutil.copyfile(Path(__file__).with_name('sync.html'), out / 'sync.html')
+    page = (ROOT / 'assets/pair/pair.html').read_text('utf8').replace('VesperTV', 'Fridou TV')
+    page = re.sub(r' How to make one: <a.*?</a>', '', page)
+    page = page.replace('X-Fridou TV-App', 'X-VesperTV-App').replace('vespertv.app', host)
+    (out / 'pair.html').write_text(page, encoding='utf8', newline='\n')
     for config in ('http.conf', 'https.conf', 'fridoutv.service'):
         (out / config).write_text(Path(__file__).with_name(config).read_text('utf8').replace(
             '@HOST@', host).replace('@DIRECTORY@', directory),
