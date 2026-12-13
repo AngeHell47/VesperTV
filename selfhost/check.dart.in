@@ -7,6 +7,7 @@ import 'package:nox_iptv/services/fridou_network.dart';
 import 'package:nox_iptv/services/cloud_sync.dart';
 import 'package:nox_iptv/services/cloud_transfer.dart';
 import 'package:nox_iptv/services/sync_link.dart';
+import 'package:nox_iptv/services/sync_merge.dart';
 
 void main() {
   test('One HTTPS relay, without redirects or fallback', () async {
@@ -43,11 +44,43 @@ void main() {
   test('A linked device cannot move the sync to a media server', () async {
     final secret = List.generate(16, (_) => Random.secure().nextInt(256));
     await expectLater(SyncClient.forSecret(secret,
-        server: SyncServer('https://media.example/api/sync')),
+        server: const SyncServer('https://media.example/api/sync')),
         throwsA(isA<Exception>()));
   });
 
   if (Platform.environment['FRIDOU_LIVE'] == '1') {
+    test('Eight encrypted clients can merge, write and revoke on the VPS', () async {
+      FridouNetwork.install();
+      final secret = newSyncSecret();
+      final clients = <SyncClient>[];
+      try {
+        for (var i = 0; i < 8; i++) {
+          clients.add(await SyncClient.forSecret(secret,
+              deviceId: newSyncDeviceId(),
+              label: SyncDeviceLabel(name: 'Test $i').encode()));
+        }
+        const first = SyncSnapshot({'demo': 'premier'}, {});
+        const last = SyncSnapshot({'demo': 'huitième'}, {});
+        expect(await clients.first.put(first, 0), 1);
+        for (final client in clients) {
+          expect((await client.fetch()).snapshot!.values, first.values);
+        }
+        expect(await clients.last.put(last, 1), 2);
+        expect((await clients.first.fetch()).snapshot!.values, last.values);
+        final slots = await clients.first.devices();
+        expect(slots.max, 0);
+        expect(slots.devices.map((d) => d.label?.name), contains('Test 7'));
+        expect(slots.devices, hasLength(8));
+        await clients.first.removeDevice(syncDeviceSlot(clients.last.deviceId!));
+        await expectLater(clients.last.fetch(), throwsA(isA<SyncRemoved>()));
+      } finally {
+        if (clients.isNotEmpty) await clients.first.delete();
+        for (final client in clients) {
+          client.close();
+        }
+        HttpOverrides.global = null;
+      }
+    });
     test('Encrypted one-use link through the deployed instance', () async {
       FridouNetwork.install();
       final item = await uploadCloudTransfer(

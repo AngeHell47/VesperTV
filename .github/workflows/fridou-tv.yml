@@ -111,11 +111,16 @@ jobs:
           persist-credentials: false
       - run: python selfhost/prepare.py
       - uses: NuGet/setup-nuget@d105a947828025cd7a980103c35ba2bfae586d0f
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
+      - name: Installer Flutter pour Windows et vérifier son empreinte
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP flutter.zip
+          $url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$($env:FLUTTER_VERSION)-stable.zip"
+          curl.exe -fsSL --retry 3 $url -o $archive
+          if ((Get-FileHash $archive).Hash -ne 'D8E2B5977E09082C6440F89DC1AA887B94C8FBCC3B39222797046295A3F68A9E') {
+            throw 'Empreinte du SDK Flutter incorrecte'
+          }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP\flutter\bin" >> $env:GITHUB_PATH
       - run: flutter pub get
       - run: flutter test --no-pub test/fridou_test.dart
       - run: flutter build windows --no-pub --release
