@@ -42,15 +42,24 @@ final _b = Channel(
     group: 'Sports',
     url: 'http://host:80/live/u/pw/22.ts');
 
+/// A second playlist's channel: the rows then carry playlist names.
+final _other = Channel(
+    id: 'q::c.ca',
+    rawId: 'c.ca',
+    playlistId: 'q',
+    name: 'CP24',
+    group: 'Sports',
+    url: 'http://other:80/live/u/pw/23.ts');
+
 class _Playlist extends PlaylistManager {
-  _Playlist(StorageService storage) : super(storage, CatalogDatabase());
+  _Playlist(StorageService storage, this._list)
+      : super(storage, CatalogDatabase());
+  final List<Channel> _list;
   @override
-  List<Channel> get channels => [_a, _b];
+  List<Channel> get channels => _list;
   @override
-  List<M3uGroup> get tvGroups => [
-        M3uGroup(title: 'Sports', playlistId: 'p', channels: [_a, _b])
-      ];
-  final _list = [_a, _b];
+  List<M3uGroup> get tvGroups =>
+      [M3uGroup(title: 'Sports', playlistId: 'p', channels: _list)];
   @override
   List<Channel> visibleChannels(
           {String? playlistId, String? groupTitle, required String category}) =>
@@ -97,7 +106,9 @@ void main() {
       {required bool logosOnly,
       String mode = 'timeline',
       String nameWidth = 'normal',
-      bool numbers = true}) async {
+      bool numbers = true,
+      String uiSize = 'normal',
+      bool secondPlaylist = false}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -116,7 +127,8 @@ void main() {
     expect(prefs.guideNameWidth, 'normal', reason: 'normal by default');
     prefs.setGuideNameWidth(nameWidth);
     if (!numbers) prefs.setGuideChannelNumbers(false);
-    final playlist = _Playlist(storage);
+    prefs.setUiSize(uiSize);
+    final playlist = _Playlist(storage, [_a, _b, if (secondPlaylist) _other]);
     final playback = PlaybackService(storage, playlist);
     final epg = _Epg(storage);
     final viewers = ViewerProfileService(storage, playlist, playback);
@@ -190,6 +202,45 @@ void main() {
     expect(tester.getCenter(_logoImage).dx, closeTo(search.center.dx, 0.1));
     expect(tester.widget<CachedNetworkImage>(_logoImage).alignment,
         Alignment.center);
+    expect(tester.takeException(), isNull);
+  });
+
+  /// The logo's row: the channel cell of the row's height.
+  Rect row(WidgetTester tester, double height) => tester.getRect(find
+      .ancestor(
+          of: _logoImage,
+          matching: find
+              .byWidgetPredicate((w) => w is SizedBox && w.height == height))
+      .first);
+
+  // GitHub #46: the room for a playlist name was kept on every row, so every
+  // logo sat low.
+  testWidgets(
+      'Timeline: without a playlist name the logo is centred in its row',
+      (tester) async {
+    await pumpHome(tester, logosOnly: true);
+    expect(tester.getSize(_logoImage).height, 42);
+    expect(tester.getCenter(_logoImage).dy,
+        closeTo(row(tester, 64).center.dy, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Timeline, Compact UI: the logo is centred, its size unchanged',
+      (tester) async {
+    await pumpHome(tester, logosOnly: true, uiSize: 'compact');
+    expect(tester.getSize(_logoImage).height, 20, reason: '40 - 18 - 2');
+    expect(tester.getCenter(_logoImage).dy,
+        closeTo(row(tester, 40).center.dy, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Timeline: under a playlist name the logo keeps the room above',
+      (tester) async {
+    await pumpHome(tester, logosOnly: true, secondPlaylist: true);
+    expect(find.text('Playlist'), findsWidgets, reason: 'the rows are tagged');
+    // Centred in what is left under the 18 px.
+    expect(tester.getCenter(_logoImage).dy,
+        closeTo(row(tester, 64).center.dy + 9, 0.1));
     expect(tester.takeException(), isNull);
   });
 

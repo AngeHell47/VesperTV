@@ -411,9 +411,9 @@ void main() {
   });
 
   testWidgets('Logos only at 960x540: tags never cover a logo', (tester) async {
-    Real4kChannels.ids.value = {_a.id, _b.id, _c.id};
     addTearDown(() => Real4kChannels.ids.value = const {});
     for (final compact in [false, true]) {
+      Real4kChannels.ids.value = {_a.id, _b.id, _c.id};
       await pumpHome(tester,
           logosOnly: true,
           compact: compact,
@@ -421,22 +421,46 @@ void main() {
           size: const Size(960, 540));
       final logos = find.byKey(const ValueKey('guide-logo-only'));
       expect(logos, findsWidgets);
-      final tags = [
-        ...find.text('4K').evaluate(),
-        // The playlist names (two playlists in the list).
+      final corner = find.text('4K').evaluate().toList();
+      // The playlist names (two playlists in the list).
+      final names = [
         ...find.text('p').evaluate(),
         ...find.text('q').evaluate(),
         ...find.text('Playlist').evaluate(),
       ];
-      expect(tags, isNotEmpty);
+      expect(corner, isNotEmpty);
+      expect(names, isNotEmpty);
       for (final logo in logos.evaluate()) {
         final l = tester.getRect(find.byWidget(logo.widget));
-        for (final t in tags) {
+        for (final t in names) {
           final r = tester.getRect(find.byWidget(t.widget));
           expect(l.overlaps(r), isFalse,
               reason: 'compact=$compact: $r over the logo $l');
         }
+        // GitHub #46: a row without a playlist name centres its logo, so
+        // the 4K tag may touch the logo's top-right corner, 4 px high at
+        // most. The logo never moves for it.
+        for (final t in corner) {
+          final r = tester.getRect(find.byWidget(t.widget));
+          if (!l.overlaps(r)) continue;
+          final over = l.intersect(r);
+          final reason = 'compact=$compact: $r over the logo $l';
+          expect(over.height, lessThanOrEqualTo(4), reason: reason);
+          expect(over.top, l.top, reason: reason);
+          expect(over.left, greaterThan(l.center.dx), reason: reason);
+          expect(l.right - r.right, lessThanOrEqualTo(4), reason: reason);
+        }
       }
+      // The logos stay where they are when the 4K tags go.
+      List<Rect> places() => [
+            for (final logo in logos.evaluate())
+              tester.getRect(find.byWidget(logo.widget))
+          ];
+      final tagged = places();
+      Real4kChannels.ids.value = const {};
+      await tester.pump();
+      expect(find.text('4K'), findsNothing);
+      expect(places(), tagged, reason: 'compact=$compact');
       // And no NOW PLAYING in the column: the one tag is on a block.
       expect(tag(), findsOneWidget);
       expect(insideBlock(tester, tag(), 'No program data available'), isTrue);

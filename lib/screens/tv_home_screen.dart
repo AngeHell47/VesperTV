@@ -16775,13 +16775,14 @@ class _ChannelLabel extends StatelessWidget {
     return Size(h * 2, h);
   }
 
-  /// [_logosOnly]: the room kept above the logo for the top strip (playlist
-  /// name, REC, 4K), so a tag never covers it (owner photo, 2026-12-11: the
-  /// old Now playing tag ran over CP24's logo).
+  /// [_logosOnly]: the room kept above the logo on a row with a playlist
+  /// name, so the name never covers it (owner photo, 2026-12-11: the old
+  /// Now playing tag ran over CP24's logo).
   static const double logoOnlyTopRoom = 18;
 
   /// [_logosOnly]: the logo's height, [logoOnlyBox]'s unless the row is
   /// too short to hold it under [logoOnlyTopRoom] (Compact UI's 40 px).
+  /// The same size on rows without a playlist name.
   static double get logoOnlyHeight => math.min(logoOnlyBox.height,
       _TimelineGuideState._rowHeight - logoOnlyTopRoom - 2);
 
@@ -16811,19 +16812,17 @@ class _ChannelLabel extends StatelessWidget {
                   fontSize: fontSize)),
         );
     final url = channel.logoUrl;
-    // The name standing in for a logo goes under the playlist name (the
-    // REC / 4K corner is on the right, the name on the left).
+    // Under the playlist name on the row that has one; otherwise centred in
+    // the row (GitHub #46). REC / 4K come and go in the top-right corner
+    // and may touch the logo's corner: the logo never moves for them.
+    final room =
+        EdgeInsets.only(top: playlistTag == null ? 0 : logoOnlyTopRoom);
     if (url == null || url.isEmpty) {
-      return Padding(
-          padding: EdgeInsets.only(
-              top: playlistTag == null ? 0 : logoOnlyTopRoom),
-          child: name());
+      return Padding(padding: room, child: name());
     }
-    // The logo always leaves the top strip's room: REC / 4K come and go,
-    // and a logo that moved with them would jump.
     final box = logoOnlyBox;
     return Padding(
-      padding: const EdgeInsets.only(top: logoOnlyTopRoom),
+      padding: room,
       child: Center(
         child: SizedBox(
           key: const ValueKey('guide-logo-only'),
@@ -16853,7 +16852,7 @@ class _ChannelLabel extends StatelessWidget {
   Widget _content(BuildContext context, bool playing) {
     final tag = playlistTag;
     // The top strip (playlist name, REC, 4K) takes room above the row's
-    // content; Logos only keeps that room above its logo already.
+    // content; Logos only makes that room above its logo itself.
     final strip = tag != null;
     // Number, logo and name on one line (TiviMate's guide); Compact UI
     // smaller.
