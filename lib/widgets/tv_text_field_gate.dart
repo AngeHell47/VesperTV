@@ -133,6 +133,10 @@ class TvTextFieldGate extends StatefulWidget {
   /// search key with nothing to move on to).
   static void stopEditing(FocusNode node) => _editors[node]?._stopTyping();
 
+  /// Opens [node]'s keyboard as OK would (a page meant for typing: Movies'
+  /// / TV Shows' own search). Call it after the field's first frame.
+  static void startEditing(FocusNode node) => _editors[node]?._startTyping();
+
   @override
   State<TvTextFieldGate> createState() => _TvTextFieldGateState();
 }

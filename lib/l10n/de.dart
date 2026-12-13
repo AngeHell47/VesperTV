@@ -6005,6 +6005,20 @@ const Map<String, String> kDe = {
   "Artists: {n}":
       "Künstler: {n}",
   "{range} (shown as SDR)": "{range} (als SDR angezeigt)",
+  // Movies / TV Shows: their own search (2026-12-12).
+  "Search Movies":
+      "Filme durchsuchen",
+  "Search TV Shows":
+      "Serien durchsuchen",
+  // Movies / TV Shows: search in the section (2026-12-12).
+  "{n} movies":
+      "{n} Filme",
+  "{n} shows":
+      "{n} Serien",
+  "No movies match this search.":
+      "Kein Film passt zu dieser Suche.",
+  "No shows match this search.":
+      "Keine Serie passt zu dieser Suche.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

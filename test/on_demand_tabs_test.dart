@@ -742,13 +742,18 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('$tabs, Movies: Up from the first category = On Demand',
-          (tester) async {
+      // Owner, 2026-12-12: Movies' own search sits above the first
+      // category (a magnifier); Up from it = On Demand.
+      testWidgets(
+          '$tabs, Movies: Up from the first category = the magnifier, '
+          'Up again = On Demand', (tester) async {
         await pumpHome(tester, tabs: tabs);
         await focus(onDemandNode());
         await key(tester, LogicalKeyboardKey.select);
         await key(tester, LogicalKeyboardKey.arrowDown);
         expect(focusedScope(), 'tv-col1');
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        expect(focused(), 'tv-tab-search');
         await key(tester, LogicalKeyboardKey.arrowUp);
         expect(onOnDemand(), isTrue);
         expect(tester.takeException(), isNull);
