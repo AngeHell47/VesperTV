@@ -35,6 +35,7 @@ import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
 import '../services/real_4k_channels.dart';
+import '../services/same_show.dart';
 import '../services/storage_service.dart';
 import '../services/app_log.dart';
 import '../services/apple_tv_comeback.dart';
@@ -1049,8 +1050,20 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         final (:rows, :canAdd) = await liveSourceRows(manager, playing);
         if (!mounted || _currentChannel.id != id) return;
         final sources = [for (final r in rows) r.$1];
+        Channel? other;
         final picked = await showLiveSourceDrawer(context,
-            canAdd: canAdd, entries: [for (final r in rows) r.$2]);
+            canAdd: canAdd,
+            entries: [for (final r in rows) r.$2],
+            sameShow: () => SameShow.find(playing,
+                playlist: manager,
+                epg: context.read<EpgService>(),
+                storage: context.read<StorageService>()),
+            onSameShow: (c) => other = c);
+        // Also on: a normal zap to that channel (history, its own sources).
+        if (other case final c? when mounted) {
+          await _switchTo(c);
+          return;
+        }
         if (!mounted || picked == null || _currentChannel.id != id) return;
         if (picked != liveSourceAdd) {
           final note = await playPickedLiveSource(

@@ -30,6 +30,7 @@ import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
 import '../services/skip_segments.dart';
+import '../services/same_show.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
 import '../widgets/top_notice_overlay.dart';
@@ -1096,8 +1097,20 @@ class _PlayerScreenState extends State<PlayerScreen>
         if (!mounted || _playback.currentChannel?.id != channel.id) return;
         final sources = [for (final r in rows) r.$1];
         final entries = [for (final r in rows) r.$2];
+        Channel? other;
         final picked = await showLiveSourceDrawer(context,
-            canAdd: canAdd, entries: entries);
+            canAdd: canAdd,
+            entries: entries,
+            sameShow: () => SameShow.find(playing,
+                playlist: manager,
+                epg: context.read<EpgService>(),
+                storage: context.read<StorageService>()),
+            onSameShow: (c) => other = c);
+        // Also on: a normal zap to that channel (history, its own sources).
+        if (other case final c? when mounted) {
+          await _playback.play(c);
+          return;
+        }
         if (!mounted ||
             picked == null ||
             _playback.currentChannel?.id != channel.id) {

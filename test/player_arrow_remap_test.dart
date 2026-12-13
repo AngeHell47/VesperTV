@@ -249,7 +249,7 @@ void main() {
       }
       await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
-      expect(find.text('Stream sources'), findsOneWidget,
+      expect(find.byKey(const ValueKey('live-source-drawer')), findsOneWidget,
           reason: 'the hold opened the Sources drawer');
       expect(find.byType(PlayerSidePanel), findsNothing,
           reason: 'not Right\'s own press as well');

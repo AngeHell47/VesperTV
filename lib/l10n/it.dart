@@ -6113,6 +6113,17 @@ const Map<String, String> kIt = {
   // V-Musik Home chips switch (2026-12-12).
   "My genres":
       "I miei generi",
+  // Stream sources: Same show (2026-12-12).
+  "Also on":
+      "Anche su",
+  "Up/Down: browse · OK: watch · Left: sources":
+      "Su/Giù: scorri · OK: guarda · Sinistra: fonti",
+  "No other channel shows this now.":
+      "Nessun altro canale lo trasmette ora.",
+  "Load more ({n} more)":
+      "Carica altri ({n} in più)",
+  "Same episode":
+      "Stesso episodio",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
