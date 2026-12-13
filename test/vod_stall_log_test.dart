@@ -248,8 +248,9 @@ void main() {
       expect(plan(6.3), isNull);
       expect(plan(6.3, allowed: 2), 2);
       expect(plan(6.3, allowed: 5), 3);
-      // Big files as before (3), fewer when the source says so.
-      expect(plan(80), 3);
+      // Big files: what the source allows; unknown (an M3U) = 1.
+      expect(plan(80), 1);
+      expect(plan(80, allowed: 3), 3);
       expect(plan(80, allowed: 1), 1);
       expect(plan(80, allowed: 2), 2);
     });

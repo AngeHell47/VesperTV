@@ -59,14 +59,15 @@ class VodStallLog {
   /// subscription's limit caps the connections: a second one on a
   /// 1-connection account cuts the first.
   /// The read-ahead for a file of [fileMbps]: how many connections it may
-  /// use, or null to leave it off. A big file always (3, or fewer when the
-  /// source says so); any other file once the download fell behind it
-  /// ([behind]) and only when its source allows 2+ connections ([allowed];
-  /// null = unknown = not).
+  /// use, or null to leave it off. A big file always, with what the source
+  /// allows (3 at most; unknown, an M3U, = 1: most accounts allow one, and
+  /// the provider cuts the first when a second opens); any other file once
+  /// the download fell behind it ([behind]) and only when its source allows
+  /// 2+ connections ([allowed]; null = unknown = not).
   static int? readAheadPlan(
       {required double fileMbps, required bool behind, required int? allowed}) {
     final big = fileMbps >= VodStallTracker.readAheadMbps;
-    if (big) return (allowed ?? 3).clamp(1, 3);
+    if (big) return (allowed ?? 1).clamp(1, 3);
     if (!behind || allowed == null || allowed < 2) return null;
     return allowed.clamp(2, 3);
   }
