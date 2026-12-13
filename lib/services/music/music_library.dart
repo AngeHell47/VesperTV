@@ -368,6 +368,13 @@ class MusicLibrary extends ChangeNotifier {
     await _saveLibrary(lib);
   }
 
+  /// Home's chips: the service's Moods & genres ([on]) or My genres.
+  Future<void> setMoodChips(bool on) async {
+    if (_lib.taste.moodChips == on) return;
+    final lib = _lib.copy()..taste = _lib.taste.copyWith(moodChips: on);
+    await _saveLibrary(lib);
+  }
+
   // --- What was played -------------------------------------------------------
 
   /// Newest first.

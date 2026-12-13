@@ -6111,6 +6111,9 @@ const Map<String, String> kPt = {
   "Artists: {n}":
       "Artistas: {n}",
   "{range} (shown as SDR)": "{range} (mostrado em SDR)",
+  // V-Musik Home chips switch (2026-12-12).
+  "My genres":
+      "Os meus géneros",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

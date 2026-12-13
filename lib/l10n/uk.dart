@@ -5929,6 +5929,9 @@ const Map<String, String> kUk = {
   "Artists: {n}":
       "Виконавці: {n}",
   "{range} (shown as SDR)": "{range} (показано як SDR)",
+  // V-Musik Home chips switch (2026-12-12).
+  "My genres":
+      "Мої жанри",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

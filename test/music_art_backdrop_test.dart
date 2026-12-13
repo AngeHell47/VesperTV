@@ -133,21 +133,24 @@ void main() {
       expect(backdrops(tester).single.memCacheWidth, 1280);
     });
 
-    testWidgets('a phone (portrait) keeps its cover; the backdrop applies',
+    // Owner, 2026-12-12 (iPhone photo): "When art backdrop is selected the
+    // album / square thing should be gone just like the TV".
+    testWidgets('a phone (portrait): no square cover; the backdrop is the art',
         (tester) async {
       await setUpApp(tv: false);
       MusicLook.instance.setBackdrop(MusicBackdrop.art);
       await show(tester, const MusicNowPlaying(), const Size(390, 844));
-      expect(find.byType(MusicArt), findsOneWidget);
+      expect(find.byType(MusicArt), findsNothing);
       expect(backdrops(tester).first.imageUrl, contains('=w1280-h1280'));
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('landscape off a TV keeps the square cover too',
-        (tester) async {
+    testWidgets('landscape off a TV: no square cover either', (tester) async {
       await setUpApp(tv: false);
       MusicLook.instance.setBackdrop(MusicBackdrop.art);
       await show(tester, const MusicNowPlaying(), const Size(1024, 600));
-      expect(find.byType(MusicArt), findsOneWidget);
+      expect(find.byType(MusicArt), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 }

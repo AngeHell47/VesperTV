@@ -6110,6 +6110,9 @@ const Map<String, String> kIt = {
   "Artists: {n}":
       "Artisti: {n}",
   "{range} (shown as SDR)": "{range} (mostrato in SDR)",
+  // V-Musik Home chips switch (2026-12-12).
+  "My genres":
+      "I miei generi",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -24,6 +24,7 @@ class MusicTaste {
     this.countries = const [],
     this.at,
     this.dismissed = false,
+    this.moodChips = false,
   });
 
   static const empty = MusicTaste();
@@ -44,6 +45,11 @@ class MusicTaste {
   /// for this profile; Personalize stays in V-Musik settings.
   final bool dismissed;
 
+  /// Home's chips with genres picked: false = My genres (the picks), true =
+  /// the service's Moods & genres (owner, 2026-12-12: "the option to toggle
+  /// the Mood option or my genre"). Not part of [signature]: no row changes.
+  final bool moodChips;
+
   static const maxGenres = 12;
   static const maxArtists = 40;
   static const maxCountries = 5;
@@ -56,6 +62,7 @@ class MusicTaste {
     List<String>? countries,
     DateTime? at,
     bool? dismissed,
+    bool? moodChips,
   }) =>
       MusicTaste(
         genres: genres ?? this.genres,
@@ -63,6 +70,7 @@ class MusicTaste {
         countries: countries ?? this.countries,
         at: at ?? this.at,
         dismissed: dismissed ?? this.dismissed,
+        moodChips: moodChips ?? this.moodChips,
       );
 
   /// What Home's rows are made from: another value = load them again.
@@ -90,6 +98,7 @@ class MusicTaste {
         if (countries.isNotEmpty) 'c': countries,
         if (at != null) 'at': at!.millisecondsSinceEpoch ~/ 1000,
         if (dismissed) 'x': true,
+        if (moodChips) 'm': true,
       };
 
   static MusicTaste fromJson(Object? json) {
@@ -121,6 +130,7 @@ class MusicTaste {
       ].take(maxCountries).toList(),
       at: at is int ? DateTime.fromMillisecondsSinceEpoch(at * 1000) : null,
       dismissed: json['x'] == true,
+      moodChips: json['m'] == true,
     );
   }
 

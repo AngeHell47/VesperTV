@@ -6005,6 +6005,9 @@ const Map<String, String> kDe = {
   "Artists: {n}":
       "Künstler: {n}",
   "{range} (shown as SDR)": "{range} (als SDR angezeigt)",
+  // V-Musik Home chips switch (2026-12-12).
+  "My genres":
+      "Meine Genres",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

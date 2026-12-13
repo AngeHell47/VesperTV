@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
 import '../../services/app_preferences.dart';
+import '../../services/held_key_swallow.dart';
 import '../../services/music/music_engine.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_look.dart';
@@ -78,6 +79,16 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
   var _overlayShown = true;
   Timer? _overlayTimer;
 
+  /// TV (owner, 2026-12-12: "Make it cleaner instead of a bulky thing taking
+  /// half the screen"): after [MusicNowPlayingBand.idleAfter] with no remote
+  /// press the band
+  /// fades to the title, the artist and a thin progress line; any key
+  /// brings it back, and that first press does nothing else (a media key
+  /// still plays / pauses / skips). Not while a panel is open.
+  var _idle = false;
+  Timer? _idleTimer;
+  bool _tv = false;
+
   @override
   void initState() {
     super.initState();
@@ -85,15 +96,59 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     _player.addListener(_changed);
     MusicLibrary.instance?.addListener(_changed);
     MusicLook.instance.addListener(_changed);
+    FocusManager.instance.addEarlyKeyEventHandler(_wake);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && (context.read<AppPreferences?>()?.isTelevision ?? false)) {
+        _tv = true;
         _playNode.requestFocus();
+        _armIdle();
       }
     });
   }
 
+  bool get _idleAllowed => _tv && _panel == _Panel.art;
+
+  /// The band's time on screen starts again (TV, no panel open).
+  void _armIdle() {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+    if (!_idleAllowed) return;
+    _idleTimer = Timer(MusicNowPlayingBand.idleAfter, () {
+      _idleTimer = null;
+      if (mounted && _idleAllowed) setState(() => _idle = true);
+    });
+  }
+
+  static bool _mediaKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.mediaPlayPause ||
+      key == LogicalKeyboardKey.mediaPlay ||
+      key == LogicalKeyboardKey.mediaPause ||
+      key == LogicalKeyboardKey.mediaTrackNext ||
+      key == LogicalKeyboardKey.mediaTrackPrevious ||
+      key == LogicalKeyboardKey.mediaFastForward ||
+      key == LogicalKeyboardKey.mediaRewind;
+
+  /// Every key, before the page's own: wakes the band; the press that woke
+  /// it (and the rest of it, a hold's repeats and release) is swallowed.
+  KeyEventResult _wake(KeyEvent event) {
+    if (!mounted || !_tv) return KeyEventResult.ignored;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return KeyEventResult.ignored;
+    }
+    final wasIdle = _idle;
+    if (wasIdle) setState(() => _idle = false);
+    _armIdle();
+    if (wasIdle && event is KeyDownEvent && !_mediaKey(event.logicalKey)) {
+      HeldKeySwallow.restOfPress(event.logicalKey);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_wake);
+    _idleTimer?.cancel();
     _player.removeListener(_changed);
     MusicLibrary.instance?.removeListener(_changed);
     MusicLook.instance.removeListener(_changed);
@@ -163,7 +218,11 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
   }
 
   void _show(_Panel panel) {
-    setState(() => _panel = _panel == panel ? _Panel.art : panel);
+    setState(() {
+      _panel = _panel == panel ? _Panel.art : panel;
+      _idle = false;
+    });
+    _armIdle();
   }
 
   @override
@@ -181,15 +240,20 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
         body: Stack(children: [
           Positioned.fill(
               child: _Backdrop(
-                  song: song, wide: wide, panelOpen: _panel != _Panel.art)),
+                  song: song,
+                  wide: wide,
+                  band: tv,
+                  panelOpen: _panel != _Panel.art)),
           SafeArea(
             child: song == null
                 ? Center(
                     child: MusicEmpty(
                         icon: Icons.music_off, text: tr('Nothing is playing.')))
-                : wide
-                    ? _wide(song, tv: tv)
-                    : _tall(song, tv: tv),
+                : tv
+                    ? _tvPage(song)
+                    : wide
+                        ? _wide(song, tv: tv)
+                        : _tall(song, tv: tv),
           ),
         ]),
       ),
@@ -233,6 +297,12 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     final width = MediaQuery.sizeOf(context).width;
     final height = MediaQuery.sizeOf(context).height;
     final artView = _panel == _Panel.art;
+    // Album art as the backdrop (owner, 2026-12-12: "the album / square
+    // thing should be gone just like the TV", then on APK 1279: keep the
+    // phone's style): no square cover, the art shows through, and the
+    // controls overlay floats where the cover would be, same size, same
+    // dim, same tap to show / hide. The bottom is unchanged.
+    final artPage = MusicLook.instance.backdrop == MusicBackdrop.art;
     return Column(children: [
       _topBar(song),
       Expanded(
@@ -246,11 +316,16 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
                         width - 48,
                         math.min(
                             box.maxHeight - 8, height * (tv ? 0.42 : 0.5))));
-                final cover = MusicArt(
-                    url: song.thumbnailAt(900),
-                    size: art,
-                    radius: 18,
-                    icon: Icons.music_note);
+                final cover = artPage && !tv
+                    ? SizedBox(
+                        key: const ValueKey('music-art-page'),
+                        width: art,
+                        height: art)
+                    : MusicArt(
+                        url: song.thumbnailAt(900),
+                        size: art,
+                        radius: 18,
+                        icon: Icons.music_note);
                 return Center(
                     child: tv ? cover : _coverWithOverlay(cover, art));
               })
@@ -375,9 +450,10 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
             SizedBox(
               width: art,
               child: _panel == _Panel.art
-                  // Album art as the backdrop: the cover is the page (TV);
-                  // the controls keep their place on the right.
-                  ? (tv && MusicLook.instance.backdrop == MusicBackdrop.art
+                  // Album art as the backdrop: the cover is the page (a
+                  // phone on its side, a computer); the controls keep their
+                  // place on the right.
+                  ? (MusicLook.instance.backdrop == MusicBackdrop.art
                       ? const SizedBox.shrink()
                       : Center(
                           child: MusicArt(
@@ -403,6 +479,185 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
             ),
           ]),
         ),
+      ),
+    ]);
+  }
+
+  /// TV: the art (or the cover, or the open panel) above, and one compact
+  /// band along the bottom, left-aligned: the title large with the artist
+  /// under it and Like / Add / Radio beside it, a thin bar with its times,
+  /// the transport smaller in the middle and the panels as plain icons at
+  /// the right end. No boxes: the backdrop darkens from the bottom.
+  /// Remote: the same order as before (the song's buttons, the bar, the
+  /// transport, the panels). At most a third of the height
+  /// ([MusicNowPlayingBand.maxShare]).
+  Widget _tvPage(MusicTrack song) {
+    final size = MediaQuery.sizeOf(context);
+    final side = size.width >= 1200 ? 64.0 : 44.0;
+    final shown = !_idle;
+    Widget fading(Widget child) => AnimatedOpacity(
+          opacity: shown ? 1 : 0,
+          duration: const Duration(milliseconds: 400),
+          child: IgnorePointer(ignoring: !shown, child: child),
+        );
+    final above = switch (_panel) {
+      _Panel.art => MusicLook.instance.backdrop == MusicBackdrop.art
+          ? const SizedBox.expand(key: ValueKey('music-art-page'))
+          : LayoutBuilder(
+              builder: (context, box) => Align(
+                alignment: Alignment.centerLeft,
+                child: MusicArt(
+                    url: song.thumbnailAt(900),
+                    size: math.max(
+                        0.0,
+                        math.min(box.maxHeight - 16, size.width * 0.3)),
+                    radius: 18),
+              ),
+            ),
+      _ => Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: math.min(size.width * 0.5, 640),
+            child: FocusScope(node: _panelNode, child: _panelView(song)),
+          ),
+        ),
+    };
+    return Column(children: [
+      fading(_topBar(song)),
+      Expanded(
+        child: Padding(
+            padding: EdgeInsets.fromLTRB(side, 4, side, 8), child: above),
+      ),
+      ConstrainedBox(
+        key: const ValueKey('music-band'),
+        constraints:
+            BoxConstraints(maxHeight: size.height * MusicNowPlayingBand.maxShare),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(side, 0, side, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Flexible(child: _bandTitle(song)),
+                const SizedBox(width: 12),
+                fading(_songActions(song, size: 40)),
+              ]),
+              const SizedBox(height: 6),
+              Stack(children: [
+                fading(_SeekBar(player: _player, compact: true)),
+                // Idle: only a thin line of how far the song is.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 10,
+                  child: AnimatedOpacity(
+                    opacity: shown ? 0 : 1,
+                    duration: const Duration(milliseconds: 400),
+                    child: _ProgressLine(player: _player),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              fading(Row(children: [
+                const Spacer(),
+                _controls(gap: 10, side: 40, skip: 46, play: 58),
+                Expanded(
+                  child: Align(
+                      alignment: Alignment.centerRight,
+                      // A narrow screen: smaller, never past the edge.
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown, child: _panelIcons())),
+                ),
+              ])),
+            ],
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _bandTitle(MusicTrack song) => Column(
+        key: const ValueKey('music-band-title'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(song.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 30,
+                  height: 1.15,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  shadows: [Shadow(blurRadius: 12, color: Colors.black54)])),
+          Text(song.artistLine,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 18,
+                  color: Colors.white70,
+                  shadows: [Shadow(blurRadius: 10, color: Colors.black54)])),
+        ],
+      );
+
+  /// The panels as plain icons (TV's band): a soft pill only behind the
+  /// focused or open one.
+  Widget _panelIcons() {
+    Widget icon(_Panel panel, IconData icon, String label) => _RoundButton(
+          icon: icon,
+          label: label,
+          size: 44,
+          plain: true,
+          lit: _panel == panel,
+          focusPill: true,
+          onTap: () => _show(panel),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      icon(_Panel.art, Icons.album, tr('Now playing')),
+      icon(_Panel.lyrics, Icons.lyrics_outlined, tr('Lyrics')),
+      icon(_Panel.queue, Icons.queue_music, tr('Up next')),
+      icon(_Panel.sound, Icons.tune, tr('Sound')),
+      icon(_Panel.info, Icons.info_outline, tr('Info')),
+    ]);
+  }
+
+  /// Like · Add to playlist · Start radio (the pill's buttons; TV's band).
+  Widget _songActions(MusicTrack song, {double size = 48}) {
+    final library = MusicLibrary.instance;
+    final liked = library?.isLiked(song.videoId) ?? false;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (library != null) ...[
+        _RoundButton(
+          icon: liked ? Icons.favorite : Icons.favorite_border,
+          label: liked ? tr('Remove from Liked songs') : tr('Like'),
+          lit: liked,
+          size: size,
+          plain: true,
+          focusPill: true,
+          onTap: () => unawaited(library.setLiked(song, !liked)),
+        ),
+        _RoundButton(
+          icon: Icons.add,
+          label: tr('Add to playlist…'),
+          size: size,
+          plain: true,
+          focusPill: true,
+          onTap: () => unawaited(showAddToPlaylist(context, [song])),
+        ),
+      ],
+      _RoundButton(
+        icon: Icons.radio,
+        label: tr('Start radio'),
+        size: size,
+        plain: true,
+        focusPill: true,
+        onTap: () {
+          unawaited(_player.playSong(song,
+              from: tr('{title} radio', {'title': song.title})));
+          TopNotice.show(tr('{title} radio', {'title': song.title}),
+              duration: const Duration(seconds: 3));
+        },
       ),
     ]);
   }
@@ -574,9 +829,15 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
 /// (19)), changing with a crossfade when the song does.
 class _Backdrop extends StatelessWidget {
   const _Backdrop(
-      {required this.song, required this.wide, required this.panelOpen});
+      {required this.song,
+      required this.wide,
+      required this.panelOpen,
+      this.band = false});
 
   final MusicTrack? song;
+
+  /// TV: the controls are a band along the bottom.
+  final bool band;
 
   /// TV / landscape: the controls are on the right.
   final bool wide;
@@ -658,7 +919,21 @@ class _Backdrop extends StatelessWidget {
       // the lower part of the tall one).
       DecoratedBox(
         decoration: BoxDecoration(
-          gradient: wide
+          gradient: band
+              // TV's band: the art clear above, dark from the bottom where
+              // the title and the buttons sit.
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.0, 0.5, 0.72, 1.0],
+                  colors: [
+                    Color(0x33000000),
+                    Color(0x40000000),
+                    Color(0xA6000000),
+                    Color(0xEB000000)
+                  ],
+                )
+              : wide
               ? const LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
@@ -683,7 +958,7 @@ class _Backdrop extends StatelessWidget {
         ),
       ),
       // A panel on the left (lyrics, the queue) reads over a darker side.
-      if (wide && panelOpen)
+      if ((wide || band) && panelOpen)
         const FractionallySizedBox(
           alignment: Alignment.centerLeft,
           widthFactor: 0.5,
@@ -706,7 +981,12 @@ class _RoundButton extends StatelessWidget {
     this.wideSlot = false,
     this.focusNode,
     this.color,
+    this.focusPill = false,
   });
+
+  /// TV's band: no ring around a plain icon, a soft pill behind it while it
+  /// has the remote.
+  final bool focusPill;
 
   final IconData icon;
   final String label;
@@ -731,6 +1011,7 @@ class _RoundButton extends StatelessWidget {
           focusNode: focusNode,
           onTap: onTap,
           radius: size,
+          plainFocus: focusPill,
           builder: (context, focused) => Container(
             width: wideSlot ? null : size,
             height: wideSlot ? 46 : size,
@@ -738,11 +1019,14 @@ class _RoundButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: wideSlot ? BoxShape.rectangle : BoxShape.circle,
               borderRadius: wideSlot ? BorderRadius.circular(30) : null,
-              color: wideSlot
-                  ? (lit ? Colors.white.withValues(alpha: 0.16) : null)
-                  : plain
-                      ? null
-                      : Colors.white.withValues(alpha: size > 70 ? 0.18 : 0.1),
+              color: focusPill && focused
+                  ? Colors.white.withValues(alpha: 0.2)
+                  : wideSlot
+                      ? (lit ? Colors.white.withValues(alpha: 0.16) : null)
+                      : plain
+                          ? null
+                          : Colors.white
+                              .withValues(alpha: size > 70 ? 0.18 : 0.1),
             ),
             child: busy
                 ? SizedBox(
@@ -763,9 +1047,12 @@ class _RoundButton extends StatelessWidget {
 /// The song's bar: tap / drag to a place; on a remote, Left / Right skip
 /// 10 s while it has focus.
 class _SeekBar extends StatefulWidget {
-  const _SeekBar({required this.player});
+  const _SeekBar({required this.player, this.compact = false});
 
   final MusicPlayer player;
+
+  /// TV's band: a thin bar with its times on either side, one line.
+  final bool compact;
 
   @override
   State<_SeekBar> createState() => _SeekBarState();
@@ -789,6 +1076,7 @@ class _SeekBarState extends State<_SeekBar> {
                 ? 0.0
                 : (at.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0));
         return Focus(
+          debugLabel: 'music-seek',
           onFocusChange: (f) => setState(() => _focused = f),
           onKeyEvent: (_, event) {
             if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -802,16 +1090,20 @@ class _SeekBarState extends State<_SeekBar> {
             }
             return KeyEventResult.ignored;
           },
-          child: Column(children: [
+          child: _layout(
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: _focused ? 6 : 4,
+                trackHeight: widget.compact
+                    ? (_focused ? 5 : 3)
+                    : (_focused ? 6 : 4),
                 activeTrackColor: _focused ? accent : Colors.white,
                 inactiveTrackColor: Colors.white24,
                 thumbColor: _focused ? accent : Colors.white,
                 overlayShape: SliderComponentShape.noOverlay,
-                thumbShape:
-                    RoundSliderThumbShape(enabledThumbRadius: _focused ? 9 : 7),
+                thumbShape: RoundSliderThumbShape(
+                    enabledThumbRadius: widget.compact
+                        ? (_focused ? 7 : 0)
+                        : (_focused ? 9 : 7)),
               ),
               child: ExcludeFocus(
                 child: Slider(
@@ -826,21 +1118,76 @@ class _SeekBarState extends State<_SeekBar> {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            Row(children: [
-              Text(musicClock(_dragging == null ? at : total * _dragging!),
-                  style: const TextStyle(color: Colors.white70, fontSize: 13)),
-              const Spacer(),
-              if (total > Duration.zero)
-                Text(musicClock(total),
-                    style:
-                        const TextStyle(color: Colors.white70, fontSize: 13)),
-            ]),
-          ]),
+            Text(musicClock(_dragging == null ? at : total * _dragging!),
+                style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            total > Duration.zero
+                ? Text(musicClock(total),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13))
+                : const SizedBox.shrink(),
+          ),
         );
       },
     );
   }
+
+  /// The bar and its two times: under it (phones), or beside it on one line
+  /// (TV's band).
+  Widget _layout(Widget bar, Widget at, Widget total) => widget.compact
+      ? SizedBox(
+          height: 28,
+          child: Row(children: [
+            at,
+            const SizedBox(width: 12),
+            Expanded(child: bar),
+            const SizedBox(width: 12),
+            total,
+          ]),
+        )
+      : Column(children: [
+          bar,
+          const SizedBox(height: 6),
+          Row(children: [at, const Spacer(), total]),
+        ]);
+}
+
+/// The idle band's thin line of how far the song is (TV).
+class _ProgressLine extends StatelessWidget {
+  const _ProgressLine({required this.player});
+
+  final MusicPlayer player;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: player.tick,
+        builder: (context, _, __) {
+          final total =
+              player.duration ?? player.current?.duration ?? Duration.zero;
+          final f = total.inMilliseconds <= 0
+              ? 0.0
+              : (player.position.inMilliseconds / total.inMilliseconds)
+                  .clamp(0.0, 1.0);
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              key: const ValueKey('music-progress-line'),
+              value: f,
+              minHeight: 2,
+              backgroundColor: Colors.white24,
+              color: Colors.white,
+            ),
+          );
+        },
+      );
+}
+
+/// TV's band (Now playing): its height share at most.
+class MusicNowPlayingBand {
+  MusicNowPlayingBand._();
+
+  static const maxShare = 1 / 3;
+
+  /// No remote press this long: the band fades to the title and a line.
+  static const idleAfter = Duration(seconds: 8);
 }
 
 /// Lyrics: timed lines follow the song (the one sung bright), else the

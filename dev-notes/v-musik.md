@@ -775,3 +775,33 @@ countries even ... Gives new user without a YouTube music or Spotify a good star
 
 Tests: test/music_personalize_test.dart (25), music_server_test (+charts country), walkthrough_hub_music_steps_test
 (+Personalize). Not on a device yet.
+
+## Now playing: no cover over the art, TV's band (2026-12-12, `claude/vmusik-nowplaying-clean`)
+
+Owner (an iPhone and a Homatics photo): "When art backdrop is selected the album / square thing should be gone just
+like the TV. Also on TV we could tidy up the player options. Make it cleaner instead of a bulky thing taking half the
+screen".
+- **Album art backdrop, every device**: no `MusicArt` square. Phones in portrait (`_tall`): an empty square of the
+  cover's size (`music-art-page`) keeps the phone's style (owner on APK 1279: "You fixed the backdrop but brought the old
+  player style"): the controls overlay floats there over the art, same dim, same tap to show / hide, same 4 s; the bottom
+  is main's (song pill, bar, panel pill; a panel open = the small previous / play / next row). A phone on its side / a
+  computer (`_wide`): main's layout, the left side empty (was TV only). Other backdrops unchanged.
+- **TV** (`_tvPage`, every backdrop): the art (or the cover on the left, or the open panel at most half the width / 640
+  px) above, one band along the bottom (`music-band`, at most `MusicNowPlayingBand.maxShare` = a third of the height):
+  the title 30 px + artist as plain text with Like / Add / Radio as plain 40 px icons beside it (`_songActions`), the
+  thin bar with its times on one line (`_SeekBar(compact)`), the transport smaller (40 / 46 / 58) in the middle and the
+  panels as plain 44 px icons at the right end (`_panelIcons`, `FittedBox` on narrow screens). Plain icons show focus as
+  a soft pill (`_RoundButton.focusPill` -> `MusicTile.plainFocus`: no gold ring). The backdrop darkens from the bottom
+  (`_Backdrop.band`), the panel side as before. Remote: the same order (song buttons, the bar, the transport, the panels;
+  directional), Play focused at open.
+- **Idle** (TV, no panel open): after `MusicNowPlayingBand.idleAfter` (8 s) with no key, the top bar, the song buttons,
+  the bar, the transport and the panels fade (400 ms) to the title + artist and a thin progress line
+  (`_ProgressLine`, `music-progress-line`). An early key handler (`FocusManager.addEarlyKeyEventHandler`) sees every key
+  while the page is current: it restarts the 8 s, and a press that wakes the band is swallowed with the rest of it
+  (`HeldKeySwallow.restOfPress`); media keys (play / pause, next, previous, FF / RW) still act. Opening a panel stops it.
+- Not affected: the main V-Musik screen's TV mini pill / hold Up / Down (`MusicHoldKeys`), Back (the route).
+  V-Musik doesn't follow Compact / Large interface sizes.
+- Tests: test/music_now_playing_band_test.dart (13: band height at 960x540, 1280x720, 1920x1080 and Apple TV margins,
+  every button inside it, panels, the cover above the band, idle fade + wake without acting, presses keep it, panels
+  never fade, the remote's order, phones with album art: the overlay where the cover was); music_now_playing_overlay_test and music_art_backdrop_test
+  updated (TV band, no cover on phones with album art). Not run on a box or a phone.
