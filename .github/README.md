@@ -2,18 +2,16 @@
 
 Édition personnelle de [VesperTV](https://github.com/NoXqc/VesperTV) pour **Windows x64, Android et Android TV**. La synchronisation chiffrée passe par un relais auto-hébergé sans plafond d’appareils. Fridou TV a sa propre identité et s’installe à côté de la version officielle.
 
-**[Générer les applications](https://github.com/AngeHell47/VesperTV/actions/workflows/fridou-tv.yml)** · [Code de la personnalisation](https://github.com/AngeHell47/VesperTV/tree/main/selfhost) · [Licence GPLv3](https://github.com/AngeHell47/VesperTV/blob/main/LICENSE)
+**[Télécharger la dernière version](https://github.com/AngeHell47/VesperTV/releases/latest)** · [Toutes les versions](https://github.com/AngeHell47/VesperTV/releases) · [Code de la personnalisation](https://github.com/AngeHell47/VesperTV/tree/main/selfhost) · [Licence GPLv3](https://github.com/AngeHell47/VesperTV/blob/main/LICENSE)
 
 ## Télécharger et installer
 
-Sur la page [Fridou TV dans Actions](https://github.com/AngeHell47/VesperTV/actions/workflows/fridou-tv.yml), ouvre la dernière exécution réussie pour la plateforme voulue. Connecte-toi à GitHub pour accéder à la section **Artifacts**.
-
-| Appareil | Archive | Installation |
+| Appareil | Téléchargement direct | Installation |
 | --- | --- | --- |
-| Android, Android TV | `FridouTV-Android-et-AndroidTV` | Décompresse le ZIP et installe `FridouTV.apk`. Un seul APK contient les deux lanceurs. |
-| Windows 10/11 x64 | `FridouTV-Windows-x64` | Extrais **tout** le dossier et lance `FridouTV.exe`. Garde les DLL et le dossier `data` à côté. |
+| Android, Android TV | **[FridouTV.apk](https://github.com/AngeHell47/VesperTV/releases/latest/download/FridouTV.apk)** | Installe directement l’APK signé. Il contient les deux lanceurs. |
+| Windows 10/11 x64 | **[FridouTV-Windows-x64.zip](https://github.com/AngeHell47/VesperTV/releases/latest/download/FridouTV-Windows-x64.zip)** | Extrais **tout** le dossier et lance `FridouTV.exe`. Garde les DLL et le dossier `data` à côté. |
 
-Les archives GitHub expirent. Une nouvelle exécution permet de les recréer. Le binaire Windows n’est pas signé. L’APK porte la signature propre à Fridou TV.
+Ces liens suivent la dernière version complète. Le binaire Windows n’est pas signé. Les [empreintes SHA-256](https://github.com/AngeHell47/VesperTV/releases/latest/download/SHA256SUMS.txt) permettent de vérifier les fichiers téléchargés.
 
 ## Récupérer ses données
 
@@ -30,7 +28,9 @@ Certaines modifications nécessitent un redémarrage de l’application. Les pho
 
 1. Sur [le fork](https://github.com/AngeHell47/VesperTV), utilise **Sync fork → Update branch** sur `main`. Évite **Discard commits**, qui effacerait la personnalisation.
 2. Dans [Actions → Fridou TV](https://github.com/AngeHell47/VesperTV/actions/workflows/fridou-tv.yml), clique sur **Run workflow**, laisse `main` et **Tout**, puis confirme. Tu peux aussi choisir une seule plateforme.
-3. Une fois les contrôles verts, installe le nouvel APK par-dessus l’ancien. Sur Windows, ferme l’application et extrais le nouveau ZIP dans un dossier vide.
+3. La publication démarre automatiquement après une compilation réussie. Ouvre [Releases](https://github.com/AngeHell47/VesperTV/releases) et installe le nouvel APK par-dessus l’ancien. Sur Windows, ferme l’application et extrais le nouveau ZIP dans un dossier vide.
+
+**Tout** publie une version complète marquée **Latest**. Un choix limité à Windows ou Android publie une **préversion** de la plateforme choisie.
 
 Le code officiel reste intact dans le dépôt. Le workflow applique la personnalisation sur sa copie avant la compilation. **Une compilation directe de la racine sans préparation produit l’application amont.** Si une mise à jour déplace un point d’intégration, la préparation s’arrête pour permettre une vérification. La compilation ne redéploie pas le VPS.
 

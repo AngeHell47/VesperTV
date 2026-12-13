@@ -1,0 +1,43 @@
+name: Publication Fridou TV
+on:
+  workflow_run:
+    workflows: ["Fridou TV"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Identifiant de la compilation Fridou TV réussie à publier
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  publish:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: fridou-release-${{ github.event.workflow_run.id || inputs.build_id }}
+      cancel-in-progress: false
+    steps:
+      # Only load the publisher from main. Do not execute code from the build.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: selfhost/publish.py
+          sparse-checkout-cone-mode: false
+      - name: Vérifier les fichiers et publier dans Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ github.event.workflow_run.id || inputs.build_id }}
+        run: python3 selfhost/publish.py

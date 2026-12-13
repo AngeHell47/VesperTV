@@ -2,11 +2,17 @@
 
 ## Organisation du fork
 
-La branche `main` suit le projet amont par fusion. Les ajouts se trouvent dans `selfhost/`, `.github/README.md` et `.github/workflows/fridou-tv.yml`. Le script de préparation vérifie les points de modification et s’arrête en cas de divergence. Toujours le lancer sur une copie de travail jetable. Les sources générées ne se committent pas.
+La branche `main` suit le projet amont par fusion. Les ajouts se trouvent dans `selfhost/`, `.github/README.md` et les workflows `.github/workflows/fridou-*.yml`. Le script de préparation vérifie les points de modification et s’arrête en cas de divergence. Toujours le lancer sur une copie de travail jetable. Les sources générées ne se committent pas.
 
 Le workflow manuel utilise la variable de dépôt `FRIDOU_HOST`, un nom DNS sans protocole ni chemin. Ce nom figure dans les applications. Il est public. Aucun identifiant SSH n’est nécessaire dans Actions.
 
 La signature APK se fait dans un job distinct, sans checkout du projet. L’environnement `fridou-sign` accepte la branche `main`. Il contient `FRIDOU_STORE` (PKCS#12 encodé en base64, alias `fridoutv`) et `FRIDOU_PASS`. Conserver hors ligne une copie sûre de la clé et de son mot de passe. Ne pas les remplacer à chaque compilation. L’empreinte publique est vérifiée dans le workflow et publiée par le relais pour les Android App Links. Contrôler les changements de workflows et les accès à cet environnement après les fusions amont.
+
+## Publication
+
+Après chaque compilation réussie sur `main`, [Publication Fridou TV](https://github.com/AngeHell47/VesperTV/actions/workflows/fridou-release.yml) vérifie les empreintes des archives et publie les fichiers dans [Releases](https://github.com/AngeHell47/VesperTV/releases). Le tag `fridou-v<version>-r<numéro>` désigne le commit compilé. Une compilation partielle devient une préversion, ce qui préserve les deux liens de la dernière version complète.
+
+Pour reprendre une publication interrompue sans recompiler, lance **Publication Fridou TV → Run workflow** sur `main`. Copie le nombre après `/actions/runs/` dans l’URL de la compilation réussie. Une version déjà publiée reste intacte. Si les archives intermédiaires ont expiré, relance **Fridou TV**.
 
 ## Tests
 
