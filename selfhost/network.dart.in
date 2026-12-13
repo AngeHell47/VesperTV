@@ -1,0 +1,81 @@
+// Fridou TV. The encrypted relay has a stricter boundary than media sources.
+import 'dart:io';
+import 'package:http/http.dart' as http;
+
+const relayHost = '@HOST@';
+const relayOrigin = 'https://$relayHost';
+
+bool isRelay(Uri u) =>
+    u.scheme == 'https' && u.host == relayHost && u.port == 443 &&
+    u.userInfo.isEmpty && !u.hasFragment &&
+    (u.path.startsWith('/api/sync/') || u.path.startsWith('/api/v/') ||
+     u.path.startsWith('/api/s/'));
+
+class RelayClient extends http.BaseClient {
+  RelayClient([http.Client? inner]) : _inner = inner ?? http.Client();
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (!isRelay(request.url)) {
+      throw http.ClientException('Destination de synchronisation refusée');
+    }
+    request.followRedirects = false;
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+final relayTransport = RelayClient();
+
+// Includes the built-in origins extracted from the upstream source at build
+// time. Provider URLs and stream/CDN hosts come from the user's own sources.
+const _blocked = <String>{
+  'vespertv.app', 'github.com', 'githubusercontent.com', 'github.io',
+  'cloudflare.com', 'cloudflare-dns.com', 'dns.google', 'googleapis.com',
+  'youtube.com', 'ytimg.com', 'googlevideo.com', 'google.com',
+  'tmdb.org', 'themoviedb.org', 'strem.io', 'trakt.tv', 'simkl.com',
+  'thesportsdb.com', 'espn.com', 'espncdn.com', 'discord.com', 'discord.gg',
+  '1.1.1.1', '8.8.8.8', 'invalid',
+  @DOMAINS@
+};
+
+bool allowConnection(Uri uri) {
+  final name = uri.host.toLowerCase().replaceFirst(RegExp(r'\.+$'), '');
+  if (name == relayHost) {
+    return uri.host == name && uri.scheme == 'https' && uri.port == 443 &&
+        uri.userInfo.isEmpty && uri.path != '/api/log';
+  }
+  if (name.isEmpty) return false;
+  var suffix = name;
+  while (true) {
+    if (_blocked.contains(suffix)) return false;
+    final dot = suffix.indexOf('.');
+    if (dot == -1) return true;
+    suffix = suffix.substring(dot + 1);
+  }
+}
+
+// Installed before any HTTP client is created, including background entry
+// points. The media player still opens provider streams natively.
+class FridouNetwork extends HttpOverrides {
+  static bool get relayOnly => true;
+  static void install() => HttpOverrides.global = FridouNetwork();
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context);
+    client.findProxy = (_) => 'DIRECT';
+    client.connectionFactory = (uri, proxy, port) async {
+      if (proxy != null || !allowConnection(uri)) {
+        throw const SocketException('Service désactivé dans Fridou TV');
+      }
+      return uri.scheme == 'https'
+          ? SecureSocket.startConnect(uri.host, uri.port, context: context)
+          : Socket.startConnect(uri.host, uri.port);
+    };
+    return client;
+  }
+}

@@ -1,0 +1,134 @@
+name: Fridou TV
+run-name: Fridou TV · ${{ inputs.platform }}
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Applications à générer
+        required: true
+        default: Tout
+        type: choice
+        options:
+          - Tout
+          - Android + Android TV
+          - Windows
+
+permissions:
+  contents: read
+
+env:
+  FRIDOU_HOST: ${{ vars.FRIDOU_HOST }}
+  FLUTTER_SUPPRESS_ANALYTICS: true
+  FLUTTER_VERSION: 3.47.9
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main' && inputs.platform != 'Windows'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Préparer et tester le relais local
+        run: |
+          python3 selfhost/server/build.py "$RUNNER_TEMP/relay"
+          python3 -B selfhost/server/smoke.py "$RUNNER_TEMP/relay"
+          python3 selfhost/prepare.py
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --no-pub test/fridou_test.dart
+      - name: APK universel pour mobile et TV
+        run: flutter build apk --release --no-pub --build-number=$((100000 + GITHUB_RUN_NUMBER))
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: staging
+        with:
+          name: temp-android-${{ github.run_attempt }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+    outputs:
+      artifact: ${{ steps.staging.outputs.artifact-id }}
+
+  signature:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: fridou-sign
+    permissions:
+      actions: write
+    steps:
+      # No checkout, Gradle, or project code in the signing environment.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.android.outputs.artifact }}
+          merge-multiple: true
+      - name: Signer et vérifier le certificat
+        env:
+          STORE: ${{ secrets.FRIDOU_STORE }}
+          PASS: ${{ secrets.FRIDOU_PASS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          key="$RUNNER_TEMP/sign.p12"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$STORE" | base64 --decode > "$key"
+          "$tools" sign --ks "$key" --ks-key-alias fridoutv --ks-pass env:PASS --key-pass env:PASS \
+            --out FridouTV.apk app-release.apk
+          "$tools" verify --print-certs FridouTV.apk | tee verify.txt
+          grep -Fiq 'SHA-256 digest: 7e8f22dae6eb8112c69963c83072cd0a77801d8f0fb099da1a7b5b7e242abffb' verify.txt
+          sha256sum FridouTV.apk >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: FridouTV-Android-et-AndroidTV
+          path: FridouTV.apk
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+      - name: Retirer le fichier intermédiaire
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.android.outputs.artifact }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT"
+
+  windows:
+    if: github.ref == 'refs/heads/main' && inputs.platform != 'Android + Android TV'
+    runs-on: windows-2022
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python selfhost/prepare.py
+      - uses: NuGet/setup-nuget@d105a947828025cd7a980103c35ba2bfae586d0f
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --no-pub test/fridou_test.dart
+      - run: flutter build windows --no-pub --release
+      - name: Vérifier le dossier Windows
+        run: |
+          Set-Location build/windows/x64/runner/Release
+          foreach ($file in 'FridouTV.exe','flutter_windows.dll','data/app.so') {
+            if (!(Test-Path $file)) { throw "Fichier absent $file" }
+          }
+          (Get-FileHash FridouTV.exe).Hash >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: FridouTV-Windows-x64
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
+          overwrite: true

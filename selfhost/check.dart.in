@@ -1,0 +1,64 @@
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nox_iptv/services/fridou_network.dart';
+import 'package:nox_iptv/services/cloud_sync.dart';
+import 'package:nox_iptv/services/cloud_transfer.dart';
+import 'package:nox_iptv/services/sync_link.dart';
+
+void main() {
+  test('One HTTPS relay, without redirects or fallback', () async {
+    expect(cloudTransferBase, relayOrigin);
+    expect(syncLinkUrl('1234'), '$relayOrigin/sync#1234');
+    expect(SyncServer.relayRoot, '$relayOrigin/api/sync');
+    expect(kSyncMaxDevices, 0);
+    var sent = 0;
+    final client = RelayClient(MockClient((request) async {
+      sent++;
+      expect(request.followRedirects, false);
+      return http.Response('', 302, headers: {'location': 'https://example.org'});
+    }));
+    expect((await client.get(Uri.parse('$relayOrigin/api/v/test'))).statusCode, 302);
+    for (final url in ['http://$relayHost/api/s/test', '$relayOrigin:8443/api/s/test',
+        '$relayOrigin.evil.org/api/s/test', 'https://other.example/api/sync/test',
+        '$relayOrigin/api/log', 'https://user@$relayHost/api/v/x']) {
+      await expectLater(client.get(Uri.parse(url)), throwsA(isA<http.ClientException>()));
+    }
+    expect(sent, 1);
+    client.close();
+  });
+
+  test('External bundled services blocked, provider media left intact', () {
+    for (final host in ['pair.vespertv.app', 'vespertv.app.', 'api.github.com',
+        'v3-cinemeta.strem.io', 'api.themoviedb.org', '1.1.1.1', 'lrclib.net']) {
+      expect(allowConnection(Uri.https(host, '/')), false, reason: host);
+    }
+    expect(allowConnection(Uri.parse('https://tv.provider.example/live')), true);
+    expect(allowConnection(Uri.parse('http://192.168.1.5:8096/playlist')), true);
+    expect(allowConnection(Uri.parse('$relayOrigin/api/sync/ok')), true);
+  });
+
+  test('A linked device cannot move the sync to a media server', () async {
+    final secret = List.generate(16, (_) => Random.secure().nextInt(256));
+    await expectLater(SyncClient.forSecret(secret,
+        server: SyncServer('https://media.example/api/sync')),
+        throwsA(isA<Exception>()));
+  });
+
+  if (Platform.environment['FRIDOU_LIVE'] == '1') {
+    test('Encrypted one-use link through the deployed instance', () async {
+      FridouNetwork.install();
+      final item = await uploadCloudTransfer(
+        {'fixture': 'fridou'}, const Duration(minutes: 10), kind: 'sync-link', once: true);
+      try {
+        expect(await downloadCloudTransfer(item.code, kind: 'sync-link'), {'fixture': 'fridou'});
+        await expectLater(downloadCloudTransfer(item.code, kind: 'sync-link'), throwsA(isA<Exception>()));
+      } finally {
+        await deleteCloudTransfer(item.code);
+        HttpOverrides.global = null;
+      }
+    });
+  }
+}
