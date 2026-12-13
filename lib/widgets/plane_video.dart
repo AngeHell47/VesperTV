@@ -1,6 +1,9 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
@@ -47,6 +50,45 @@ class PlaneVideo extends StatefulWidget {
 
 class PlaneVideoState extends State<PlaneVideo> {
   final _key = GlobalKey();
+  final _textureKey = GlobalKey();
+
+  static final List<PlaneVideoState> _shown = [];
+
+  /// The texture picture [player] shows now (iPhone, or an Apple TV player
+  /// off the plane), as an image at most [maxWidth] wide: what stays on
+  /// screen while AetherEngine opens the stream mpv let go of
+  /// (EngineSwitchCover). Null when no place paints its texture (the plane
+  /// shows it, a page covers it), or the capture failed / came out empty
+  /// ([pictureLooksBlank]). Taken before mpv goes: its texture leaves with it.
+  static Future<ui.Image?> captureTexture(Player player,
+      {double maxWidth = 1280}) async {
+    for (final place in _shown.reversed) {
+      if (!identical(place.player, player) || !place.visible) continue;
+      if (identical(AppleTvVideoPlane.showing.value, player)) return null;
+      final boundary = place._textureKey.currentContext?.findRenderObject();
+      if (boundary is! RenderRepaintBoundary ||
+          !boundary.attached ||
+          !boundary.hasSize ||
+          boundary.size.isEmpty) {
+        continue;
+      }
+      try {
+        final ratio = (maxWidth / boundary.size.width).clamp(0.25, 2.0);
+        final image = await boundary.toImage(pixelRatio: ratio);
+        if (await pictureLooksBlank(image)) {
+          image.dispose();
+          debugPrint('EngineSwitch: the texture picture came out blank');
+          return null;
+        }
+        return image;
+      } catch (e) {
+        debugPrint('EngineSwitch: no texture picture ($e)');
+        return null;
+      }
+    }
+    return null;
+  }
+
   bool _tickerOn = true;
   bool _registered = false;
 
@@ -65,6 +107,7 @@ class PlaneVideoState extends State<PlaneVideo> {
   @override
   void initState() {
     super.initState();
+    _shown.add(this);
     if (AppleTvVideoPlane.available) {
       _registered = true;
       AppleTvVideoPlane.registerHole(this);
@@ -93,6 +136,7 @@ class PlaneVideoState extends State<PlaneVideo> {
 
   @override
   void dispose() {
+    _shown.remove(this);
     if (_registered) AppleTvVideoPlane.unregisterHole(this);
     super.dispose();
   }
@@ -111,7 +155,9 @@ class PlaneVideoState extends State<PlaneVideo> {
       );
 
   Widget _picture() {
-    if (!_registered) return widget.child;
+    // Its own layer, for [captureTexture].
+    final texture = RepaintBoundary(key: _textureKey, child: widget.child);
+    if (!_registered) return texture;
     return ValueListenableBuilder<Player?>(
       valueListenable: AppleTvVideoPlane.showing,
       builder: (context, showing, _) {
@@ -119,7 +165,7 @@ class PlaneVideoState extends State<PlaneVideo> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Offstage(offstage: on, child: widget.child),
+            Offstage(offstage: on, child: texture),
             // Own repaint boundary: the clear must be its own small picture,
             // drawn onto the frame after what's behind it (inside a bigger
             // cached picture it would only clear that picture's pixels).
@@ -150,4 +196,27 @@ class _RenderPlaneHole extends RenderBox {
     context.canvas
         .drawRect(offset & size, Paint()..blendMode = BlendMode.clear);
   }
+}
+
+/// A captured picture with (almost) one colour (a texture the capture
+/// didn't reach comes out black or clear): the logo instead.
+@visibleForTesting
+Future<bool> pictureLooksBlank(ui.Image image) async {
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  if (data == null || data.lengthInBytes < 4) return true;
+  final pixels = data.lengthInBytes ~/ 4;
+  final step = (pixels / 2000).ceil().clamp(1, pixels);
+  var lo = 255 * 3, hi = 0, opaque = 0, seen = 0;
+  for (var i = 0; i < pixels; i += step) {
+    final o = i * 4;
+    final a = data.getUint8(o + 3);
+    seen++;
+    if (a < 16) continue;
+    opaque++;
+    final sum = data.getUint8(o) + data.getUint8(o + 1) + data.getUint8(o + 2);
+    if (sum < lo) lo = sum;
+    if (sum > hi) hi = sum;
+  }
+  if (opaque < seen ~/ 2) return true;
+  return hi - lo < 24;
 }

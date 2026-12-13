@@ -267,6 +267,7 @@ class AppleTvVideoPlane {
     // Never while the TV switches its mode (MoltenVK).
     await AppleTvDisplayMatch.settled();
     if (native.disposed) return false;
+    endHold('another picture takes the plane');
     final other = _attached;
     if (other != null) await _detach(other, 'another picture takes the plane');
     Map<String, Object?>? shown;
@@ -562,7 +563,10 @@ class AppleTvVideoPlane {
         _attached = null;
         _watch?.cancel();
         _watch = null;
-        if (identical(showing.value, player)) showing.value = null;
+        // A kept last picture ([holdLastPicture]): its holes stay clear and
+        // the plane stays on screen until [endHold].
+        final kept = identical(_held, player);
+        if (identical(showing.value, player) && !kept) showing.value = null;
         final native = player.platform;
         if (native is NativePlayer && !native.disposed) {
           await _set(native, 'vid', 'no')
@@ -572,9 +576,80 @@ class AppleTvVideoPlane {
         _fitApplied = const {};
         _lastFit = null;
         await _flagStarting(false);
-        await _hide();
-        debugPrint('VideoPlane: off (the player closed)');
+        if (!kept) await _hide();
+        debugPrint(kept
+            ? 'VideoPlane: off (the player closed), its last picture stays '
+                'on screen'
+            : 'VideoPlane: off (the player closed)');
       });
+
+  // ---- The last picture kept while AetherEngine takes over -------------
+
+  /// mpv's last picture stays on screen while AetherEngine opens the
+  /// stream mpv let go of (Automatic: a DV / HDR channel from the preview
+  /// or one that turned out HDR in full screen; owner, 2026-12-12: "the
+  /// picture didn't freeze it shows the logo"). The plane's Metal layer
+  /// keeps the last frame mpv presented after mpv's output closes (no
+  /// screenshot: HDR included); the plane goes full screen and stays put
+  /// (no hole moves or hides it) until [endHold]. AetherEngine's own
+  /// picture sits behind this plane (VesperAetherPlugin puts its container
+  /// at the back of the window when it shows), so hiding the plane at its
+  /// first frame reveals it.
+  static final ValueNotifier<bool> holding = ValueNotifier(false);
+  static Player? _held;
+  static Timer? _holdTimer;
+
+  /// No AetherEngine picture after this: the plane lets go anyway.
+  static const holdLimit = Duration(seconds: 20);
+
+  /// Keeps [player]'s last picture full screen; false when its picture
+  /// isn't on the plane (texture, not Apple TV, not drawing yet).
+  static bool holdLastPicture(Player player, {required String why}) {
+    if (!identical(_attached, player) || !identical(showing.value, player)) {
+      return false;
+    }
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (view == null || view.devicePixelRatio <= 0) return false;
+    final size = view.physicalSize / view.devicePixelRatio;
+    if (size.isEmpty) return false;
+    final rect = Offset.zero & size;
+    _held = player;
+    holding.value = true;
+    _holdTimer?.cancel();
+    _holdTimer = Timer(
+        holdLimit,
+        () => endHold('no new picture after '
+            '${holdLimit.inSeconds} s'));
+    _sentRect = rect;
+    _onScreen = true;
+    unawaited(_channel.invokeMethod<void>('VesperPlane.Frame', {
+      'x': rect.left,
+      'y': rect.top,
+      'w': rect.width,
+      'h': rect.height,
+      'radius': 0.0,
+    }).catchError((Object e) => debugPrint('VideoPlane: frame failed: $e')));
+    debugPrint('VideoPlane: last picture kept full screen '
+        '(${size.width.round()}x${size.height.round()}, $why)');
+    return true;
+  }
+
+  /// The kept picture goes ([holdLastPicture]): AetherEngine's first frame,
+  /// the screen closing, another player taking the plane, [holdLimit].
+  static void endHold(String why) {
+    final held = _held;
+    if (held == null) return;
+    _held = null;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    holding.value = false;
+    if (identical(showing.value, held)) showing.value = null;
+    _onScreen = false;
+    _sentRect = null;
+    unawaited(_hide());
+    debugPrint('VideoPlane: last picture let go ($why)');
+    SchedulerBinding.instance.scheduleFrame();
+  }
 
   static Future<void> _hide() async {
     _onScreen = false;
@@ -685,6 +760,8 @@ class AppleTvVideoPlane {
   /// player it shows is (the last registered wins: full screen over the
   /// guide's preview); no visible hole, it hides.
   static void _afterFrame(Duration _) {
+    // A kept last picture stays full screen ([holdLastPicture]).
+    if (_held != null) return;
     final player = showing.value;
     PlaneVideoState? top;
     if (player != null) {
@@ -747,6 +824,10 @@ class AppleTvVideoPlane {
 
   @visibleForTesting
   static void debugReset() {
+    _held = null;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    holding.value = false;
     _attached = null;
     _watch?.cancel();
     _watch = null;

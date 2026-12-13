@@ -1,6 +1,7 @@
 import '../utils/refined_finish.dart';
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,6 +42,7 @@ import '../services/app_log.dart';
 import '../services/apple_tv_comeback.dart';
 import '../services/held_key_swallow.dart';
 import '../services/apple_tv_display.dart';
+import '../services/apple_tv_video_plane.dart';
 import '../services/apple_tv_render_size.dart';
 import '../widgets/plane_video.dart';
 import '../services/archive_ready_watch.dart';
@@ -254,10 +256,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// The open whose mpv picture was checked for DV / HDR ([_checkHdr]).
   String? _hdrChecked;
 
-  /// mpv handed the stream to AetherEngine in this screen: the channel's
-  /// logo + a spinner over the black until AetherEngine's first picture
-  /// (owner's "2", 2026-12-12).
+  /// mpv handed the stream to AetherEngine in this screen: a cover until
+  /// AetherEngine's first picture ([EngineSwitchCover]): mpv's last picture
+  /// frozen ([_planeHeld] on Apple TV's plane, [_frozen] from the texture),
+  /// else the channel's logo, with one spinner.
   bool _aetherCover = false;
+
+  /// Apple TV: mpv's plane keeps its last picture
+  /// ([AppleTvVideoPlane.holdLastPicture]) until AetherEngine shows one.
+  bool _planeHeld = false;
+
+  /// mpv's last texture picture (iPhone, or Apple TV off the plane).
+  ui.Image? _frozen;
   late Channel _currentChannel;
   bool _controlsVisible = true;
 
@@ -1267,8 +1277,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _aetherCover = true;
       debugPrint('PlayerEngine: ${_currentChannel.name}: the preview (mpv) '
           'lets go, full screen -> AetherEngine (${decision!.why})');
+      // Its last picture stays, frozen, until AetherEngine's first one.
+      _planeHeld = AppleTvVideoPlane.holdLastPicture(taken,
+          why: 'the preview -> AetherEngine');
       DesktopTimeshift.release(taken);
-      previewLetGo = DesktopLiveRecovery.disposePlayerAndWait(taken)
+      final keep = _planeHeld ? Future<void>.value() : _keepLastPicture(taken);
+      previewLetGo = keep
+          .then((_) => DesktopLiveRecovery.disposePlayerAndWait(taken))
           .timeout(const Duration(seconds: 3), onTimeout: () {})
           .catchError((Object _) {});
     }
@@ -1422,8 +1437,17 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           AtmosTitles.record(channel.id);
         }
       });
+      // AetherEngine's first picture: the frozen one goes.
+      void onFirstFrame() {
+        if (aether.firstFrame.value) {
+          _dropLastPicture("AetherEngine's first picture");
+        }
+      }
+
+      aether.firstFrame.addListener(onFirstFrame);
       _aetherInfoOff = () {
         aether.info.removeListener(onInfo);
+        aether.firstFrame.removeListener(onFirstFrame);
         unawaited(atmos.cancel());
       };
     } else if (_player.state.height != null) {
@@ -1554,17 +1578,28 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     await _stopListeningToPlayer();
     DesktopTimeshift.release(old);
     DesktopLiveRecovery.of(old).stop();
+    // mpv's last picture stays, frozen, until AetherEngine's first one.
+    final held = AppleTvVideoPlane.holdLastPicture(old,
+        why: 'full screen mpv -> AetherEngine');
+    if (!held) await _keepLastPicture(old);
     await DesktopLiveRecovery.disposePlayerAndWait(old)
         .timeout(const Duration(seconds: 3), onTimeout: () {})
         .catchError((Object _) {});
     if (!mounted) {
       _switchingEngine = false;
+      if (held) AppleTvVideoPlane.endHold('the player closed');
       return;
     }
     // Decides again (a change in Settings meanwhile gives mpv back).
     final created = newDesktopPlayer(bigCache: true, aetherFor: channel);
     configureDesktopStreamPlayer(created, 'player');
     final storage = context.read<StorageService>();
+    if (!isAetherPlayer(created)) {
+      if (held) AppleTvVideoPlane.endHold('mpv plays it again');
+      _dropLastPicture('mpv plays it again');
+    } else if (held) {
+      _planeHeld = true;
+    }
     setState(() {
       _aetherCover = isAetherPlayer(created);
       _player = created;
@@ -1577,6 +1612,44 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _listenToPlayer();
     _switchingEngine = false;
     await _openMedia(channel, start: at);
+  }
+
+  /// mpv's texture picture (iPhone, or an Apple TV player off the plane)
+  /// kept for [EngineSwitchCover] before mpv goes; nothing (the logo) when
+  /// none can be captured. Never waits more than 800 ms.
+  Future<void> _keepLastPicture(Player mpv) async {
+    ui.Image? image;
+    try {
+      image = await PlaneVideoState.captureTexture(mpv)
+          .timeout(const Duration(milliseconds: 800), onTimeout: () => null);
+    } catch (_) {}
+    if (image == null) {
+      debugPrint('EngineSwitch: no picture to keep, the channel logo');
+      return;
+    }
+    if (!mounted) {
+      image.dispose();
+      return;
+    }
+    debugPrint('EngineSwitch: last picture kept '
+        '(${image.width}x${image.height}, texture)');
+    final old = _frozen;
+    setState(() => _frozen = image);
+    old?.dispose();
+  }
+
+  /// The frozen picture goes ([_keepLastPicture], the plane's hold).
+  void _dropLastPicture(String why, {bool rebuild = true}) {
+    if (_planeHeld) AppleTvVideoPlane.endHold(why);
+    final frozen = _frozen;
+    if (!_planeHeld && frozen == null) return;
+    _planeHeld = false;
+    _frozen = null;
+    if (rebuild && mounted) setState(() {});
+    // After the frame that stops drawing it.
+    if (frozen != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => frozen.dispose());
+    }
   }
 
   /// The AetherEngine player gives way to a new mpv player in this screen,
@@ -1592,6 +1665,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             ? old.state.position
             : null);
     debugPrint('PlayerEngine: ${channel.name} $why: mpv plays it');
+    _dropLastPicture('mpv plays it');
     ++_openGeneration;
     _timeshift.state.removeListener(_onTimeshiftChanged);
     await _stopListeningToPlayer();
@@ -1800,15 +1874,21 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               player: aether,
               fit: fit,
               why: _isLive ? 'full screen, live' : 'full screen'),
-          // mpv handed the stream over: the logo + a spinner, not black,
-          // until AetherEngine's first picture.
+          // mpv handed the stream over: its last picture frozen (or the
+          // logo) + one spinner until AetherEngine's first picture.
           if (_aetherCover)
             Positioned.fill(
               child: ValueListenableBuilder<bool>(
                 valueListenable: aether.firstFrame,
                 builder: (context, shown, _) => shown
                     ? const SizedBox.shrink()
-                    : EngineSwitchCover(channel: _currentChannel),
+                    : ValueListenableBuilder<bool>(
+                        valueListenable: AppleTvVideoPlane.holding,
+                        builder: (context, held, _) => EngineSwitchCover(
+                            channel: _currentChannel,
+                            frozen: _frozen,
+                            heldOnPlane: _planeHeld && held),
+                      ),
               ),
             ),
           // Radio channels: logo, name and guide (mpv's is in PlaneVideo).
@@ -1878,6 +1958,17 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 style: prefs.subtitleStyle.mediaKit(),
                 textScaler: TextScaler.linear(prefs.subtitleScale))),
       ],
+    );
+  }
+
+  /// [child] (the buffering spinner) waits while [EngineSwitchCover] is up:
+  /// it has its own (owner, 1278: two spinners at once).
+  Widget _unlessSwitchCover(Widget child) {
+    final aether = aetherOf(_player);
+    if (!_aetherCover || aether == null) return child;
+    return ValueListenableBuilder<bool>(
+      valueListenable: aether.firstFrame,
+      builder: (context, shown, _) => shown ? child : const SizedBox.shrink(),
     );
   }
 
@@ -2173,6 +2264,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   @override
   void dispose() {
+    _dropLastPicture('the player closed', rebuild: false);
     ChannelNumberKeys.instance.unregister(this);
     BoxInUse.playerScreens--;
     if (isAppleTv) GlassBlur.videoScreenClosed();
@@ -2268,9 +2360,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       if (_isLive && !_inCatchup) {
         final channel = _currentChannel;
         _liveScrub.cancel('leaving full screen');
+        // The guide focuses this channel's row meanwhile (nothing plays yet).
+        DesktopMiniPlayer.instance.returningFromFullScreen(channel);
         unawaited(aether.closed
             .timeout(const Duration(seconds: 2), onTimeout: () {})
-            .then((_) => DesktopMiniPlayer.instance.play(channel)));
+            .then((_) => DesktopMiniPlayer.instance.playReturning(channel)));
       }
       Navigator.of(context).pop();
       return;
@@ -4982,7 +5076,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   if (_tvError case final error?)
                     _tvErrorView(error)
                   else
-                    DesktopBufferingSpinner(player: _player),
+                    _unlessSwitchCover(
+                        DesktopBufferingSpinner(player: _player)),
                   if (!_isLive)
                     UpNextBubble(
                       mode: context.read<StorageService>().getUpNextMode(),

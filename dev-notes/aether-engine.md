@@ -105,6 +105,36 @@ HDR for example with TNT and skysports too." Decision table `PlayerEngine.decide
   costs that much delay behind live (a raw TS channel fills it at 1x after its burst). Swift:
   compiled on the iOS / tvOS CI only.
 - Tests: test/player_engine_hdr_test.dart (decision table, memory, tags, names).
+- **The switch's cover** (owner, TestFlight 1278, ESPN 4K: "Double spinner and the picture
+  didn't freeze it shows the logo"; `claude/aether-switch-cover`): until AetherEngine's first
+  picture, `EngineSwitchCover` shows mpv's last picture frozen with one spinner in the middle
+  (the player's buffering spinner, `DesktopBufferingSpinner`, waits while the cover is up).
+  - Apple TV, mpv on the plane: `AppleTvVideoPlane.holdLastPicture` keeps the plane full
+    screen and visible while mpv closes (`playerClosing` keeps its holes clear and doesn't
+    hide it; the hole callback leaves it alone), so the Metal layer's last presented frame
+    stays on screen, HDR included, no screenshot. AetherEngine's container goes to the back of
+    the window when it shows (VesperAetherPlugin `ensureContainer`), so the held plane sits in
+    front of it; `endHold` hides the plane at AetherEngine's first frame, the screen closing,
+    `_useMpv`, another player attaching, or 20 s. The cover then draws only the spinner.
+    Relies on the layer keeping its contents after mpv's Vulkan output (MoltenVK swapchain) is
+    destroyed (`vid=no`, then dispose): **not seen on a device yet**. If it doesn't, the owner
+    sees black + spinner for that moment: Send log `VideoPlane: last picture kept full screen`
+    then `VideoPlane: last picture let go (AetherEngine's first picture)`.
+  - Texture (iPhone, an Apple TV player off the plane): media_kit unregisters the texture on
+    dispose, so the last frame doesn't simply stay. `PlaneVideoState.captureTexture` takes the
+    texture's place (`RepaintBoundary.toImage`, at most 1280 wide, before mpv goes, 800 ms
+    cap); a capture that comes out one colour (`pictureLooksBlank`: Impeller not reaching the
+    external texture) = the logo. Log `EngineSwitch: last picture kept (WxH, texture)` /
+    `EngineSwitch: no picture to keep, the channel logo`. Not seen on an iPhone yet.
+  - Nothing kept (or a zap inside AetherEngine): the channel's logo above the spinner.
+  - Back from an AetherEngine full screen: the guide's preview reopens the channel ~0-2 s
+    later, so the TV home found nothing playing and focused the tabs / groups (LOG-CSS4JW,
+    "restore: nothing playing, tabs column"; owner 1278 photo). `_handleBack` now calls
+    `DesktopMiniPlayer.returningFromFullScreen(channel)`: `takeJustMinimized` is true and
+    `returningChannel` counts as playing for the guide's restore and group choice (6 s, until
+    `play` / `clear`); `playReturning` reopens it unless another channel started meanwhile.
+  - Tests: engine_switch_cover_test (7), guide_back_from_aether_test (3; the "nothing coming
+    back" case logs LOG-CSS4JW's line).
 
 ### Before 2026-12-12
 Every full screen AetherEngine can play uses it (owner, 2026-12-03, after 1160

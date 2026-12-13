@@ -186,6 +186,8 @@ class DesktopMiniPlayer {
   }
 
   void play(Channel ch) {
+    _returning = null;
+    _returningAt = null;
     _listenForComeback();
     _catchup?.dispose();
     _catchup = null;
@@ -279,6 +281,43 @@ class DesktopMiniPlayer {
         DateTime.now().difference(at) < const Duration(seconds: 3);
   }
 
+  /// A full screen on AetherEngine closed on this live channel
+  /// ([returningFromFullScreen]): the preview opens it again once the engine
+  /// let go of its stream (one connection), a moment after the guide shows.
+  Channel? _returning;
+  DateTime? _returningAt;
+
+  /// Back from an AetherEngine full screen on [ch]: nothing is handed over
+  /// (mpv let go of the preview's stream), so the TV home's "back from full
+  /// screen" ([takeJustMinimized]) and its playing channel
+  /// ([returningChannel]) come from here. Owner, 1278: Back from ESPN 4K
+  /// opened the groups with Favourites focused, not the guide's row
+  /// (LOG-CSS4JW: "restore: nothing playing, tabs column").
+  void returningFromFullScreen(Channel ch) {
+    _returning = ch;
+    _returningAt = DateTime.now();
+    _minimizedAt = _returningAt;
+  }
+
+  /// The channel the preview is about to play again
+  /// ([returningFromFullScreen]); null once it plays, another channel
+  /// started, or after 6 s.
+  Channel? get returningChannel {
+    final ch = _returning, at = _returningAt;
+    if (ch == null || at == null) return null;
+    if (DateTime.now().difference(at) > const Duration(seconds: 6)) {
+      return null;
+    }
+    return ch;
+  }
+
+  /// The preview plays [ch] again ([returningFromFullScreen]), unless
+  /// another channel started or it was cleared meanwhile.
+  void playReturning(Channel ch) {
+    if (_returning?.id != ch.id) return;
+    play(ch);
+  }
+
   (Player, VideoController)? take() {
     final player = _player;
     final controller = _controller;
@@ -309,6 +348,8 @@ class DesktopMiniPlayer {
   /// at it even though a different channel was now also playing on top.
   void clear() {
     _openToken++;
+    _returning = null;
+    _returningAt = null;
     // Its Tuliprox stream ends on the server now ([Tuliprox.release]).
     final leaving = channel.value;
     if (leaving != null) unawaited(Tuliprox.instance.release(leaving));

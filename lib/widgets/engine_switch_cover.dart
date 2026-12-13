@@ -1,50 +1,88 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../models/channel.dart';
 
-/// Over the black while AetherEngine opens a stream mpv was playing (a DV /
-/// HDR channel taken from the preview, or one that turned out HDR): the
-/// channel's logo and a spinner (owner's "2", 2026-12-12). The preview's
-/// own last frame isn't used: on Apple TV it is on mpv's native plane (no
-/// Flutter texture to keep), and mpv's screenshot of an HDR frame comes out
-/// without tone mapping (washed out) while it holds the one connection.
+/// What shows while AetherEngine opens a stream mpv was playing (a DV / HDR
+/// channel taken from the preview, or one that turned out HDR), until its
+/// first picture: the picture mpv showed last, frozen, like Android's zap
+/// cover (owner, 1278: "the picture didn't freeze it shows the logo"), with
+/// one small spinner in the middle (1278 showed two: this one and the
+/// player's buffering spinner, which now waits while this is up).
+///
+/// - [heldOnPlane]: Apple TV, mpv's native plane keeps its last frame
+///   (AppleTvVideoPlane.holdLastPicture): this draws nothing but the spinner,
+///   so the plane shows through AetherVideo's hole (HDR included).
+/// - [frozen]: mpv's texture picture captured before it went (iPhone, or an
+///   Apple TV player off the plane): drawn as the picture mode fills.
+/// - Neither (no picture to keep, a zap inside AetherEngine): the channel's
+///   logo over black.
 class EngineSwitchCover extends StatelessWidget {
-  const EngineSwitchCover({super.key, required this.channel});
+  const EngineSwitchCover(
+      {super.key,
+      required this.channel,
+      this.frozen,
+      this.heldOnPlane = false,
+      this.fit = BoxFit.contain});
 
   final Channel channel;
+  final ui.Image? frozen;
+  final bool heldOnPlane;
+  final BoxFit fit;
+
+  static const spinnerKey = ValueKey('engine-switch-spinner');
+  static const logoKey = ValueKey('engine-switch-logo');
+  static const frozenKey = ValueKey('engine-switch-frozen');
 
   @override
   Widget build(BuildContext context) {
-    final logo = channel.logoUrl;
-    return ColoredBox(
-      color: Colors.black,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (logo != null && logo.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: SizedBox(
-                  width: 160,
-                  height: 90,
-                  child: Image.network(logo,
-                      fit: BoxFit.contain,
-                      cacheWidth: 320,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                ),
-              ),
-            const SizedBox(
-              width: 36,
-              height: 36,
-              child: CircularProgressIndicator(
-                  strokeWidth: 3, color: Colors.white70),
-            ),
-          ],
+    const spinner = Center(
+      child: SizedBox(
+        key: spinnerKey,
+        width: 36,
+        height: 36,
+        child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white70),
+      ),
+    );
+    if (heldOnPlane) return const IgnorePointer(child: spinner);
+    final picture = frozen;
+    if (picture != null) {
+      return IgnorePointer(
+        child: ColoredBox(
+          color: Colors.black,
+          child: Stack(fit: StackFit.expand, children: [
+            RawImage(key: frozenKey, image: picture, fit: fit),
+            spinner,
+          ]),
         ),
+      );
+    }
+    final logo = channel.logoUrl;
+    return IgnorePointer(
+      child: ColoredBox(
+        color: Colors.black,
+        child: Stack(fit: StackFit.expand, children: [
+          if (logo != null && logo.isNotEmpty)
+            // Above the spinner, which stays in the middle like every
+            // other spinner of the player.
+            Align(
+              alignment: const Alignment(0, -0.32),
+              child: SizedBox(
+                key: logoKey,
+                width: 160,
+                height: 90,
+                child: Image.network(logo,
+                    fit: BoxFit.contain,
+                    cacheWidth: 320,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              ),
+            ),
+          spinner,
+        ]),
       ),
     );
   }

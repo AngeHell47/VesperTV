@@ -3083,7 +3083,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         MusicPlayer.instance.playWhenReady) {
       return;
     }
-    if (DesktopMiniPlayer.instance.channel.value == null) {
+    if (DesktopMiniPlayer.instance.channel.value == null &&
+        DesktopMiniPlayer.instance.returningChannel == null) {
       DesktopMiniPlayer.instance.play(parked);
     }
   }
@@ -4795,7 +4796,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // plays nothing there).
     final playing = playback.liveChannel ??
         playback.pendingResumeChannel ??
-        (usesMediaKitTarget ? DesktopMiniPlayer.instance.channel.value : null);
+        (usesMediaKitTarget
+            ? DesktopMiniPlayer.instance.channel.value ??
+                DesktopMiniPlayer.instance.returningChannel
+            : null);
     if (playing != null) {
       // A favorited channel lands on the pinned "Favourites" entry, not
       // its own real provider group — same priority already established
@@ -4843,9 +4847,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// (PlaybackService plays nothing there). Apple TV build 1050 (owner):
   /// Back from full screen always landed on the tabs column with every
   /// column open, because only PlaybackService was asked.
+  /// Back from an AetherEngine full screen, the preview opens its channel
+  /// again a moment later: that one meanwhile
+  /// ([DesktopMiniPlayer.returningChannel]; owner, 1278).
   Channel? _playingLive(PlaybackService playback) =>
       playback.liveChannel ??
-      (usesMediaKitTarget ? DesktopMiniPlayer.instance.channel.value : null);
+      (usesMediaKitTarget
+          ? DesktopMiniPlayer.instance.channel.value ??
+              DesktopMiniPlayer.instance.returningChannel
+          : null);
 
   void _focusPlayingInGuide([int tries = 3]) {
     if (!mounted) return;
