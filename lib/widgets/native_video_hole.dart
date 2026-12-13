@@ -79,6 +79,24 @@ class NativeVideoSurface {
 
   static ModalRoute<dynamic>? _gliding;
 
+  /// The player whose picture is in the TV PiP window (TvPip): its holes
+  /// are left out, so the main surface never takes it back meanwhile.
+  static int? _away;
+
+  static void floatAway(int playerId) {
+    _away = playerId;
+    if (_attached == playerId) _attached = null;
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
+  /// The window let it go: the next frame attaches it to its hole again.
+  static void floatBack(int playerId) {
+    if (_away != playerId) return;
+    _away = null;
+    _attached = null;
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
   /// Where the topmost visible hole of player [playerId] is (logical
   /// pixels): the preview a full-screen player glides out of. [skip]: the
   /// topmost hole not on that route instead, visible or not (the preview
@@ -135,6 +153,7 @@ class NativeVideoSurface {
     final glide = gliding;
     if (glide != null) {
       for (final hole in _holes.reversed) {
+        if (hole.widget.playerId == _away) continue;
         if (hole.visible && hole._route == glide) {
           top = hole;
           break;
@@ -146,6 +165,7 @@ class NativeVideoSurface {
     // tickers off.
     if (top == null) {
       for (final hole in _holes.reversed) {
+        if (hole.widget.playerId == _away) continue;
         if (hole.visible) {
           top = hole;
           break;

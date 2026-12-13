@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,16 @@ import 'ytm_account.dart';
 import 'ytm_parser.dart';
 
 export 'music_catalog.dart' show MusicUnavailable;
+
+/// What [YtmClient._decode] read of an answer: plain data, so it can come
+/// from an isolate.
+typedef _Answer<T> = ({
+  T? value,
+  MusicUnavailable? unavailable,
+  String? unreadable,
+  bool? loggedIn,
+  String? visitor,
+});
 
 /// V-Musik's catalogue: YouTube Music's own web client (InnerTube,
 /// WEB_REMIX): search, pages, radios, charts, moods, lyrics. The songs
@@ -81,10 +92,80 @@ class YtmClient implements MusicCatalog {
   @override
   bool get signedIn => _signIn() != null;
 
-  /// One request. [as]: a sign-in to try before it is kept (V-Musik settings
-  /// checking it); [needsAccount]: only a signed-in answer makes sense (the
-  /// library, likes, history); [signedOut]: as nobody.
+  /// An answer this big is read (JSON and parser) on an isolate of its own:
+  /// a genre page is 350 KB and over, and reading it held the UI while the
+  /// viewer typed on Personalize. Smaller ones aren't worth the isolate.
+  @visibleForTesting
+  static int isolateBytes = 64 * 1024;
+
+  /// Tests: answers read on an isolate so far.
+  @visibleForTesting
+  static int debugIsolateReads = 0;
+
+  static Object? _raw(Object? json) => json;
+
+  /// [bytes] read and parsed. Static, and [parse] must hold nothing of the
+  /// client: both go to the isolate ([_pageOf], [_moreOf]).
+  static _Answer<T> _decode<T>(
+      Uint8List bytes, T Function(Object? json) parse) {
+    final Object? json;
+    try {
+      json = jsonDecode(utf8.decode(bytes));
+    } catch (_) {
+      throw const MusicUnavailable('not JSON');
+    }
+    final context = json is Map ? json['responseContext'] : null;
+    final visitor = context is Map ? context['visitorData'] : null;
+    bool? loggedIn;
+    try {
+      loggedIn = loggedInOf(json);
+    } catch (_) {
+      // Doesn't say.
+    }
+    T? value;
+    MusicUnavailable? unavailable;
+    String? unreadable;
+    try {
+      value = parse(json);
+    } on MusicUnavailable catch (e) {
+      unavailable = e;
+    } catch (e) {
+      unreadable = '$e';
+    }
+    return (
+      value: value,
+      unavailable: unavailable,
+      unreadable: unreadable,
+      loggedIn: loggedIn,
+      visitor: visitor is String && visitor.isNotEmpty ? visitor : null,
+    );
+  }
+
+  static Future<_Answer<T>> _decodeAside<T>(
+      Uint8List bytes, T Function(Object? json) parse) async {
+    if (bytes.length < isolateBytes) return _decode(bytes, parse);
+    try {
+      final answer = await Isolate.run(() => _decode(bytes, parse));
+      debugIsolateReads++;
+      return answer;
+    } on MusicUnavailable {
+      rethrow;
+    } catch (e) {
+      debugPrint('Music: read on the main isolate (${e.runtimeType})');
+      return _decode(bytes, parse);
+    }
+  }
+
+  /// One request, its answer as it came ([_ask]).
   Future<Object?> _call(String endpoint, Map<String, Object?> body,
+          {bool needsAccount = false}) =>
+      _ask(endpoint, body, _raw, needsAccount: needsAccount);
+
+  /// One request, read by [parse]. [as]: a sign-in to try before it is kept
+  /// (V-Musik settings checking it); [needsAccount]: only a signed-in answer makes sense (the
+  /// library, likes, history); [signedOut]: as nobody.
+  Future<T> _ask<T>(String endpoint, Map<String, Object?> body,
+      T Function(Object? json) parse,
       {Map<String, String>? query,
       YtmSignIn? as,
       bool needsAccount = false,
@@ -147,29 +228,26 @@ class YtmClient implements MusicCatalog {
       if (as != null) throw const MusicUnavailable('signed out');
       _expired(account);
       if (needsAccount) throw const MusicUnavailable('signed out');
-      return _call(endpoint, body, query: query, signedOut: true);
+      return _ask(endpoint, body, parse, query: query, signedOut: true);
     }
     if (response.statusCode != 200) {
       debugPrint('Music: $endpoint HTTP ${response.statusCode}');
       throw MusicUnavailable('HTTP ${response.statusCode}');
     }
-    final Object? data;
-    try {
-      data = jsonDecode(utf8.decode(response.bodyBytes));
-    } catch (_) {
-      throw const MusicUnavailable('not JSON');
-    }
-    if (account != null && as == null && loggedInOf(data) == false) {
+    final answer = await _decodeAside(response.bodyBytes, parse);
+    if (account != null && as == null && answer.loggedIn == false) {
       // Google ended the sign-in (signed out elsewhere, a password change):
       // the answer is a signed-out one.
       _expired(account);
       if (needsAccount) throw const MusicUnavailable('signed out');
     }
-    if (account == null && data is Map && _visitor == null) {
-      final visitor = (data['responseContext'] as Map?)?['visitorData'];
-      if (visitor is String && visitor.isNotEmpty) _visitor = visitor;
+    if (account == null) _visitor ??= answer.visitor;
+    if (answer.unavailable case final e?) throw e;
+    if (answer.unreadable case final e?) {
+      debugPrint('Music: $endpoint answer unreadable: $e');
+      throw const MusicUnavailable('unreadable');
     }
-    return data;
+    return answer.value as T;
   }
 
   /// The signed-in headers music.youtube.com sends: the cookies and the
@@ -182,25 +260,25 @@ class YtmClient implements MusicCatalog {
         'x-origin': YtmSignIn.musicOrigin,
       };
 
-  /// [_call], then [parse]. The parsers leave out an item they can't read,
-  /// but a field that changed type still throws (a cast's TypeError): that
+  /// [_ask] for a list or a page. The parsers leave out an item they can't
+  /// read, but a field that changed type still throws (a cast's TypeError): that
   /// is "YouTube Music didn't answer" too, so every caller's
   /// `on MusicUnavailable` shows Retry instead of a spinner for good (alpha
   /// 1195 review).
   Future<T> _read<T>(String endpoint, Map<String, Object?> body,
-      T Function(Object? json) parse,
-      {YtmSignIn? as, bool needsAccount = false}) async {
-    final json =
-        await _call(endpoint, body, as: as, needsAccount: needsAccount);
-    try {
-      return parse(json);
-    } on MusicUnavailable {
-      rethrow;
-    } catch (e) {
-      debugPrint('Music: $endpoint answer unreadable: $e');
-      throw const MusicUnavailable('unreadable');
-    }
-  }
+          T Function(Object? json) parse,
+          {YtmSignIn? as, bool needsAccount = false}) =>
+      _ask(endpoint, body, parse, as: as, needsAccount: needsAccount);
+
+  static MusicPage Function(Object? json) _pageOf(String id) =>
+      (json) => parsePage(json, id);
+
+  static ({List<MusicTrack> tracks, String? continuation}) Function(
+      Object? json) _moreOf(
+          MusicPage? page) =>
+      (json) => parseMore(json, page: page);
+
+  static List<MusicTrack> _songsOf(Object? json) => parseSearch(json).songs;
 
   /// Everything YouTube Music finds: top result, songs, albums, artists...
   @override
@@ -215,10 +293,8 @@ class YtmClient implements MusicCatalog {
 
   /// Songs only (the Songs chip): more of them than [search] gives.
   @override
-  Future<List<MusicTrack>> searchSongs(String query) => _read(
-      'search',
-      {'query': query, 'params': songsFilter},
-      (json) => parseSearch(json).songs);
+  Future<List<MusicTrack>> searchSongs(String query) =>
+      _read('search', {'query': query, 'params': songsFilter}, _songsOf);
 
   /// Words completing [input] and a few quick results.
   @override
@@ -269,7 +345,7 @@ class YtmClient implements MusicCatalog {
             'browseId': id,
             if (params != null) 'params': params,
           },
-          (json) => parsePage(json, id))
+          _pageOf(id))
       .then((p) => _kids() ? MusicKids.page(p) : p);
 
   MusicSearchResults _forKids(MusicSearchResults r) =>
@@ -283,8 +359,7 @@ class YtmClient implements MusicCatalog {
   Future<({List<MusicTrack> tracks, String? continuation})> more(
           String continuation,
           {MusicPage? page}) =>
-      _read('browse', {'continuation': continuation},
-          (json) => parseMore(json, page: page));
+      _read('browse', {'continuation': continuation}, _moreOf(page));
 
   /// Songs that go with [videoId] (YouTube Music's radio / "Up next"), or a
   /// playlist's radio ([playlistId], an artist's Mix).

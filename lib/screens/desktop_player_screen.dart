@@ -268,6 +268,25 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   /// mpv's last texture picture (iPhone, or Apple TV off the plane).
   ui.Image? _frozen;
+
+  /// [_frozen] was taken from the guide's preview: its pane, not this
+  /// screen's, so the viewer's picture mode is put on it here like
+  /// AetherEngine will. One taken here is this screen already in that
+  /// mode: drawn as it is.
+  bool _frozenFromPreview = false;
+
+  /// The video area ([_video]): where the plane's kept picture is drawn
+  /// while this page slides in ([AppleTvVideoPlane.holdLastPicture]).
+  final _videoAreaKey = GlobalKey();
+
+  /// [_videoAreaKey]'s rect in the window, through the route's slide.
+  Rect? _videoAreaRect() {
+    final box = _videoAreaKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return MatrixUtils.transformRect(
+        box.getTransformTo(null), Offset.zero & box.size);
+  }
+
   late Channel _currentChannel;
   bool _controlsVisible = true;
 
@@ -1279,9 +1298,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           'lets go, full screen -> AetherEngine (${decision!.why})');
       // Its last picture stays, frozen, until AetherEngine's first one.
       _planeHeld = AppleTvVideoPlane.holdLastPicture(taken,
-          why: 'the preview -> AetherEngine');
+          why: 'the preview -> AetherEngine', follow: _videoAreaRect);
       DesktopTimeshift.release(taken);
-      final keep = _planeHeld ? Future<void>.value() : _keepLastPicture(taken);
+      final keep = _planeHeld
+          ? Future<void>.value()
+          : _keepLastPicture(taken, fromPreview: true);
       previewLetGo = keep
           .then((_) => DesktopLiveRecovery.disposePlayerAndWait(taken))
           .timeout(const Duration(seconds: 3), onTimeout: () {})
@@ -1580,8 +1601,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     DesktopLiveRecovery.of(old).stop();
     // mpv's last picture stays, frozen, until AetherEngine's first one.
     final held = AppleTvVideoPlane.holdLastPicture(old,
-        why: 'full screen mpv -> AetherEngine');
-    if (!held) await _keepLastPicture(old);
+        why: 'full screen mpv -> AetherEngine', follow: _videoAreaRect);
+    if (!held) await _keepLastPicture(old, fromPreview: false);
     await DesktopLiveRecovery.disposePlayerAndWait(old)
         .timeout(const Duration(seconds: 3), onTimeout: () {})
         .catchError((Object _) {});
@@ -1617,7 +1638,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// mpv's texture picture (iPhone, or an Apple TV player off the plane)
   /// kept for [EngineSwitchCover] before mpv goes; nothing (the logo) when
   /// none can be captured. Never waits more than 800 ms.
-  Future<void> _keepLastPicture(Player mpv) async {
+  Future<void> _keepLastPicture(Player mpv, {required bool fromPreview}) async {
     ui.Image? image;
     try {
       image = await PlaneVideoState.captureTexture(mpv)
@@ -1634,7 +1655,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     debugPrint('EngineSwitch: last picture kept '
         '(${image.width}x${image.height}, texture)');
     final old = _frozen;
-    setState(() => _frozen = image);
+    setState(() {
+      _frozen = image;
+      _frozenFromPreview = fromPreview;
+    });
     old?.dispose();
   }
 
@@ -1887,6 +1911,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                         builder: (context, held, _) => EngineSwitchCover(
                             channel: _currentChannel,
                             frozen: _frozen,
+                            fit: _frozenFromPreview ? fit : VideoFit.fit,
                             heldOnPlane: _planeHeld && held),
                       ),
               ),
@@ -4944,7 +4969,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 // button (which isn't part of that overlay at all) short of
                 // closing the app. This screen's own overlay below is the
                 // only controls surface.
-                _video(context.watch<AppPreferences>()),
+                KeyedSubtree(
+                    key: _videoAreaKey,
+                    child: _video(context.watch<AppPreferences>())),
                 if (!_inPip && !_pipStarting)
                   Positioned(
                     top: 64,

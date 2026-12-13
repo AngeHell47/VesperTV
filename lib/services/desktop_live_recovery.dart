@@ -16,6 +16,7 @@ import 'channel_copy_fallback.dart';
 import 'desktop_audio.dart';
 import 'desktop_stream_setup.dart';
 import 'live_backup_servers.dart';
+import 'live_loop_watch.dart';
 import 'mpv_freeze_guard.dart';
 import 'playlist_edits.dart' show ProbeResult;
 import 'playlist_user_agent.dart';
@@ -144,6 +145,10 @@ class DesktopLiveRecovery {
     nudge: _nudge,
     reload: () async => _trouble('frozen'),
     noData: (_) => _trouble('no data'),
+    onLoop: () {
+      final channel = _channel;
+      if (channel != null) unawaited(LiveLoopWatch.tellViewer(channel));
+    },
   );
 
   static const _waits = [2, 4, 8, 15, 30];

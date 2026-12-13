@@ -219,6 +219,7 @@ public class TsSpliceTest {
   // --- The timeline alone (video in decode order, an audio gap, a late sample) ---
 
   private static final class Av {
+    final StreamStats stats = new StreamStats(null);
     final TsSplice.Timeline timeline;
     final FakeTrackOutput videoOut;
     final FakeTrackOutput audioOut;
@@ -229,7 +230,7 @@ public class TsSpliceTest {
 
     Av() {
       FakeExtractorOutput output = new FakeExtractorOutput();
-      timeline = new TsSplice.Timeline(output, null);
+      timeline = new TsSplice.Timeline(output, stats);
       timeline.active = true;
       video = timeline.track(1, C.TRACK_TYPE_VIDEO);
       audio = timeline.track(2, C.TRACK_TYPE_AUDIO);
@@ -237,6 +238,11 @@ public class TsSpliceTest {
       audio.format(new Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).build());
       videoOut = output.trackOutputs.get(1);
       audioOut = output.trackOutputs.get(2);
+    }
+
+    long key(long timeUs) {
+      video.sampleMetadata(timeUs, C.BUFFER_FLAG_KEY_FRAME, 0, 0, null);
+      return videoOut.getSampleTimeUs(videoSamples++);
     }
 
     long video(long timeUs) {
@@ -278,6 +284,163 @@ public class TsSpliceTest {
     long picture = av.video(-19_000_000);
     assertTrue(Math.abs(picture - jumped) < 50_000);
     assertEquals(1, av.timeline.jumps);
+  }
+
+  // ------------------------------------------------------------ a live reload (seek), same reader
+
+  /** [first], then the player's live reload (Pause/Play, a jump in the copy), then [second]. */
+  private static FakeTrackOutput reloaded(
+      Extractor extractor, FakeExtractorOutput output, byte[] first, byte[] second)
+      throws IOException {
+    extractor.init(output);
+    byte[][] loads = {first, second};
+    for (int i = 0; i < loads.length; i++) {
+      if (i > 0) {
+        extractor.seek(0, 0);
+        output.clearTrackOutputs();
+      }
+      FakeExtractorInput input =
+          new FakeExtractorInput.Builder()
+              .setData(loads[i])
+              .setSimulateUnknownLength(true)
+              .setSimulatePartialReads(true)
+              .build();
+      PositionHolder position = new PositionHolder();
+      while (extractor.read(input, position) != Extractor.RESULT_END_OF_INPUT) {}
+    }
+    return onlyTrack(output);
+  }
+
+  @Test
+  public void aReloadOnAClockBelowTheFirst_startsAtZero() throws IOException {
+    // LOG-8LZTYN: the provider's feed started over on a lower clock, then the stuck picture was
+    // reloaded in place: 151 s and 164 s of still picture and an empty buffer. media3 keeps its
+    // first clock base over a live reload, so every sample comes before 0, and the player
+    // throws those away until the clock has caught up.
+    byte[] first = connection(0x101, 90_000_000, FRAMES);
+    byte[] lower = connection(0x101, 90_000_000 - 150 * 90_000, FRAMES);
+    FakeTrackOutput alone =
+        reloaded(new TsExtractor(), new FakeExtractorOutput(), first, lower);
+    assertEquals(-150_000_000, alone.getSampleTimeUs(0), 1_000);
+
+    StreamStats stats = new StreamStats(null);
+    FakeTrackOutput track = reloaded(splicing(stats), new FakeExtractorOutput(), first, lower);
+    assertEquals(0, track.getSampleTimeUs(0));
+    assertContinuous(track, FRAMES);
+    // Not a jump in the stream: the log doesn't count it as one.
+    assertEquals(0, stats.tsJumps.get());
+  }
+
+  @Test
+  public void aRealPlayerReloadedOnALowerClock_playsAtOnce() throws Exception {
+    // ExoPlayer itself: the stuck picture's reload (a seek on a live stream = a new load from 0).
+    assertTrue(playedSecondsAfterReload(true) > 10);
+    // media3's own reader: nothing until the clock has caught up.
+    assertEquals(0, playedSecondsAfterReload(false), 1);
+  }
+
+  /** Seconds of the second connection the player plays; its clock is 150 s below the first's. */
+  private static double playedSecondsAfterReload(boolean splice) throws Exception {
+    ScriptedLive upstream =
+        new ScriptedLive(
+            connection(0x101, 90_000_000, LONG),
+            connection(0x101, 90_000_000 - 150 * 90_000, LONG));
+    upstream.cut = false;
+    int[] played = {0};
+    androidx.media3.test.utils.FakeRenderer renderer =
+        new androidx.media3.test.utils.FakeRenderer(C.TRACK_TYPE_AUDIO) {
+          @Override
+          protected boolean shouldProcessBuffer(long bufferTimeUs, long playbackPositionUs) {
+            // As media3's decoders do: samples before the reset position are never shown.
+            if (bufferTimeUs - 1_000_000_000_000L >= 0) played[0]++;
+            return true;
+          }
+        };
+    androidx.media3.exoplayer.ExoPlayer player =
+        new androidx.media3.test.utils.TestExoPlayerBuilder(
+                androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .setClock(new androidx.media3.test.utils.FakeClock(/* isAutoAdvancing= */ true))
+            .setRenderers(renderer)
+            .build();
+    androidx.media3.extractor.ExtractorsFactory factory =
+        new androidx.media3.extractor.DefaultExtractorsFactory();
+    player.setMediaSource(
+        new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
+                () -> upstream, splice ? TsSplice.wrap(factory, null) : factory)
+            .createMediaSource(androidx.media3.common.MediaItem.fromUri(LIVE_URL)));
+    player.prepare();
+    waitFor(player, () -> player.getPlaybackState() == androidx.media3.common.Player.STATE_READY);
+    played[0] = 0;
+    player.seekTo(0);
+    player.play();
+    waitFor(player, () -> player.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED);
+    player.release();
+    return played[0] * FRAME_TICKS / 90_000.0;
+  }
+
+  private static void waitFor(
+      androidx.media3.exoplayer.ExoPlayer player, java.util.function.BooleanSupplier done)
+      throws Exception {
+    long until = System.currentTimeMillis() + 20_000;
+    while (System.currentTimeMillis() < until
+        && !done.getAsBoolean()
+        && player.getPlayerError() == null) {
+      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+      Thread.sleep(5);
+    }
+    assertTrue("state " + player.getPlaybackState(), done.getAsBoolean());
+  }
+
+  @Test
+  public void aLoopsSmallSteps_areNotedForTheSendLog_andLetThrough() {
+    Av av = new Av();
+    // Ordinary: keyframes every 8 frames, B frames out of order, sound every 20 ms.
+    long[] order = {0, 120_000, 40_000, 80_000, 240_000, 160_000, 200_000, 280_000};
+    for (long gop = 0; gop < 5; gop++) {
+      for (int i = 0; i < order.length; i++) {
+        long t = gop * 320_000 + order[i];
+        if (i == 0) av.key(t);
+        else av.video(t);
+      }
+    }
+    for (long t = 0; t < 1_600_000; t += 20_000) av.audio(t);
+    assertEquals("", av.stats.tsStepsText());
+    // A seam: the sound 0.3 s later, the picture's next keyframe 0.12 s back.
+    assertEquals(1_900_000, av.audio(1_900_000));
+    assertEquals(1_440_000, av.key(1_440_000));
+    assertEquals(
+        "audio +0.32 s at 1.9 s | video -0.12 s at 1.4 s", av.stats.tsStepsText());
+    assertEquals(0, av.timeline.jumps);
+    // A few per stream, not a line for every seam of a night.
+    for (int i = 2; i < 500; i++) av.audio(i * 1_900_000L);
+    assertTrue(av.stats.tsStepsText().split("\\|").length <= 8);
+  }
+
+  @Test
+  public void aReloadOnTheSameClock_keepsItsTimes() throws IOException {
+    byte[] first = connection(0x101, 90_000_000, FRAMES);
+    byte[] next = connection(0x101, 90_000_000 + 60 * 90_000, FRAMES);
+    FakeTrackOutput track =
+        reloaded(splicing(null), new FakeExtractorOutput(), first, next);
+    assertEquals(60_000_000, track.getSampleTimeUs(0), 1_000);
+    assertContinuous(track, FRAMES);
+  }
+
+  @Test
+  public void afterAReloadBelowTheFirstClock_bothTracksShareTheMove() {
+    Av av = new Av();
+    for (long t = 0; t <= 1_000_000; t += 40_000) av.video(t);
+    for (long t = 0; t <= 1_000_000; t += 20_000) av.audio(t);
+    av.timeline.reset();
+    // Picture and sound stay together; the sound that started a little earlier stays before it.
+    assertEquals(0, av.video(-164_000_000));
+    assertEquals(-200_000, av.audio(-164_200_000));
+    assertEquals(40_000, av.video(-163_960_000));
+    assertEquals(100_000, av.audio(-163_900_000));
+    // The next reload decides for itself.
+    av.timeline.reset();
+    assertEquals(5_000_000, av.video(5_000_000));
+    assertEquals(0, av.timeline.jumps);
   }
 
   // ------------------------------------------------------- our reopen: what the server resends
@@ -494,6 +657,8 @@ public class TsSpliceTest {
     private int opened = -1;
     private int off;
     final java.util.List<Long> positions = new java.util.ArrayList<>();
+    /** The first connections fail at their end (else they just end). */
+    boolean cut = true;
 
     ScriptedLive(byte[]... connections) {
       this.connections = connections;
@@ -516,7 +681,7 @@ public class TsSpliceTest {
         throws IOException {
       byte[] data = connections[opened];
       if (off >= data.length) {
-        if (opened < connections.length - 1) {
+        if (cut && opened < connections.length - 1) {
           throw new IOException("Software caused connection abort");
         }
         return C.RESULT_END_OF_INPUT;

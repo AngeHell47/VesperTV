@@ -486,20 +486,27 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
               channel: episode,
               queue: _allEpisodes,
               queueSeasons: Map.of(_seasonOfEpisode))));
-    } else if (!await ExternalPlayer.instance.handOff(episode)) {
-      // (Settings > Playback > external player took it otherwise: one
-      // episode, no Up Next.)
-      if (!mounted) return;
+    } else {
       // The queue lets playback auto-advance into the next episode near the
-      // end (see `PlaybackService._nextInQueue`), across seasons too.
-      context
-          .read<PlaybackService>()
-          .setUpNextQueue(_allEpisodes, seasons: Map.of(_seasonOfEpisode));
+      // end (see `PlaybackService._nextInQueue`), across seasons too. Set
+      // before another player app may take the episode (Settings > Playback:
+      // one episode, no Up Next there): Continue Watching then knows what
+      // comes after it.
+      _setQueue();
+      if (await ExternalPlayer.instance.handOff(episode)) {
+        _refreshProgress();
+        return;
+      }
+      if (!mounted) return;
       await Navigator.of(context).push(
           PlayerPageRoute(builder: (_) => PlayerScreen(channel: episode)));
     }
     _refreshProgress();
   }
+
+  void _setQueue() => context
+      .read<PlaybackService>()
+      .setUpNextQueue(_allEpisodes, seasons: Map.of(_seasonOfEpisode));
 
   /// Null in tests/screens built without the app's providers.
   EpisodeAlerts? _alerts({bool listen = false}) {
@@ -610,13 +617,10 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                             ? tr('Mark as unwatched')
                             : tr('Mark as watched'))),
                     if (offered && pickFirst != null)
-                      TvDialogOption(
-                          onPressed: () => Navigator.pop(ctx, 'external'),
-                          child: Text(tr('Open in external player')))
-                    else if (externalPlayerOption(
-                            ctx, offered ? episode : null, 'external')
-                        case final option?)
-                      option,
+                      ...externalPlayerRows(ctx, 'external')
+                    else
+                      ...externalPlayerOptions(
+                          ctx, offered ? episode : null, 'external'),
                     TvDialogOption(
                         onPressed: () => Navigator.pop(ctx),
                         child: Text(tr('Cancel'))),
@@ -644,6 +648,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         if (mounted) setState(() => _startingId = null);
       }
     } else {
+      _setQueue();
       await openInExternalPlayer(context, episode);
     }
     _refreshProgress();

@@ -8,6 +8,10 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 import 'subtitle_tracks.dart';
 import 'vod_buffering.dart';
 
+/// Whether a file is a playlist's ([iptv]) or a Media Hub source's, and how
+/// many connections that source [allowed] (null = unknown).
+typedef ReadAheadSource = ({bool iptv, int? allowed});
+
 /// Puts movie / episode buffering in Send log.
 ///
 /// Viewers of one IPTV server reported buffering on its 4K movies, which
@@ -16,19 +20,19 @@ import 'vod_buffering.dart';
 /// nothing. This polls the player's stats every 5 s while a movie or episode
 /// plays (see [VodStallTracker] for the lines).
 class VodStallLog {
-  VodStallLog(this._current, {int? Function()? connections})
-      : _connections = connections ?? (() => null);
+  VodStallLog(this._current, {ReadAheadSource Function()? connections})
+      : _connections = connections ?? (() => (iptv: true, allowed: null));
 
   static const _stats = MethodChannel('vespertv/stats');
 
   /// The playing controller when it is a movie / episode, else null.
   final VideoPlayerHdrController? Function() _current;
 
-  /// How many connections the playing file's source allows: the
+  /// The playing file's source and how many connections it allows: the
   /// subscription's `max_connections` for a provider's file (3 for "0" =
   /// unlimited), 3 for a Media Hub source, null when unknown (M3U, or an
   /// account that never said).
-  final int? Function() _connections;
+  final ReadAheadSource Function() _connections;
   final _tracker = VodStallTracker();
   Timer? _timer;
   int? _readAheadAsked;
@@ -58,14 +62,25 @@ class VodStallLog {
   /// only if your IPTV provider gives you more than 1 connection"). The
   /// subscription's limit caps the connections: a second one on a
   /// 1-connection account cuts the first.
+  ///
   /// The read-ahead for a file of [fileMbps]: how many connections it may
-  /// use, or null to leave it off. A big file always (3, or fewer when the
-  /// source says so); any other file once the download fell behind it
-  /// ([behind]) and only when its source allows 2+ connections ([allowed];
-  /// null = unknown = not).
+  /// use, or null to leave it off. [on]: the switch for its source.
+  /// - Media Hub: a big file always, another one once the download fell
+  ///   behind it ([behind]), over what the source allows (3).
+  /// - A playlist's file ([iptv]) with its switch off (the default): never
+  ///   more than one connection, whatever the account's limit says: a big
+  ///   file reads ahead on that one, any other is left alone.
+  /// - Switched on: what the account allows ([allowed]); unknown (an M3U) =
+  ///   3 for a big file, as the viewer said it allows more than one, and
+  ///   off for another one.
   static int? readAheadPlan(
-      {required double fileMbps, required bool behind, required int? allowed}) {
+      {required double fileMbps,
+      required bool behind,
+      required bool iptv,
+      required bool on,
+      required int? allowed}) {
     final big = fileMbps >= VodStallTracker.readAheadMbps;
+    if (!on) return iptv && big ? 1 : null;
     if (big) return (allowed ?? 3).clamp(1, 3);
     if (!behind || allowed == null || allowed < 2) return null;
     return allowed.clamp(2, 3);
@@ -77,15 +92,15 @@ class VodStallLog {
     final big = mbps >= VodStallTracker.readAheadMbps;
     if (!big && !_tracker.downloadBehind) return;
     _readAheadAsked = id;
-    if (!VodBuffering.readAhead) {
-      debugPrint('VodBuffer: read-ahead off (Settings)');
-      return;
-    }
-    final allowed = _connections();
-    final most = readAheadPlan(fileMbps: mbps, behind: true, allowed: allowed);
+    final (:iptv, :allowed) = _connections();
+    final on = iptv ? VodBuffering.readAheadIptv : VodBuffering.readAhead;
+    final most = readAheadPlan(
+        fileMbps: mbps, behind: true, iptv: iptv, on: on, allowed: allowed);
+    final off =
+        on ? null : 'Faster downloads: ${iptv ? 'IPTV' : 'Media Hub'} is off';
     if (most == null) {
-      debugPrint('VodBuffer: download slower than the file; read-ahead not '
-          'used: ${allowed == null ? 'the connection limit of the source is unknown' : 'the subscription allows 1 connection'}');
+      debugPrint('VodBuffer: ${big ? '' : 'download slower than the file; '}'
+          'read-ahead not used: ${off ?? (allowed == null ? 'the connection limit of the source is unknown' : 'the subscription allows 1 connection')}');
       return;
     }
     final r = await _stats.invokeMapMethod<Object?, Object?>('setReadAhead', {
@@ -95,9 +110,40 @@ class VodStallLog {
       'maxConnections': most,
     });
     debugPrint(r?['on'] == true
-        ? 'VodBuffer: read-ahead on${big ? '' : ' (download slower than the file)'}, '
-            'up to $most connection${most == 1 ? '' : 's'}, ${r?['windowMb']} MB in memory'
+        ? readAheadOnLine(r,
+            fileMbps: mbps, connections: most, big: big, off: off)
         : 'VodBuffer: read-ahead not used: ${r?['reason'] ?? '?'}');
+  }
+
+  /// The Send-log line when the read-ahead is on: its ring, why that size
+  /// (the box's free memory when the movie started), how long it plays at
+  /// this file's rate, the player's own buffer, the Java heap (2026-12-13,
+  /// Shield Pro freezes on big remuxes: one log tells whether it helped).
+  /// [off]: the switch that keeps it at one connection.
+  @visibleForTesting
+  static String readAheadOnLine(Map<Object?, Object?>? r,
+      {required double fileMbps,
+      required int connections,
+      required bool big,
+      String? off}) {
+    int n(String key) => (r?[key] as num?)?.toInt() ?? 0;
+    String plays(int mb) => fileMbps <= 0
+        ? '?'
+        : VodStallTracker._clock(
+            Duration(seconds: (mb * 8.388608 / fileMbps).round()));
+    final ring = n('windowMb');
+    final player = n('playerBufferMb');
+    final why = r?['sizeWhy'];
+    final where = r?['nativeMemory'] == true
+        ? 'outside the Java heap'
+        : 'in the Java heap';
+    return 'VodBuffer: read-ahead on${big ? '' : ' (download slower than the file)'}, '
+        'up to $connections connection${connections == 1 ? '' : 's'}${off == null ? '' : ' ($off)'}, '
+        '$ring MB in memory $where = ${plays(ring)} of this file at '
+        '${fileMbps.round()} Mbit/s'
+        '${why == null ? '' : ' (size: $why; box ${n('memFreeMb')} MB free of ${n('memTotalMb')}, ${n('memKeepMb')} kept for the rest)'}'
+        '${player > 0 ? '; the player\'s own $player MB = ${plays(player)}' : ''}'
+        '; Java heap ${n('heapUsedMb')} of ${n('heapMaxMb')} MB';
   }
 
   Future<void> _poll() async {

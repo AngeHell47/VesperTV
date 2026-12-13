@@ -1,5 +1,56 @@
 # Faster downloads for big files (was: read-ahead to storage), Android
 
+**Now (2026-12-13, `claude/bigger-movie-buffer`): the ring is sized by the memory free when the movie
+starts, and it lives outside the Java heap.** A Shield Pro froze on 100 GB remuxes (~111 Mbit/s over
+2 h) that Vimu plays on the same box: the source is fast enough on average, so its dips must be ridden
+out. The 64 MB ring + the player's 256 MB = ~23 s of such a file.
+- **Not in the Java heap any more.** Android's `ByteBuffer.allocateDirect` is a non-movable array in
+  the Java heap (ART), so the old 64 MB ring sat in the 512 MB heap beside the player's 256 MB buffer
+  (GC pressure on the exact files that freeze). `ReadAheadStore` makes 4 MB blocks with
+  `SharedMemory` (API 27+: native memory, backed only as written, unmapped + closed when freed; every
+  access under ReadAhead's lock, since reading an unmapped buffer ends the app). Older Android or a
+  refused `SharedMemory` = the old 1 MB direct buffers, 64 MB.
+- **Size** (`ReadAheadMemory.plan`, at arm): low-RAM device or under 2.5 GB total = 64 MB ("a small
+  box"); else keep = max(3 x Android's low-memory threshold, total / 5) for the rest of the box, ring
+  = min(free - keep, total / 4, 1 GB), floored to 8 MB; 64 MB or less = 64 ("little memory free").
+  Filled lazily: memory is only taken as the download gets ahead.
+
+  | box (total, free at start) | ring | + player's 256 MB, at 111 Mbit/s |
+  |---|---|---|
+  | Homatics 4 GB, swap full (~600 free) | 64 MB (as today, now off-heap) | ~24 s (player's part 192 MB on a 384 MB heap: ~19 s) |
+  | Homatics 4 GB, fresh (~2.4 GB free) | 968 MB (a quarter) | ~92 s |
+  | Shield Pro 3 GB, 1.5 GB free | 752 MB | ~76 s |
+  | Shield Pro 3 GB, 1.3 GB free | 648 MB | ~68 s |
+  | Shield Pro 3 GB, 900 MB free | 248 MB | ~38 s |
+  | Shield Pro 3 GB, 700 MB free | 64 MB | ~24 s |
+  | Fire Stick 4K Max 2 GB / 1.7 GB stick | 64 MB ("a small box") | unchanged |
+- **Gives memory back** without a hiccup: `onTrimMemory` UI_HIDDEN or worse (VesperTV off screen,
+  PiP over another app) / RUNNING_CRITICAL = 64 MB, RUNNING_LOW = a quarter, MODERATE = half; and
+  every 5 s while downloading (Android 14+ no longer sends the RUNNING_* levels) `lowMemory` or free
+  under 2 x threshold = shrink, room again while on screen = grow back. A shrink keeps everything
+  downloaded up to the new end (read position - kept behind + new size); past it the workers restart
+  there (no `starts++`), so the player never waits for bytes it already had. Freed with the player
+  (`VideoPlayer.dispose` -> release). Live, Multiview tiles, recordings never arm a ring (unchanged).
+- **One connection too**: a 1-connection account (`maxConnections` 1) waits for the closed
+  connection to go (up to 2 s, `closing` count) before opening the next one, so a seek or restart
+  never has two open at once. The 2+ connections rule for extra connections is unchanged. No new
+  Settings switch (Faster downloads covers it).
+- **Send log** at arm: `VodBuffer: read-ahead on, up to 1 connection, 648 MB in memory outside the
+  Java heap = 0:49 of this file at 111 Mbit/s (size: the memory free; box 1300 MB free of 3020, 648
+  kept for the rest); the player's own 256 MB = 0:19; Java heap 190 of 512 MB`; a resize:
+  `read-ahead ring 648 -> 64 MB (40 MB held, was 312): trim UI hidden` (`readAheadNote`); getStats
+  `readAheadLimitMb`, `readAheadHeldMb`. Freeze verdicts as before. logcat only (`VesperReadAhead`,
+  after the player closes): `off after N restarts; gave back 648 MB native memory in 3 ms`.
+- **Other suspects in our own player** (looked at, not changed): the Java heap above (fixed by moving
+  the ring); `OnDemandLoadControl` restarts a movie only with 10 s buffered after a stall, so near the
+  file's rate each stall lasts long (a fix that costs nothing if the ring rides out dips); TrueHD /
+  DTS-HD decoded by FFmpeg in software, whose audio underruns show in `VodBuffer` lines. Frame-rate
+  switching happens once at start; 4K raster is not a candidate for a movie with no menus over it.
+- **Tests**: `ReadAheadMemoryTest` (7: the table above), `ReadAheadTest` +3 (a shrink while playing
+  keeps every byte in order and frees memory; never under 64 MB; a source alternating 800 / 40 KB/s
+  every 600 ms played at 200 KB/s: a 16 KB ring froze 1.9 s, a 512 KB ring 0 s, three runs),
+  `vod_stall_log_test` +1 (the line). Native suite 370. Not run on any box.
+
 **Now (+956): several connections into a 64 MB memory ring.** The storage version (+954/+955,
 below) worked as designed but froze on the owner's Homatics: with 3 connections at 114 Mbit/s
 for an 80 Mbit/s file, the box wrote the ring file at 15 MB/s but read it back at only 6 MB/s
@@ -7,8 +58,8 @@ for an 80 Mbit/s file, the box wrote the ring file at 15 MB/s but read it back a
 the page cache before the player reached them). Storage held 1:30-2:40 of the movie while the
 player refilled at ~0.7x real time: 10 s playing, 10-20 s frozen. The connections were the part
 that worked (56 -> 86 -> 114 Mbit/s on TorBox), so the ring moved to memory: `Tuning.windowBytes`
-64 MB of 1 MB direct `ByteBuffer`s (outside the Java heap, allocated as first written, dropped on
-release), segments 8 MB, 4 MB kept behind, 8 MB wait gap. No storage, no flash wear, no free-space
+64 MB of 1 MB direct `ByteBuffer`s (allocated as first written, dropped on release; on Android
+these are Java heap, see the 2026-12-13 section), segments 8 MB, 4 MB kept behind, 8 MB wait gap. No storage, no flash wear, no free-space
 rule. Setting renamed **Faster downloads for big files** (same key `vesper_read_ahead`); Send log
 says `read-ahead on, up to 64 MB in memory` and `+ m:ss read ahead (3 connections)`. Lost: minutes
 of cushion (memory ring + the player's 192 MB = ~25 s at 80 Mbit/s). If a box with plenty of RAM
@@ -68,7 +119,9 @@ up from memory) and Settings > Playback > Movies & TV Shows > **Read ahead to st
 `VodBuffering.readAhead`). `StatsBridge` method `setReadAhead {playerId, on}` -> `{on, reason?,
 windowMb}`.
 
-**Any file that falls behind (2026-11-29, LOG-88RB32 + owner: "extend that feature to all files ... only if your IPTV provider gives you more than 1 connection")**: a KPN box's 6.3 Mbit/s episode came in at 3.2-5.4 Mbit/s and froze at 0:34 / 1:21 while another player (Golku) played it. Now `VodStallLog._readAhead` also arms a smaller file once `VodStallTracker.downloadBehind` (a freeze with the download slower than the file, or the 4th+ look with under 8 s buffered and the last 10 s slower than 90 % of the file), and only when its source allows 2+ connections: `PlaybackService._readAheadConnections` = 3 for a Media Hub source, the playlist's Xtream `max_connections` (`PlaylistProfile.maxConnections`), 3 for an account that reports "0" (= unlimited, owner: "0 can be counted as unlimited"; `PlaylistProfile.unlimitedConnections`, Playlists shows Max connections: Unlimited), null (= off) for M3U / unknown. `VodStallLog.readAheadPlan` decides; `setReadAhead` now takes `maxConnections` (native `ReadAhead.setMaxConnections`, 1-3: a second connection on a 1-connection account cuts the first). Big files keep 3, or fewer when the account says so. Settings row renamed **Faster downloads** (8 languages). Log: `VodBuffer: read-ahead on (download slower than the file), up to 2 connections` / `... read-ahead not used: the subscription allows 1 connection`. Not box-tested.
+**Any file that falls behind (2026-11-29, LOG-88RB32 + owner: "extend that feature to all files ... only if your IPTV provider gives you more than 1 connection")**: a KPN box's 6.3 Mbit/s episode came in at 3.2-5.4 Mbit/s and froze at 0:34 / 1:21 while another player (Golku) played it. Now `VodStallLog._readAhead` also arms a smaller file once `VodStallTracker.downloadBehind` (a freeze with the download slower than the file, or the 4th+ look with under 8 s buffered and the last 10 s slower than 90 % of the file), and only when its source allows 2+ connections: `PlaybackService._readAheadConnections` = 3 for a Media Hub source, the playlist's Xtream `max_connections` (`PlaylistProfile.maxConnections`), 3 for an account that reports "0" (= unlimited, owner: "0 can be counted as unlimited"; `PlaylistProfile.unlimitedConnections`, Playlists shows Max connections: Unlimited), null (= off) for M3U / unknown. `VodStallLog.readAheadPlan` decides; `setReadAhead` now takes `maxConnections` (native `ReadAhead.setMaxConnections`, 1-3: a second connection on a 1-connection account cuts the first). Big files: 3, fewer when the account says so. Settings row renamed **Faster downloads** (8 languages). Log: `VodBuffer: read-ahead on (download slower than the file), up to 2 connections` / `... read-ahead not used: the subscription allows 1 connection`. Not box-tested.
+
+**Two switches (2026-12-13, 1.0.76; owner: "Fast download should be off by default for IPTV a separate one for media hub is fine since they don't have the same kind of restrictions")**: **Faster downloads: Media Hub** (`vesper_read_ahead`, on: unchanged; off = no read-ahead) and **Faster downloads: IPTV** (`vesper_iptv_read_ahead`, off, device-only like the other). IPTV off = never more than ONE connection for a provider's file, whatever the account's limit says: a big file still reads ahead on that one, a smaller one is left alone. IPTV on = the account's limit; unknown (M3U) = 3 for a big file (the viewer said it allows more than one), off for a smaller one. `PlaybackService.readAheadSourceOf` says whose file it is: an IPTV copy picked in a Media Hub title's Sources plays as a Media Hub title but is the provider's file (`HubIptvSources.playlistOfCopy`; it got 3 connections before). `VodStallLog.readAheadPlan` decides; log `..., up to 1 connection (Faster downloads: IPTV is off)`. test/vod_stall_log_test.dart. Turning IPTV on is checked first (`FasterDownloadsCheck`, the limits of the viewer's shown playlists): every playlist allows 1 = refused; one allows 2+ = "can take up to 2 / 3" first; unknown only = asks (Cancel focused in both), with the playlists that stay on 1 named. Already on and an account allows 1: the row says "Off for <playlist>: 1 connection". Turning it off never asks. test/faster_downloads_test.dart.
 
 ## Send log
 `VodBuffer: read-ahead on, up to 4096 MB on storage` / `... not used: only 6.1 GB free`; freezes and

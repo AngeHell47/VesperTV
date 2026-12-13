@@ -78,6 +78,29 @@ void main() {
     return pillRect(tester);
   }
 
+  // Add Playlist's File row (2026-12-13): test/add_playlist_file_test.dart.
+  test('what ends the hold on Right', () {
+    KeyEvent down(LogicalKeyboardKey k) => KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.arrowRight,
+        logicalKey: k,
+        timeStamp: Duration.zero);
+    KeyEvent up(LogicalKeyboardKey k) => KeyUpEvent(
+        physicalKey: PhysicalKeyboardKey.arrowRight,
+        logicalKey: k,
+        timeStamp: Duration.zero);
+    const right = LogicalKeyboardKey.arrowRight;
+    expect(endsResumeHold(up(right)), isTrue);
+    expect(endsResumeHold(down(LogicalKeyboardKey.arrowDown)), isTrue);
+    // Another key let go while Right is held, and Right's own repeats.
+    expect(endsResumeHold(up(LogicalKeyboardKey.arrowDown)), isFalse);
+    expect(
+        endsResumeHold(const KeyRepeatEvent(
+            physicalKey: PhysicalKeyboardKey.arrowRight,
+            logicalKey: right,
+            timeStamp: Duration.zero)),
+        isFalse);
+  });
+
   testWidgets('the default is the bottom middle, 24 px up', (tester) async {
     final r = await pump(tester);
     expect(storage.getResumePillPlace(), 'middle');

@@ -77,6 +77,7 @@ import 'sports_screen.dart';
 import '../widgets/sports_widgets.dart' show SportsLogo;
 import '../services/vesper_ai/watch_list.dart';
 import '../services/apple_tv_render_size.dart';
+import '../services/tv_pip.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/desktop_video_status.dart';
@@ -335,6 +336,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return true;
   }
 
+  /// The PiP slot came or went; the remote on it stays in the pill.
+  void _pipChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (!_pillFocused || TvPip.instance.isActive) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = FocusManager.instance.primaryFocus;
+      if (mounted && (at == _pillScope || at?.context?.mounted != true)) {
+        _focusPill();
+      }
+    });
+  }
+
   /// The TV home under this Home came or went (a profile switch remounts
   /// it): its pill with it.
   void _rootPillChanged() {
@@ -429,6 +443,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _historyLoads = _playback.historyLoads;
     WatchList.instance.changes.addListener(_watchListChanged);
     HomeScreen.rootPill.addListener(_rootPillChanged);
+    // The pill's PiP slot comes and goes with the window.
+    TvPip.instance.floating.addListener(_pipChanged);
     HomeWallpaper.instance.changes.addListener(_loadWallpaper);
     unawaited(_loadWallpaper());
     _hub = context.read<ArchiveService?>()?..addListener(_hubChanged);
@@ -484,6 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _spotUp.dispose();
     _pillScope.dispose();
     HomeScreen.rootPill.removeListener(_rootPillChanged);
+    TvPip.instance.floating.removeListener(_pipChanged);
     HardwareKeyboard.instance.removeHandler(_noteKey);
     if (RemoteButtons.instance.home == _onRemoteAction) {
       RemoteButtons.instance.home = null;
@@ -1470,6 +1487,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _miniTimer = null;
     final channel = item.preview;
     if (channel == null ||
+        TvPip.instance.isActive ||
         !HomeScreen.showsMiniPlayer(context) ||
         !context.read<AppPreferences>().guideFocusPreview) {
       return;
@@ -1620,6 +1638,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _parkMini() async {
     if (usesMediaKitTarget) return;
     final playback = context.read<PlaybackService>();
+    // In the PiP window: it keeps floating.
+    if (TvPip.instance.floats(playback.controller)) return;
     final channel = playback.currentChannel;
     final resumeTo = playback.catchup?.live ?? channel;
     if (channel == null ||
@@ -2182,9 +2202,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(tr(item!.removeLabel)),
             ),
           if (playOnTvOption(context, tvItem, 'tv') case final option?) option,
-          if (externalPlayerOption(context, channel, 'external')
-              case final option?)
-            option,
+          ...externalPlayerOptions(context, channel, 'external'),
           if (i > 0)
             TvDialogOption(
               autofocus: firstFree,

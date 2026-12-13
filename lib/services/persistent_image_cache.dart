@@ -41,13 +41,27 @@ import 'package:path_provider/path_provider.dart';
 /// w342 and a few w1280 backdrops — fine even on an 8 GB Fire Stick) and
 /// 60 days; TMDB's terms cap caching their images at 6 months, so the
 /// stale period must stay under ~180 days.
-final CacheManager persistentImageCacheManager = CacheManager(
-  Config('noxplayer_posters',
-      fileService: DiagnosticImageFileService(),
-      stalePeriod: const Duration(days: 60),
-      maxNrOfCacheObjects: 1500,
-      fileSystem: _PersistentFileSystem('noxplayer_posters')),
-);
+final CacheManager persistentImageCacheManager =
+    CacheManager(_posterCacheConfig);
+
+final Config _posterCacheConfig = Config('noxplayer_posters',
+    fileService: DiagnosticImageFileService(),
+    stalePeriod: const Duration(days: 60),
+    maxNrOfCacheObjects: 1500,
+    fileSystem: _PersistentFileSystem('noxplayer_posters'));
+
+/// One `SELECT 1` on the posters' cache index (Send log's `dbWait posters=`):
+/// flutter_cache_manager keeps it in sqflite on Android / iPhone / Apple TV /
+/// Mac, with one read (and a write) per picture it hands out. False when it
+/// isn't open yet or isn't a database (Windows / Linux: a JSON file).
+Future<bool> pingPosterCache() async {
+  final repo = _posterCacheConfig.repo;
+  if (repo is! CacheObjectProvider) return false;
+  final db = repo.db;
+  if (db == null || !db.isOpen) return false;
+  await db.rawQuery('SELECT 1');
+  return true;
+}
 
 /// A cache of its own on the same storage as the posters (its own folder
 /// and file count), e.g. V-Musik's covers: they no longer push the posters

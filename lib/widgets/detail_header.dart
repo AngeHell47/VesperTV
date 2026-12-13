@@ -108,22 +108,20 @@ class DetailPillButton extends StatefulWidget {
   final VoidCallback? onFocused;
   final VoidCallback? onHold;
 
-  @override
-  State<DetailPillButton> createState() => _DetailPillButtonState();
-}
-
-class _DetailPillButtonState extends State<DetailPillButton> {
-  bool _focused = false;
+  /// How wide a pill with an icon and [label] comes out (not [compact]), for
+  /// a row that has to know whether its words fit.
+  static double labelledWidth(BuildContext context, String label, double s) =>
+      62 * s + 5 + _boldWidth(context, label, 14.5 * s);
 
   /// The label's width in bold (focused): the label always takes at least
   /// this, so focusing never widens the pill.
-  double _boldWidth(BuildContext context, String label, double s) {
+  static double _boldWidth(
+      BuildContext context, String label, double fontSize) {
     final painter = TextPainter(
       text: TextSpan(
           text: label,
-          style: DefaultTextStyle.of(context).style.merge(TextStyle(
-              fontSize: (widget.compact ? 13 : 14.5) * s,
-              fontWeight: FontWeight.bold))),
+          style: DefaultTextStyle.of(context).style.merge(
+              TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold))),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
@@ -132,6 +130,13 @@ class _DetailPillButtonState extends State<DetailPillButton> {
     painter.dispose();
     return w;
   }
+
+  @override
+  State<DetailPillButton> createState() => _DetailPillButtonState();
+}
+
+class _DetailPillButtonState extends State<DetailPillButton> {
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -184,8 +189,9 @@ class _DetailPillButtonState extends State<DetailPillButton> {
                 // Merkliste down, so Right / Down never reached it).
                 Flexible(
                     child: ConstrainedBox(
-                  constraints:
-                      BoxConstraints(minWidth: _boldWidth(context, label, s)),
+                  constraints: BoxConstraints(
+                      minWidth: DetailPillButton._boldWidth(
+                          context, label, (widget.compact ? 13 : 14.5) * s)),
                   child: Text(
                     label,
                     textAlign: TextAlign.center,

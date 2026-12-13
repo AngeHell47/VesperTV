@@ -11,17 +11,31 @@ import '../services/playback_service.dart';
 import '../widgets/tv_dialog_option.dart';
 import 'player_screen.dart';
 
-/// The hold menus' "Open in external player" row (Android, a stream another
-/// app can open: [ExternalPlayer.canOpen]); null when it doesn't apply.
-/// Pops [result] from the menu.
-Widget? externalPlayerOption<T>(
+/// The hold menus' external player rows (Android, a stream another app can
+/// open: [ExternalPlayer.canOpen]); none when it doesn't apply.
+List<Widget> externalPlayerOptions<T>(
         BuildContext menuContext, Channel? channel, T result) =>
     channel == null || !ExternalPlayer.instance.canOpen(channel)
-        ? null
-        : TvDialogOption(
-            onPressed: () => Navigator.of(menuContext).pop(result),
-            child: Text(tr('Open in external player')),
-          );
+        ? const []
+        : externalPlayerRows(menuContext, result);
+
+/// "Open in VLC" (the Player app's name) and "Open in another player…"
+/// (Android's list, this once); no app set = one row, Android asks. Both
+/// pop [result]; which one it was waits in [ExternalPlayer.choose].
+List<Widget> externalPlayerRows<T>(BuildContext menuContext, T result) {
+  final player = ExternalPlayer.instance;
+  Widget row(String label, {required bool ask}) => TvDialogOption(
+        onPressed: () {
+          player.choose(ask: ask);
+          Navigator.of(menuContext).pop(result);
+        },
+        child: Text(label),
+      );
+  return [
+    row(player.labelFor(), ask: false),
+    if (player.offersAnother) row(tr('Open in another player…'), ask: true),
+  ];
+}
 
 /// Open in external player (owner, 2026-12-03: "per stream"): [channel] in
 /// the viewer's player app whatever Settings' automatic choice says. When

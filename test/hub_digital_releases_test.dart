@@ -39,7 +39,7 @@ void main() {
   final today = DateTime(2026, 11, 29);
 
   Map<String, dynamic> entry(String title, int year, String digital,
-          {int votes = 100, String? imdb}) =>
+          {int votes = 100, String? imdb, String? theatres}) =>
       {
         'released': digital,
         'movie': {
@@ -47,7 +47,7 @@ void main() {
           'year': year,
           'ids': {'trakt': votes, 'imdb': imdb ?? 'tt${10000 + votes}'},
           'overview': 'About $title',
-          'released': '$year-06-19',
+          'released': theatres ?? '$year-06-19',
           'runtime': 104,
           'genres': ['animation', 'science-fiction'],
           'votes': votes,
@@ -415,11 +415,18 @@ void main() {
             isRestricted: true,
             createdAt: DateTime(2026)),
       ]);
+      // The service asks with the real date here: digital in the last 30
+      // days, in theatres at most 180 days before.
+      String daysAgo(int days) => DateTime.now()
+          .subtract(Duration(days: days))
+          .toIso8601String()
+          .substring(0, 10);
       archive = ArchiveService(storage,
           cache: _Cache(),
           digital: service([
             for (var i = 1; i <= 10; i++)
-              entry('Film $i', 2026, '2026-11-20', votes: i)
+              entry('Film $i', DateTime.now().year, daysAgo(10),
+                  votes: i, theatres: daysAgo(70))
           ], asked: []));
       addTearDown(archive.dispose);
     }

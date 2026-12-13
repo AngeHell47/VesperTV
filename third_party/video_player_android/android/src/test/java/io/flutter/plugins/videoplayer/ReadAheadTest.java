@@ -66,6 +66,10 @@ public class ReadAheadTest {
   /** Thrown by the next download read (once). */
   private final AtomicReference<Throwable> breakRead = new AtomicReference<>();
   private final Object shared = new Object();
+  /** A source whose speed changes over time (bytes/s per period), like a CDN with dips. */
+  private volatile long[] dipRates;
+  private volatile long dipPeriodMs;
+  private volatile long dipStartNs;
   private long sharedStartNs;
   private long sharedBytes;
 
@@ -128,6 +132,12 @@ public class ReadAheadTest {
           dueNs = Math.max(dueNs, sharedStartNs + sharedBytes * 1_000_000_000L / sharedRate);
         }
       }
+      long[] dips = dipRates;
+      if (dips != null) {
+        long rate = dips[(int) (((System.nanoTime() - dipStartNs) / 1_000_000 / dipPeriodMs)
+            % dips.length)];
+        dueNs = Math.max(dueNs, System.nanoTime() + n * 1_000_000_000L / rate);
+      }
       long waitNs = dueNs - System.nanoTime();
       if (waitNs > 0) {
         try {
@@ -176,6 +186,119 @@ public class ReadAheadTest {
 
   private ReadAhead readAhead() {
     return readAhead(FILE);
+  }
+
+  /** A ring of [window] bytes that may shrink down to [min]. */
+  private ReadAhead readAhead(long window, long min) {
+    ReadAhead.Tuning t = new ReadAhead.Tuning();
+    t.windowBytes = window;
+    t.minWindowBytes = min;
+    t.blockBytes = 4 * 1024;
+    t.keepBehindBytes = KEEP;
+    t.waitGapBytes = 16 * 1024;
+    t.segmentBytes = 8 * 1024;
+    t.sampleMs = 300;
+    t.noGainPauseMs = 60_000;
+    t.retryDelaysMs = new long[] {10, 10, 10};
+    return new ReadAhead(() -> new Memory(fetchOpens, true), FILE, t);
+  }
+
+  /** Waits until the download stops moving ahead (the ring full). */
+  private static long waitFull(ReadAhead ra) throws InterruptedException {
+    long ahead = -1;
+    for (int i = 0; i < 200; i++) {
+      Thread.sleep(20);
+      long now = ra.bytesAhead();
+      if (now == ahead && now > 0) break;
+      ahead = now;
+    }
+    return ahead;
+  }
+
+  @Test(timeout = 20_000)
+  public void shrinkingWhilePlayingKeepsEveryByteAndGivesMemoryBack() throws Exception {
+    ReadAhead ra = readAhead(256 * 1024, 32 * 1024);
+    assertNull(ra.arm());
+    ReadAheadDataSource ds = source(ra);
+    ds.open(at(0, C.LENGTH_UNSET));
+    byte[] first = read(ds, 50_000);
+    long ahead = waitFull(ra);
+    assertTrue("downloaded ahead first: " + ahead, ahead > 128 * 1024);
+    long held = ra.heldBytes();
+    assertTrue("the ring holds memory: " + held, held >= 200 * 1024);
+    // Android: memory low.
+    ra.shrinkTo(32 * 1024, "test");
+    assertEquals(32 * 1024, ra.limitBytes());
+    assertTrue("memory given back at once: " + ra.heldBytes() + " of " + held,
+        ra.heldBytes() <= 48 * 1024);
+    assertTrue(ra.note(), ra.note().endsWith(": test"));
+    // The player reads on: every byte, in order, and never from the network itself.
+    byte[] rest = read(ds, Integer.MAX_VALUE);
+    byte[] all = new byte[first.length + rest.length];
+    System.arraycopy(first, 0, all, 0, first.length);
+    System.arraycopy(rest, 0, all, first.length, rest.length);
+    assertArrayEquals(data, all);
+    assertTrue(directOpens.isEmpty());
+    assertEquals("a shrink isn't a seek", 0, ra.restarts());
+    assertTrue("stays small: " + ra.heldBytes(), ra.heldBytes() <= 48 * 1024);
+    ds.close();
+    ra.release();
+    assertEquals(0, ra.heldBytes());
+  }
+
+  @Test(timeout = 20_000)
+  public void neverShrinksUnderItsFloor() throws Exception {
+    ReadAhead ra = readAhead(256 * 1024, 64 * 1024);
+    ra.arm();
+    ra.shrinkTo(4 * 1024, "test");
+    assertEquals(64 * 1024, ra.limitBytes());
+    ra.release();
+  }
+
+  /**
+   * A source that's fast enough on average but dips (Vimu plays the same file on the same box):
+   * the bigger ring rides out the dips the small one froze in.
+   */
+  @Test(timeout = 30_000)
+  public void aBiggerRingRidesOutTheSourcesDips() throws Exception {
+    long small = stalledMs(16 * 1024);
+    long big = stalledMs(512 * 1024);
+    System.out.println("dips: 16 KB ring froze " + small + " ms, 512 KB ring " + big + " ms");
+    assertTrue("the small ring froze in the dips: " + small + " ms", small > 300);
+    assertTrue("the big one hardly: " + big + " ms (small " + small + " ms)", big < small / 4);
+  }
+
+  /** Plays 600 KB at 200 KB/s from a source alternating 800 and 40 KB/s every 600 ms. */
+  private long stalledMs(long window) throws Exception {
+    fetchOpens.clear();
+    dipRates = new long[] {800 * 1024, 40 * 1024};
+    dipPeriodMs = 600;
+    dipStartNs = System.nanoTime();
+    ReadAhead ra = readAhead(window, window);
+    ra.arm();
+    ReadAheadDataSource ds = source(ra);
+    ds.open(at(0, C.LENGTH_UNSET));
+    // Like the player: it starts once a little is in.
+    Thread.sleep(300);
+    long stalled = 0;
+    long start = System.nanoTime();
+    long played = 0;
+    byte[] buf = new byte[8 * 1024];
+    while (played < 600 * 1024) {
+      long t0 = System.nanoTime();
+      int n = ds.read(buf, 0, buf.length);
+      long tookMs = (System.nanoTime() - t0) / 1_000_000;
+      if (tookMs > 40) stalled += tookMs;
+      played += n;
+      // The picture's pace: 200 KB/s.
+      long dueNs = start + played * 1_000_000_000L / (200 * 1024) + stalled * 1_000_000;
+      long waitNs = dueNs - System.nanoTime();
+      if (waitNs > 0) Thread.sleep(waitNs / 1_000_000, (int) (waitNs % 1_000_000));
+    }
+    ds.close();
+    ra.release();
+    dipRates = null;
+    return stalled;
   }
 
   private ReadAheadDataSource source(ReadAhead ra) {

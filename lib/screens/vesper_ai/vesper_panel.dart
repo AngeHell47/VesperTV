@@ -60,7 +60,7 @@ class VesperPanel extends StatefulWidget {
 
 enum _Stage { idle, listening, thinking, answered }
 
-class _VesperPanelState extends State<VesperPanel> {
+class _VesperPanelState extends State<VesperPanel> with WidgetsBindingObserver {
   final _talkFocus = FocusNode(debugLabel: 'vesper-talk');
   final _typeFocus = FocusNode(debugLabel: 'vesper-type');
   final _field = TextEditingController();
@@ -77,12 +77,14 @@ class _VesperPanelState extends State<VesperPanel> {
   void initState() {
     super.initState();
     VesperPanel._open = true;
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_start());
   }
 
   @override
   void dispose() {
     VesperPanel._open = false;
+    WidgetsBinding.instance.removeObserver(this);
     _autoClose?.cancel();
     _listening?.cancel();
     unawaited(VoiceInput.instance.cancel());
@@ -90,6 +92,36 @@ class _VesperPanelState extends State<VesperPanel> {
     _typeFocus.dispose();
     _field.dispose();
     super.dispose();
+  }
+
+  /// When listening last ended with an error: a recognizer that opens a page
+  /// of its own may give up a moment before VesperTV leaves the screen.
+  DateTime? _failedAt;
+
+  /// Another screen took over while listening (Google TV with Gemini opens
+  /// Google's own page for voice; Evilmaggot, onn 4K Pro, 2026-12-13): stop,
+  /// and say so for when the viewer comes back. `inactive` alone isn't it:
+  /// a system overlay while the microphone works gives that too.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.hidden &&
+        state != AppLifecycleState.paused) {
+      return;
+    }
+    final failed = _failedAt;
+    final justFailed = _stage == _Stage.answered &&
+        failed != null &&
+        DateTime.now().difference(failed) < const Duration(seconds: 3);
+    if (_stage != _Stage.listening && !justFailed) return;
+    debugPrint('Voice: VesperTV left the screen while listening, stopped');
+    _failedAt = null;
+    unawaited(_listening?.cancel());
+    _listening = null;
+    setState(() {
+      _stage = _Stage.answered;
+      _answer = tr(
+          'Listening stopped because another screen opened. Press Talk to try again, or type instead.');
+    });
   }
 
   Future<void> _start() async {
@@ -112,6 +144,7 @@ class _VesperPanelState extends State<VesperPanel> {
 
   Future<void> _listen() async {
     _autoClose?.cancel();
+    _failedAt = null;
     await _listening?.cancel();
     if (!await VoiceInput.instance.ensurePermission()) {
       if (!mounted) return;
@@ -143,6 +176,7 @@ class _VesperPanelState extends State<VesperPanel> {
         case 'level':
           setState(() => _level = ((e.level + 2) / 12).clamp(0.0, 1.0));
         case 'error':
+          _failedAt = DateTime.now();
           setState(() {
             _stage = _Stage.answered;
             _answer = switch (e.code) {

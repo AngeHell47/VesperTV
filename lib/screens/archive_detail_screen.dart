@@ -61,6 +61,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
   final _restartNode = FocusNode(debugLabel: 'archive-restart');
   final _discoveryNode = FocusNode(debugLabel: 'archive-discovery');
   final _externalNode = FocusNode(debugLabel: 'archive-external');
+  final _otherPlayerNode = FocusNode(debugLabel: 'archive-other-player');
   final _playOnTvNode = FocusNode(debugLabel: 'archive-play-on-tv');
   final _watchListNode = FocusNode(debugLabel: 'archive-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'archive-download');
@@ -104,6 +105,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     _playNode.dispose();
     _restartNode.dispose();
     _externalNode.dispose();
+    _otherPlayerNode.dispose();
     _playOnTvNode.dispose();
     _watchListNode.dispose();
     _downloadNode.dispose();
@@ -257,6 +259,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     // player in the Cast button's place (the names are in the line above,
     // Cast and credits below), on Android with a Player app set up.
     final external = ExternalPlayer.inUse(storage);
+    final another = external && ExternalPlayer.appName(storage) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -305,6 +308,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
             _watchListNode,
             if (downloadsAvailable) _downloadNode,
             if (external) _externalNode,
+            if (another) _otherPlayerNode,
           ],
           child: Wrap(spacing: 10, runSpacing: 10, children: [
             DetailPillButton(
@@ -345,9 +349,24 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
               DetailPillButton(
                 focusNode: _externalNode,
                 icon: Icons.open_in_new_rounded,
-                label: tr('Play in external player'),
+                label: ExternalPlayer.openLabel(storage,
+                    otherwise: tr('Play in external player')),
                 scale: 1,
-                onPressed: () => _play(restart: watched, external: true),
+                onPressed: () {
+                  ExternalPlayer.instance.choose(ask: false);
+                  _play(restart: watched, external: true);
+                },
+              ),
+            if (another)
+              DetailPillButton(
+                focusNode: _otherPlayerNode,
+                icon: Icons.apps_rounded,
+                label: tr('Open in another player…'),
+                scale: 1,
+                onPressed: () {
+                  ExternalPlayer.instance.choose(ask: true);
+                  _play(restart: watched, external: true);
+                },
               ),
             // Phones: this movie on a TV, at the same point.
             if (PlayOnTv.canSend)

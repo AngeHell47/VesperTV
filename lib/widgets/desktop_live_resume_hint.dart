@@ -71,6 +71,10 @@ class _DesktopLiveResumeHintState extends State<DesktopLiveResumeHint> {
   /// press itself goes on to the screen; only the repeats of a held key
   /// are kept back.
   KeyEventResult _handleGlobalKey(KeyEvent event) {
+    if (_holdTimer != null && endsResumeHold(event)) {
+      _holdTimer?.cancel();
+      _holdTimer = null;
+    }
     if (event.logicalKey != LogicalKeyboardKey.arrowRight ||
         !_remote ||
         DesktopMiniPlayer.instance.channel.value == null ||
@@ -86,8 +90,6 @@ class _DesktopLiveResumeHintState extends State<DesktopLiveResumeHint> {
       return KeyEventResult.ignored;
     }
     if (event is KeyRepeatEvent) return KeyEventResult.handled;
-    _holdTimer?.cancel();
-    _holdTimer = null;
     return KeyEventResult.ignored;
   }
 

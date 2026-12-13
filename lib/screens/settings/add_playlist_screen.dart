@@ -198,6 +198,20 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         _ => _modeM3uFocus,
       };
 
+  /// Into the form: its first control. Scrolled down, the lazy list hasn't
+  /// built that one, and Flutter only keeps a request for it (nothing moved).
+  void _focusFields() {
+    final node = _mode == 'phone' ? _phoneToggleFocus : _nameFocus;
+    if (node.context?.mounted ?? false) {
+      node.requestFocus();
+      return;
+    }
+    if (_fieldsScroll.hasClients) _fieldsScroll.jumpTo(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) node.requestFocus();
+    });
+  }
+
   /// Where Down/`onSubmitted` out of the Name field lands — the first
   /// field of whichever mode is currently selected. Smart Add has two
   /// different "firsts" depending on stage: the paste box before it's
@@ -220,6 +234,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
   /// that pane is still also reachable the old way too (Down escaping
   /// past the last tracked field), this just adds the direct route.
   final _modeScope = FocusScopeNode(debugLabel: 'add-playlist-modes');
+  final _fieldsScroll = ScrollController();
   final _fieldsScope = FocusScopeNode(debugLabel: 'add-playlist-fields');
   final _statusScope = FocusScopeNode(debugLabel: 'add-playlist-status');
 
@@ -390,6 +405,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     if (picked != null && !_pickedKept) unawaited(_files.discard(picked));
     _modeScope.dispose();
     _fieldsScope.dispose();
+    _fieldsScroll.dispose();
     _statusScope.dispose();
     super.dispose();
   }
@@ -1391,8 +1407,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                 // never mid-typing.
                 const TvNavigationActivator(LogicalKeyboardKey.arrowLeft): () {
                   if (_statusScope.hasFocus) {
-                    (_mode == 'phone' ? _phoneToggleFocus : _nameFocus)
-                        .requestFocus();
+                    _focusFields();
                   } else if (_fieldsScope.hasFocus) {
                     _currentModeListFocus.requestFocus();
                   }
@@ -1400,8 +1415,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                 },
                 const TvNavigationActivator(LogicalKeyboardKey.arrowRight): () {
                   if (_modeScope.hasFocus) {
-                    (_mode == 'phone' ? _phoneToggleFocus : _nameFocus)
-                        .requestFocus();
+                    _focusFields();
                   } else if (_fieldsScope.hasFocus && _mode != 'phone') {
                     _addButtonFocus.requestFocus();
                   }
@@ -1500,6 +1514,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                       FocusScope(
                         node: _fieldsScope,
                         child: ListView(
+                          controller: _fieldsScroll,
                           shrinkWrap: narrow,
                           physics: narrow
                               ? const NeverScrollableScrollPhysics()

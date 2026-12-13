@@ -9,6 +9,7 @@ import '../models/channel.dart';
 import '../models/series_details.dart';
 import '../models/xtream_series.dart';
 import '../screens/archive_playback.dart';
+import '../screens/external_player_open.dart';
 import '../services/archive_service.dart';
 import '../services/external_player.dart';
 import '../services/play_on_tv/play_on_tv.dart';
@@ -104,10 +105,7 @@ Future<TitleHoldAction?> showTitleHoldMenu(
                   : tr('Mark as unwatched')),
             ),
           if (external)
-            TvDialogOption(
-              onPressed: () => Navigator.pop(ctx, TitleHoldAction.external),
-              child: Text(tr('Open in external player')),
-            ),
+            ...externalPlayerRows(ctx, TitleHoldAction.external),
           TvDialogOption(
             onPressed: () => Navigator.pop(ctx),
             child: Text(tr('Cancel')),

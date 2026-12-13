@@ -3,12 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'live_loop_watch.dart';
+
 /// What [LiveFreezeGuard] watches: the live player now ([key] = player +
-/// channel, a new key starts over), whether it plays and whether it waits
-/// for data.
+/// channel, a new key starts over), the channel alone (a reload's new player
+/// keeps it), whether it plays and whether it waits for data.
 typedef LiveFreezeTarget = ({
   Object player,
   String key,
+  String channel,
   bool playing,
   bool buffering
 });
@@ -34,12 +37,18 @@ typedef LiveFreezeTarget = ({
 /// 500ms", buffering for good): no new frame for [starvedFor] polls while
 /// [starvedBytes] arrived and under a second is buffered = a reload (same
 /// limit). Android only.
+///
+/// A picture that freezes again and again at even steps is the provider
+/// playing the same part over: [onLoop] once ([LiveLoopWatch]), then a nudge
+/// that opens a new connection ([nudgeReconnects]) waits longer each time.
 class LiveFreezeGuard {
   LiveFreezeGuard({
     required this.target,
     required this.stats,
     required this.nudge,
     required this.reload,
+    this.onLoop,
+    this.nudgeReconnects,
     DateTime Function()? clock,
     this.interval = const Duration(seconds: 1),
     this.stuckFor = 3,
@@ -60,6 +69,17 @@ class LiveFreezeGuard {
 
   /// Reload the channel (same as the player's Reload).
   final Future<void> Function() reload;
+
+  /// The channel loops at the provider: said once per channel.
+  final void Function()? onLoop;
+
+  /// Whether [nudge] opens a new provider connection now (Live pause &
+  /// rewind off); from the device's own copy it costs nothing and never
+  /// waits.
+  final bool Function()? nudgeReconnects;
+
+  final LiveLoopWatch loop = LiveLoopWatch();
+  bool _counted = false;
 
   final DateTime Function() _clock;
   final Duration interval;
@@ -105,6 +125,7 @@ class LiveFreezeGuard {
     _step = 0;
     _starved = 0;
     _starvedFromBytes = null;
+    _counted = false;
   }
 
   /// A reload unless [maxReloads] happened within [reloadWindow].
@@ -160,6 +181,7 @@ class LiveFreezeGuard {
       _stuck = 0;
       _step = 0;
       _starved = 0;
+      _counted = false;
       return;
     }
     final height = (m['height'] as num?)?.toInt() ?? 0;
@@ -197,6 +219,15 @@ class LiveFreezeGuard {
       return;
     }
     if (++_stuck < stuckFor) return;
+    if (_step == 0) {
+      if (!_counted) {
+        _counted = true;
+        if (loop.froze(t.channel, _clock())) onLoop?.call();
+      }
+      if ((nudgeReconnects?.call() ?? false) && !loop.mayReconnect(_clock())) {
+        return; // asked again at the next poll
+      }
+    }
     _stuck = 0;
     _busy = true;
     try {

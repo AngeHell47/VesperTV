@@ -63,6 +63,25 @@ class MainActivity : FlutterActivity() {
         if (savedInstanceState == null) AutoStart.noteStart(intent)
     }
 
+    /** The last arrow this window got, for Send log's KeyFlood lines (key_flood_log.dart). */
+    private var lastArrow: String? = null
+    private var lastArrowDevice = -1
+    private var lastArrowLate = 0L
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode in android.view.KeyEvent.KEYCODE_DPAD_UP..android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+            lastArrowLate = android.os.SystemClock.uptimeMillis() - event.eventTime
+            if (lastArrow == null || event.deviceId != lastArrowDevice) {
+                lastArrowDevice = event.deviceId
+                // Null = made by software (an app, a virtual keyboard), no device behind it.
+                lastArrow = event.device?.let { "\"${it.name}\"${if (it.isVirtual) " (virtual)" else ""}" }
+                    ?: "no input device (id ${event.deviceId})"
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     /** No accessibility tree for services that only filter keys (SemanticsGate). */
     private val semanticsGate by lazy { SemanticsGate(this) { flutterEngine } }
 
@@ -169,6 +188,8 @@ class MainActivity : FlutterActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         phonePip.onUserLeaveHint()
+        // TV PiP: Home / another app = coming back means full screen; a system panel doesn't.
+        io.flutter.plugins.videoplayer.FloatingPlayer.noteUserLeft()
     }
 
     override fun onPictureInPictureModeChanged(active: Boolean, config: Configuration) {
@@ -445,6 +466,8 @@ class MainActivity : FlutterActivity() {
                 result.success(isTelevisionDevice())
             } else if (call.method == "sdkInt") {
                 result.success(Build.VERSION.SDK_INT)
+            } else if (call.method == "lastArrow") {
+                result.success(lastArrow?.let { "$it, $lastArrowLate ms late" })
             } else if (call.method == "keyboardShown") {
                 // Whether the on-screen keyboard is up (TvTextFieldGate). A
                 // floating TV keyboard (Google TV's Gboard) never reports a

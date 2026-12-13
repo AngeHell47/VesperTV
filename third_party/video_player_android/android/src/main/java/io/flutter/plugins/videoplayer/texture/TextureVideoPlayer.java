@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import io.flutter.plugins.videoplayer.DtsSoftwareDecoders;
 import io.flutter.plugins.videoplayer.ExoPlayerEventListener;
+import io.flutter.plugins.videoplayer.FloatingPlayer;
 import io.flutter.plugins.videoplayer.VideoAsset;
 import io.flutter.plugins.videoplayer.VideoPlayer;
 import io.flutter.plugins.videoplayer.VideoPlayerCallbacks;
@@ -252,6 +253,9 @@ public final class TextureVideoPlayer extends VideoPlayer implements SurfaceProd
 
   @RestrictTo(RestrictTo.Scope.LIBRARY)
   public void onSurfaceAvailable() {
+    // VesperTV patch: the picture is in the PiP window (FloatingPlayer): it comes back with
+    // restoreOwnOutput.
+    if (FloatingPlayer.isFloating(exoPlayer)) return;
     if (needsSurface && !tile) {
       // TextureVideoPlayer must always set a surfaceProducer.
       assert surfaceProducer != null;
@@ -263,8 +267,22 @@ public final class TextureVideoPlayer extends VideoPlayer implements SurfaceProd
   @RestrictTo(RestrictTo.Scope.LIBRARY)
   public void onSurfaceCleanup() {
     if (tile) return;
+    // VesperTV patch: the texture goes (VesperTV in the background), the PiP window keeps
+    // drawing; the texture is bound again when the picture comes back.
+    if (FloatingPlayer.isFloating(exoPlayer)) {
+      needsSurface = true;
+      return;
+    }
     exoPlayer.setVideoSurface(null);
     needsSurface = true;
+  }
+
+  @Override
+  protected void restoreOwnOutput() {
+    if (tile) return;
+    assert surfaceProducer != null;
+    exoPlayer.setVideoSurface(surfaceProducer.getSurface());
+    needsSurface = false;
   }
 
   public void dispose() {

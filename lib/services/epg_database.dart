@@ -1033,6 +1033,15 @@ class EpgDatabase {
   /// A trivial query: how long it waits = the guide database's queue.
   Future<void> ping() async => (await _database).rawQuery('SELECT 1');
 
+  /// [ping] on the read connection (Android), only once it is open; false
+  /// when there is none (never opened here for a ping).
+  Future<bool> pingReader() async {
+    final reader = _reader;
+    if (_readerOff || reader == null || !reader.isOpen) return false;
+    await reader.rawQuery('SELECT 1');
+    return true;
+  }
+
   Future<void> _deleteEndedBefore(int minStopMs,
       {Map<String, int> keep = const {}}) async {
     final db = await _database;

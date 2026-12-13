@@ -428,34 +428,38 @@ class _MusicPersonalizeState extends State<MusicPersonalizeScreen> {
           },
           child: TvTextFieldGate(
             focusNode: _field,
-            builder: (context, readOnly) => TextField(
-              key: const ValueKey('personalize-search'),
-              controller: _text,
-              focusNode: _field,
-              readOnly: readOnly,
-              textInputAction: TextInputAction.search,
-              style: const TextStyle(fontSize: 17, color: Colors.white),
-              decoration: InputDecoration(
-                hintText: tr('Search for an artist'),
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.08),
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(30),
-                    borderSide: BorderSide.none),
-                suffixIcon: _query.isEmpty && _text.text.isEmpty
-                    ? null
-                    : ExcludeFocus(
-                        child: IconButton(
-                          icon: const Icon(Icons.close),
-                          tooltip: tr('Clear'),
-                          onPressed: _clearSearch,
+            // Typing redraws the field alone (its X), not the artists under it.
+            builder: (context, readOnly) => ListenableBuilder(
+              listenable: _text,
+              builder: (context, _) => TextField(
+                key: const ValueKey('personalize-search'),
+                controller: _text,
+                focusNode: _field,
+                readOnly: readOnly,
+                textInputAction: TextInputAction.search,
+                style: const TextStyle(fontSize: 17, color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: tr('Search for an artist'),
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: 0.08),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: BorderSide.none),
+                  focusedBorder: gatedFieldRing(context, readOnly),
+                  suffixIcon: _query.isEmpty && _text.text.isEmpty
+                      ? null
+                      : ExcludeFocus(
+                          child: IconButton(
+                            icon: const Icon(Icons.close),
+                            tooltip: tr('Clear'),
+                            onPressed: _clearSearch,
+                          ),
                         ),
-                      ),
+                ),
+                onSubmitted: (q) => unawaited(_search(q)),
               ),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (q) => unawaited(_search(q)),
             ),
           ),
         ),

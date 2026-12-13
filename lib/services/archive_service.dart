@@ -175,6 +175,9 @@ class ArchiveService extends ChangeNotifier {
   final StorageService _storage;
   final ArchiveApiService _api;
   final ArchiveCache _cache;
+
+  /// Its cache database's queue (Send log's `dbWait hub=`, [ArchiveCache.ping]).
+  Future<bool> pingCache() => _cache.ping();
   bool get autoPlayLargest => _storage.getArchiveAutoLargest();
   Future<void> setAutoPlayLargest(bool value) async {
     await _storage.setArchiveAutoLargest(value);

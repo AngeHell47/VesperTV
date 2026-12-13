@@ -105,6 +105,9 @@ class EpgService extends ChangeNotifier {
   /// The guide database's queue wait ([PerfDiagnostics]).
   Future<void> pingDatabase() => _db.ping();
 
+  /// The guide's read connection ([EpgDatabase.pingReader]).
+  Future<bool> pingReadConnection() => _db.pingReader();
+
   /// How far ahead [_soonRows] reaches — comfortably past "next" for any
   /// channel, and reloaded every [_soonReloadEvery] so it never runs dry.
   static const _soonAhead = Duration(hours: 4);

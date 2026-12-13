@@ -308,6 +308,7 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(30),
                     borderSide: BorderSide.none),
+                focusedBorder: gatedFieldRing(context, readOnly),
                 suffixIcon: _text.text.isEmpty
                     ? null
                     : ExcludeFocus(

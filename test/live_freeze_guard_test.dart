@@ -27,7 +27,13 @@ void main() {
     now = DateTime(2026, 11, 24, 18);
     guard = LiveFreezeGuard(
       target: () => watched
-          ? (player: Object(), key: key, playing: playing, buffering: buffering)
+          ? (
+              player: Object(),
+              key: key,
+              channel: 'ch1',
+              playing: playing,
+              buffering: buffering
+            )
           : null,
       stats: (_) async => {
         'rendered': frames,

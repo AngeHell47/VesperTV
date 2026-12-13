@@ -4,10 +4,13 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/apple_tv_video_plane.dart';
 import 'package:nox_iptv/services/desktop_mini_player.dart';
+import 'package:nox_iptv/utils/video_fit.dart';
 import 'package:nox_iptv/widgets/engine_switch_cover.dart';
 import 'package:nox_iptv/widgets/plane_video.dart';
 
@@ -93,6 +96,113 @@ void main() {
     expect(await pictureLooksBlank(picture), isFalse);
   });
 
+  testWidgets(
+      "a picture from the guide's preview takes the viewer's picture mode",
+      (tester) async {
+    // 16:9, like the preview's pane, on the 800 x 600 test screen.
+    final picture = await tester.runAsync(() => _image((c) => c.drawRect(
+        const Rect.fromLTWH(0, 0, 64, 36), Paint()..color = Colors.blue)));
+    Future<Size> sizeIn(VideoFit fit) async {
+      await pump(
+          tester, EngineSwitchCover(channel: _espn, frozen: picture, fit: fit));
+      return tester.getSize(find.byKey(EngineSwitchCover.frozenKey));
+    }
+
+    expect(await sizeIn(VideoFit.fit), const Size(800, 450));
+    final crop = await sizeIn(VideoFit.crop);
+    expect(crop.height, 600);
+    expect(crop.width, closeTo(1066.7, 0.1), reason: 'the edges cut');
+    expect(await sizeIn(VideoFit.stretch), const Size(800, 600));
+    // Centred like the player's picture.
+    expect(tester.getCenter(find.byKey(EngineSwitchCover.frozenKey)),
+        tester.getCenter(find.byType(Scaffold)));
+    picture!.dispose();
+  });
+
+  group("the plane's kept picture", () {
+    const plane = MethodChannel('com.alexmercerind/media_kit_video');
+    final frames = <Rect>[];
+    var hides = 0;
+
+    setUp(() {
+      AppleTvVideoPlane.debugReset();
+      frames.clear();
+      hides = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(plane, (call) async {
+        final a = call.arguments;
+        if (call.method == 'VesperPlane.Frame' && a is Map) {
+          double n(String k) => (a[k] as num).toDouble();
+          frames.add(Rect.fromLTWH(n('x'), n('y'), n('w'), n('h')));
+        }
+        if (call.method == 'VesperPlane.Hide') hides++;
+        return null;
+      });
+    });
+    tearDown(() {
+      AppleTvVideoPlane.debugReset();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(plane, null);
+    });
+
+    testWidgets('follows the player page as it slides in, then full screen',
+        (tester) async {
+      // A frame per step, as the page's slide asks for them.
+      Future<void> frame() {
+        tester.binding.scheduleFrame();
+        return tester.pump();
+      }
+
+      await tester.pumpWidget(const SizedBox());
+      final player = _FakePlayer();
+      AppleTvVideoPlane.debugAttach(player);
+      // The page's video area: off to the right, then sliding in.
+      Rect? area;
+      expect(
+          AppleTvVideoPlane.holdLastPicture(player,
+              why: 'test', follow: () => area),
+          isTrue);
+      expect(frames, isEmpty,
+          reason: 'not full screen before the page has a layout: the '
+              "guide's preview hole would show it for a frame");
+      area = const Rect.fromLTWH(800, 0, 800, 600);
+      await frame();
+      area = const Rect.fromLTWH(300, 0, 800, 600);
+      await frame();
+      area = const Rect.fromLTWH(0, 0, 800, 600);
+      await frame();
+      await frame();
+      expect(
+          frames,
+          const [
+            Rect.fromLTWH(800, 0, 800, 600),
+            Rect.fromLTWH(300, 0, 800, 600),
+            Rect.fromLTWH(0, 0, 800, 600),
+          ],
+          reason: 'one frame per move, none while it stays');
+      // No layout any more (the page closing): full screen, never hidden.
+      area = null;
+      frames.clear();
+      await frame();
+      expect(hides, 0);
+      AppleTvVideoPlane.endHold('test');
+      expect(hides, 1);
+      await frame();
+      expect(frames, isEmpty, reason: 'let go: the holes place it again');
+    });
+
+    testWidgets('without a page to follow: full screen at once',
+        (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      final player = _FakePlayer();
+      AppleTvVideoPlane.debugAttach(player);
+      expect(AppleTvVideoPlane.holdLastPicture(player, why: 'test'), isTrue);
+      await tester.pump();
+      expect(frames, const [Rect.fromLTWH(0, 0, 800, 600)]);
+      AppleTvVideoPlane.endHold('test');
+    });
+  });
+
   test('the plane keeps nothing for a player it never drew', () {
     AppleTvVideoPlane.debugReset();
     expect(AppleTvVideoPlane.holding.value, isFalse);
@@ -124,4 +234,10 @@ void main() {
       expect(mini.channel.value, isNull);
     });
   });
+}
+
+/// A player the plane can name (a real one needs libmpv).
+class _FakePlayer implements Player {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

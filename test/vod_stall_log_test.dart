@@ -1,5 +1,18 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/models/playlist_profile.dart';
+import 'package:nox_iptv/screens/settings/settings_catalog.dart';
+import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/archive_service.dart';
+import 'package:nox_iptv/services/hub_iptv_sources.dart';
+import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/vod_buffering.dart';
 import 'package:nox_iptv/services/vod_stall_log.dart';
+import 'package:nox_iptv/utils/constants.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Send log for movie / episode buffering (owner, 2026-11-17: 4K movies of
 /// one IPTV server average up to 100 Mbit/s and viewers report buffering).
@@ -237,21 +250,185 @@ void main() {
       expect(t.downloadBehind, isFalse);
     });
 
-    test('connections: only with 2+ allowed, capped by the subscription', () {
-      int? plan(double mbps, {bool behind = true, int? allowed}) =>
-          VodStallLog.readAheadPlan(
-              fileMbps: mbps, behind: behind, allowed: allowed);
+    int? plan(double mbps,
+            {bool behind = true,
+            bool iptv = true,
+            required bool on,
+            int? allowed}) =>
+        VodStallLog.readAheadPlan(
+            fileMbps: mbps,
+            behind: behind,
+            iptv: iptv,
+            on: on,
+            allowed: allowed);
+
+    test('IPTV on: what the subscription allows', () {
       // A small file: never ahead of the download falling behind.
-      expect(plan(6.3, behind: false, allowed: 3), isNull);
+      expect(plan(6.3, on: true, behind: false, allowed: 3), isNull);
       // 1 connection or unknown: a second one would cut the first.
-      expect(plan(6.3, allowed: 1), isNull);
-      expect(plan(6.3), isNull);
-      expect(plan(6.3, allowed: 2), 2);
-      expect(plan(6.3, allowed: 5), 3);
-      // Big files as before (3), fewer when the source says so.
-      expect(plan(80), 3);
-      expect(plan(80, allowed: 1), 1);
-      expect(plan(80, allowed: 2), 2);
+      expect(plan(6.3, on: true, allowed: 1), isNull);
+      expect(plan(6.3, on: true), isNull);
+      expect(plan(6.3, on: true, allowed: 2), 2);
+      expect(plan(6.3, on: true, allowed: 5), 3);
+      // Big files; unknown (an M3U) = 3, the viewer said it allows more.
+      expect(plan(80, on: true), 3);
+      expect(plan(80, on: true, allowed: 3), 3);
+      expect(plan(80, on: true, allowed: 1), 1);
+      expect(plan(80, on: true, allowed: 2), 2);
     });
+
+    test('IPTV off: never a second connection, whatever the limit', () {
+      for (final allowed in [null, 1, 2, 3, 10]) {
+        expect(plan(80, on: false, allowed: allowed), 1, reason: '$allowed');
+        expect(plan(6.3, on: false, allowed: allowed), isNull,
+            reason: '$allowed');
+      }
+    });
+
+    test('Media Hub on: as before; off: nothing', () {
+      expect(plan(80, iptv: false, on: true, allowed: 3), 3);
+      expect(plan(6.3, iptv: false, on: true, allowed: 3), 3);
+      expect(
+          plan(6.3, iptv: false, on: true, behind: false, allowed: 3), isNull);
+      expect(plan(80, iptv: false, on: false, allowed: 3), isNull);
+      expect(plan(6.3, iptv: false, on: false, allowed: 3), isNull);
+    });
+  });
+
+  group('Faster downloads: a switch for Media Hub, one for IPTV', () {
+    Channel movie(String playlistId, String url) => Channel(
+        id: '$playlistId::xt_vod_1',
+        rawId: 'xt_vod_1',
+        playlistId: playlistId,
+        name: 'Movie',
+        group: 'Movies',
+        url: url);
+    PlaylistProfile playlist(String id, {int? max, bool unlimited = false}) =>
+        PlaylistProfile(
+            id: id,
+            name: id,
+            mode: 'xtream',
+            sortOrder: 0,
+            createdAt: DateTime(2026),
+            maxConnections: max,
+            unlimitedConnections: unlimited);
+
+    test('which source a file comes from', () {
+      final profiles = [
+        playlist('one', max: 1),
+        playlist('free', unlimited: true),
+        playlist('m3u'),
+      ];
+      ReadAheadSource of(Channel c) =>
+          PlaybackService.readAheadSourceOf(c, profiles);
+      expect(of(movie('one', 'http://p/1.mkv')), (iptv: true, allowed: 1));
+      expect(of(movie('free', 'http://p/1.mkv')), (iptv: true, allowed: 3));
+      expect(of(movie('m3u', 'http://p/1.mkv')), (iptv: true, allowed: null));
+      const hub = ArchiveService.playlistId;
+      expect(of(movie(hub, 'https://d/1.mkv')), (iptv: false, allowed: 3));
+      // An IPTV copy in a Media Hub title's Sources: the provider's file.
+      HubIptvSources.debugCopy('http://p/copy.mkv', 'one');
+      expect(of(movie(hub, 'http://p/copy.mkv')), (iptv: true, allowed: 1));
+    });
+
+    test('Media Hub on, IPTV off unless turned on; an old off stays off',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      var storage = StorageService();
+      await storage.init();
+      expect(storage.getReadAhead(), isTrue);
+      expect(storage.getReadAheadIptv(), isFalse);
+      SharedPreferences.setMockInitialValues(
+          {AppConstants.keyReadAhead: false});
+      storage = StorageService();
+      await storage.init();
+      expect(storage.getReadAhead(), isFalse);
+      expect(storage.getReadAheadIptv(), isFalse);
+      // This device's own: never in a transfer, kept by a backup.
+      await storage.setReadAheadIptv(true);
+      expect(storage.exportForTransfer().toString(),
+          isNot(contains(AppConstants.keyReadAheadIptv)));
+    });
+
+    testWidgets('the two rows', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final prefs = AppPreferences(storage);
+      await prefs.init();
+      late List<SettingsToggle> rows;
+      await tester.pumpWidget(MultiProvider(
+          providers: [
+            Provider.value(value: storage),
+            ChangeNotifierProvider.value(value: prefs),
+          ],
+          child: MaterialApp(home: Builder(builder: (context) {
+            rows = SettingsCatalog(context, refresh: () {}).fasterDownloads();
+            return const SizedBox();
+          }))));
+      expect([
+        for (final r in rows) (r.title, r.value)
+      ], [
+        ('Faster downloads: Media Hub', true),
+        ('Faster downloads: IPTV', false),
+      ]);
+      addTearDown(() {
+        VodBuffering.readAhead = true;
+        VodBuffering.readAheadIptv = false;
+      });
+      // It asks first (faster_downloads_test.dart).
+      rows[1].onChanged(true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      expect(storage.getReadAheadIptv(), isTrue);
+      expect(VodBuffering.readAheadIptv, isTrue);
+      expect(storage.getReadAhead(), isTrue);
+      rows[0].onChanged(false);
+      await tester.pump();
+      expect(VodBuffering.readAhead, isFalse);
+      expect(VodBuffering.readAheadIptv, isTrue);
+      prefs.dispose();
+    });
+  });
+
+  // 2026-12-13, Shield Pro freezes on big remuxes: one Send log must say the
+  // ring's size, why, how long it plays, the player's own part and the heap.
+  test('the read-ahead line says the ring, why, and how long it plays', () {
+    final line = VodStallLog.readAheadOnLine({
+      'on': true,
+      'windowMb': 648,
+      'nativeMemory': true,
+      'sizeWhy': 'the memory free',
+      'memFreeMb': 1300,
+      'memTotalMb': 3020,
+      'memKeepMb': 648,
+      'playerBufferMb': 256,
+      'heapUsedMb': 190,
+      'heapMaxMb': 512,
+    }, fileMbps: 111, connections: 1, big: true);
+    expect(
+        line,
+        'VodBuffer: read-ahead on, up to 1 connection, 648 MB in memory '
+        'outside the Java heap = 0:49 of this file at 111 Mbit/s (size: the '
+        'memory free; box 1300 MB free of 3020, 648 kept for the rest); the '
+        "player's own 256 MB = 0:19; Java heap 190 of 512 MB");
+    // Kept at one by the switch: it says so.
+    expect(
+        VodStallLog.readAheadOnLine({'on': true, 'windowMb': 64},
+            fileMbps: 80,
+            connections: 1,
+            big: true,
+            off: 'Faster downloads: IPTV is off'),
+        startsWith('VodBuffer: read-ahead on, up to 1 connection (Faster '
+            'downloads: IPTV is off), 64 MB'));
+    // An older box: today's ring, in the Java heap.
+    expect(
+        VodStallLog.readAheadOnLine(
+            {'on': true, 'windowMb': 64, 'heapUsedMb': 300, 'heapMaxMb': 512},
+            fileMbps: 80, connections: 3, big: false),
+        'VodBuffer: read-ahead on (download slower than the file), up to 3 '
+        'connections, 64 MB in memory in the Java heap = 0:07 of this file at '
+        '80 Mbit/s; Java heap 300 of 512 MB');
   });
 }

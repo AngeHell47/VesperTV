@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'live_loop_watch.dart';
+
 /// Reads one mpv property as text ('' = mpv doesn't report it now). May
 /// throw when the player is gone.
 typedef MpvPropertyRead = Future<String> Function(String name);
@@ -73,6 +75,7 @@ class MpvFreezeGuard {
     required this.nudge,
     required this.reload,
     this.noData,
+    this.onLoop,
     DateTime Function()? clock,
     void Function(String line)? log,
     this.interval = const Duration(seconds: 1),
@@ -103,6 +106,11 @@ class MpvFreezeGuard {
   /// The stream stopped coming ([noDataFor], [noDataBytes]): reconnect.
   /// Not counted against [maxReloads] (the reconnect has its own waits).
   final void Function(String why)? noData;
+
+  /// The channel loops at the provider ([LiveLoopWatch]): once per channel.
+  /// mpv's Pause/Play opens no connection, so nothing waits here.
+  final void Function()? onLoop;
+  final LiveLoopWatch _loop = LiveLoopWatch();
 
   final DateTime Function() _clock;
   final void Function(String line) _log;
@@ -469,6 +477,7 @@ class MpvFreezeGuard {
           'LiveFreeze: picture stuck ${_secondsSince(_stuckSince)}s on '
           '"$_label", ${_f(cached)} s cached, Pause/Play ($values)',
           force: true);
+      if (_loop.froze(t.label, _clock())) onLoop?.call();
       await nudge();
     } else if (_step == 1) {
       _step = await _reload('still stuck after Pause/Play', values) ? 2 : 3;

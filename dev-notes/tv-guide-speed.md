@@ -37,6 +37,18 @@ rebuild when the event-channel refresh renames ~27k channels after start (`LiveR
 (`TimedSubtree` = a subtree's build; `*Make` = the eager part of a column's build; parts inside LayoutBuilders
 are their own timers). Only printed when a 10 s window had jank.
 
+Databases, same 10 s window (`lib/services/db_waits.dart`, `claude/db-lock-diag`, 2026-12-13):
+- `DbLocks: N calls waited over 10 s for a database in the last 10 s (T this run)`: sqflite's own "Warning database
+  has been locked for 0:00:10" (one print per waiting call) counted instead (`DbLockWarnings`, installed at the top
+  of `_main`). LOG-QTEEMX / LOG-M64H85 printed 20-90 a second for minutes: they filled Send log's last 3,000 lines
+  and the session file's 1 MB, so both logs lost their launch. The line doesn't say which database.
+- `MainStall ... dbWait catalog= epg= epgRead= hub= posters=`: one `SELECT 1` per database (`DbPings`), all at once;
+  printed when the UI stalled or a read took 1 s or more. `epgRead` = the guide's Android read connection, `hub` =
+  Media Hub's cache (vesper_archive.db), `posters` = flutter_cache_manager's index of the poster cache (sqflite on
+  Android / Apple, a JSON file on Windows / Linux: left out); each only once its database is open. A database whose
+  last read hasn't answered gets no new one: `hub=waiting 40s`. Values: `Nms`, `>30s`, `waiting Ns`, `failed`.
+  A `DbLocks:` line next to a slow `dbWait` names the database the queue is on.
+
 ## Driving the box for measurements
 Leave focus where the owner put it and check a screenshot before each step: Right in the channel list opens
 full screen (`_goFullscreenIfPlaying`) and Up / Down there then zap (+847 run: wrong numbers, owner had to

@@ -72,6 +72,8 @@ import '../services/user_groups.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
 import '../services/tuliprox.dart';
+import '../services/tv_pip.dart';
+import '../widgets/tv_pip_panel.dart';
 import '../services/dispatcharr.dart';
 import '../widgets/dispatcharr_record.dart';
 import '../services/viewer_profile_service.dart';
@@ -761,43 +763,75 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   final FocusNode _showsWhatsNewPlayFocusNode =
       FocusNode(debugLabel: 'whats-new-play-shows');
 
-  /// Groups mid-way through the "grey out for 30s, then actually hide"
-  /// flow — long-pressing one of these again cancels the hide instead of
-  /// (necessarily) hiding it, since it hasn't actually disappeared yet.
+  /// Groups hidden in the last 30 s ([_pendingKey]): saved as hidden
+  /// already (a hide that waited for the timer was lost when the app closed
+  /// or the profile changed first, 2026-12-13), but the groups column still
+  /// lists them, greyed, with Cancel Hide in their menu.
   final Set<String> _pendingHideGroups = {};
   final Map<String, Timer> _pendingHideTimers = {};
 
   static const _pendingHideDuration = Duration(seconds: 30);
 
-  /// `_pendingHideGroups`/`_pendingHideTimers`/`_groupRowKeys` are all
-  /// keyed by this composite instead of a bare title — two playlists can
-  /// share a category name, and a bare-title key would let one playlist's
-  /// "pending hide"/browse-row-scroll-target state bleed into another's
-  /// same-named group.
+  /// [_groupRowKeys] and the group rows are keyed by this composite instead
+  /// of a bare title — two playlists can share a category name, and a
+  /// bare-title key would let one playlist's browse-row-scroll-target state
+  /// bleed into another's same-named group.
   String _groupKey(String playlistId, String title) => '$playlistId::$title';
 
-  /// [type]: the tab the group is on (a Movies / TV Shows category hides
-  /// on its own tab only).
+  /// [_groupKey] with the tab: a Movies "Bollywood" and a TV Shows
+  /// "Bollywood" are two groups, hidden (and brought back) apart.
+  String _pendingKey(String playlistId, String title, String type) =>
+      '$type::${_groupKey(playlistId, title)}';
+
+  /// Hides the group now, and keeps its greyed row for
+  /// [_pendingHideDuration]. [type]: the tab the group is on (a Movies / TV
+  /// Shows category hides on its own tab only).
   void _startPendingHide(String playlistId, String title,
       [String type = 'tv']) {
-    final key = _groupKey(playlistId, title);
+    final key = _pendingKey(playlistId, title, type);
     _pendingHideTimers[key]?.cancel();
+    // Before the hide: the row must never leave the column in between.
     setState(() => _pendingHideGroups.add(key));
     _pendingHideTimers[key] = Timer(_pendingHideDuration, () {
       _pendingHideTimers.remove(key);
       if (!mounted) return;
       setState(() => _pendingHideGroups.remove(key));
-      context
-          .read<PlaylistManager>()
-          .setGroupHidden(playlistId, title, true, type: type);
     });
+    unawaited(context
+        .read<PlaylistManager>()
+        .setGroupHidden(playlistId, title, true, type: type));
   }
 
-  void _cancelPendingHide(String playlistId, String title) {
-    final key = _groupKey(playlistId, title);
+  /// Cancel Hide: the group shows again, saved at once too.
+  Future<void> _cancelPendingHide(String playlistId, String title,
+      [String type = 'tv']) async {
+    final key = _pendingKey(playlistId, title, type);
     _pendingHideTimers.remove(key)?.cancel();
-    setState(() => _pendingHideGroups.remove(key));
+    final shown = context
+        .read<PlaylistManager>()
+        .setGroupHidden(playlistId, title, false, type: type);
+    await shown;
+    // After it shows again: the row must never leave the column in between.
+    // A new Hide meanwhile (its timer runs) keeps its greyed row.
+    if (mounted && !_pendingHideTimers.containsKey(key)) {
+      setState(() => _pendingHideGroups.remove(key));
+    }
   }
+
+  /// The group's row is greyed: hidden in the last 30 s, and still hidden
+  /// (Group Management, the editor or a sync can show it again meanwhile).
+  bool _isPendingHide(
+          PlaylistManager playlist, String playlistId, String title,
+          [String type = 'tv']) =>
+      _pendingHideGroups.contains(_pendingKey(playlistId, title, type)) &&
+      playlist.isGroupSavedHidden(playlistId, type, title);
+
+  /// The groups columns list [g]: shown, locked with the PIN (with a lock),
+  /// or just hidden (greyed, in its place).
+  bool _columnLists(PlaylistManager playlist, M3uGroup g) =>
+      !g.isHidden ||
+      playlist.listsLockedGroup(g) ||
+      _isPendingHide(playlist, g.playlistId, g.title, g.type);
 
   /// Long-press menu for a real category row — "add/remove favorites"
   /// (the whole group's channels, not one at a time) and hide/cancel-hide.
@@ -809,7 +843,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       {String? category}) async {
     final playlist = context.read<PlaylistManager>();
     final isFavorited = playlist.isGroupFavorited(playlistId, title);
-    final isPending = _pendingHideGroups.contains(_groupKey(playlistId, title));
+    final isPending =
+        _isPendingHide(playlist, playlistId, title, category ?? 'tv');
     final hasLock = playlist.hasGroupLock(playlistId, title);
     final opened = hasLock && !playlist.isGroupLockedNow(playlistId, title);
     // A Movies / TV Shows category's own name (renamed: display only).
@@ -959,7 +994,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'hide':
         _startPendingHide(playlistId, title, category ?? 'tv');
       case 'cancel_hide':
-        _cancelPendingHide(playlistId, title);
+        await _cancelPendingHide(playlistId, title, category ?? 'tv');
       case 'rename' when category != null:
         final name = await askGroupRename(context, label ?? title);
         if (name != null && mounted) {
@@ -1267,7 +1302,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final sort = context.read<AppPreferences>().liveGroupSort;
     final visible = _withoutHiddenPlaylists(
         playlist.tvGroups
-            .where((g) => !g.isHidden || playlist.listsLockedGroup(g))
+            .where((g) => _columnLists(playlist, g))
             .toList(),
         'tv');
     final specials = {
@@ -1326,9 +1361,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final merges = wanted.isNotEmpty &&
         playlist.liveGroupTitles(playlistId).contains(wanted);
-    // A pending Hide would hide the old title 30 s from now.
-    if (_pendingHideGroups.contains(_groupKey(playlistId, title))) {
-      _cancelPendingHide(playlistId, title);
+    // Renaming a group hidden a moment ago brings it back, as Cancel Hide
+    // does: its greyed row goes by the old title.
+    if (_isPendingHide(playlist, playlistId, title)) {
+      await _cancelPendingHide(playlistId, title);
     }
     final to = await playlist.renameLiveGroup(playlistId, title, name);
     if (to == null || !mounted) return;
@@ -1505,7 +1541,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final groups = type == 'tv'
         ? _withoutHiddenPlaylists(
             playlist.tvGroups
-                .where((g) => !g.isHidden || playlist.listsLockedGroup(g)),
+                .where((g) => _columnLists(playlist, g)),
             'tv')
         : _browseRailGroups(playlist);
     return groups
@@ -1823,9 +1859,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               case final option?)
             option,
           // Android: this channel in the viewer's other player app.
-          if (externalPlayerOption(context, channel, 'external')
-              case final option?)
-            option,
+          ...externalPlayerOptions(context, channel, 'external'),
           TvDialogOption(
             autofocus: upcoming == null,
             onPressed: () => Navigator.of(context).pop('favorite'),
@@ -3027,6 +3061,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       }
     }
     final playback = context.read<PlaybackService>();
+    // In the PiP window it keeps floating while the viewer browses
+    // (owner, 2026-12-13): nothing to park.
+    if (TvPip.instance.floats(playback.controller)) return;
     final channel = playback.currentChannel;
     // Catch-up parks like live; the pill then offers its live channel.
     final resumeTo = playback.catchup?.live ?? channel;
@@ -3635,8 +3672,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // card was focused from an earlier visit (possibly a different row
     // entirely), which then dragged the scroll right back to wherever
     // that was.
-    if (mounted)
-      _focusBrowseWhenBuilt(_firstPosterFocusNodeForGroup(playlistId, title));
+    if (mounted) {
+      // Its first card, on screen: the row may have been walked along.
+      final rowKey = _keyForGroup(playlistId, title);
+      _rowBackToStart(rowKey);
+      _focusBrowseWhenBuilt(_firstPosterFocusNodeForGroup(playlistId, title),
+          beforeTry: () => _rowBackToStart(rowKey));
+    }
     // _categoryRowHeight is an exact value now, not a guess (every row is
     // pinned to it — see that getter's own doc comment for the drift bug
     // this replaced), so the jumpTo above should already land precisely.
@@ -4305,6 +4347,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     super.initState();
     _current = this;
     GuideKey.register(this);
+    // The PiP tab comes and goes with the window (rare: start / end).
+    TvPip.instance.floating.addListener(_onPipChanged);
     // The remote's number keys on the Live TV tab (when the setting is on).
     ChannelNumberKeys.instance.register(this);
     FocusManager.instance.addListener(_scheduleFocusRecovery);
@@ -4429,6 +4473,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   @override
   void dispose() {
     if (identical(_current, this)) _current = null;
+    TvPip.instance.floating.removeListener(_onPipChanged);
     AppleTvMenu.setAtRoot(false);
     _playlistListened?.removeListener(_onPlaylistChanged);
     GuideKey.unregister(this);
@@ -4692,11 +4737,29 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // fix while actually landing back where the user was.
     final openedFrom = _lastOpenedBrowseGroup;
     _lastOpenedBrowseGroup = null;
-    if (openedFrom != null) {
-      _scrollToBrowseGroup(openedFrom.playlistId, openedFrom.title);
-    } else {
-      _col0Scope.requestFocus();
+    final card = _openedCard;
+    _openedCard = null;
+    void toRow() {
+      if (openedFrom != null) {
+        _scrollToBrowseGroup(openedFrom.playlistId, openedFrom.title);
+      } else {
+        _col0Scope.requestFocus();
+      }
     }
+
+    if (card == null || _cardTitle(card.node) != card.title) return toRow();
+    debugPrint('BrowseFocus: back from a title page, to its card');
+    card.node.requestFocus();
+    // A row that changed behind the page is built again only now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final now = FocusManager.instance.primaryFocus;
+      final left = now != null &&
+          now is! FocusScopeNode &&
+          !identical(now, card.node) &&
+          _focusNodeBuilt(now);
+      if (!left && _cardTitle(card.node) != card.title) toRow();
+    });
   }
 
   /// Same channel-list filtering [_buildLiveList] renders, factored out so
@@ -5396,6 +5459,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _focusPreviewTimer?.cancel();
     _focusPreviewTimer = null;
     if (!mounted || !context.read<AppPreferences>().guideFocusPreview) return;
+    // The PiP window plays: only what the viewer really plays ends it.
+    if (TvPip.instance.isActive) return;
     final armedAt = DateTime.now();
     if (armedAt.difference(_lastNavKeyAt) > const Duration(milliseconds: 500)) {
       return;
@@ -5590,8 +5655,27 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// back to) just keeps the old "land on the tabs rail" fallback.
   ({String playlistId, String title})? _lastOpenedBrowseGroup;
 
+  /// The card a title page was opened from: Back lands on it (owner's box,
+  /// 2026-12-13: the third movie's page, Back = the row's first card, off
+  /// screen). Its title tells when the row changed meanwhile (a favourite
+  /// taken off, a history row in a new order): the row's first card then.
+  ({FocusNode node, String title})? _openedCard;
+
+  /// The content's current card; a hold menu over it doesn't change that.
+  /// Null = not a poster (What's New's buttons).
+  ({FocusNode node, String title})? _cardInUse() {
+    final node = _col2Scope.focusedChild;
+    final title = node == null ? null : _cardTitle(node);
+    return title == null ? null : (node: node!, title: title);
+  }
+
+  String? _cardTitle(FocusNode node) => !_focusNodeBuilt(node)
+      ? null
+      : node.context!.findAncestorWidgetOfExactType<PosterCard>()?.title;
+
   void _openMovie(Channel channel,
       {String? groupPlaylistId, String? groupTitle}) {
+    _openedCard = _cardInUse();
     _lastOpenedBrowseGroup = (groupPlaylistId != null && groupTitle != null)
         ? (playlistId: groupPlaylistId, title: groupTitle)
         : null;
@@ -5601,12 +5685,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _openSeries(XtreamSeries series,
       {String? groupPlaylistId, String? groupTitle}) {
+    _openedCard = _cardInUse();
     _lastOpenedBrowseGroup = (groupPlaylistId != null && groupTitle != null)
         ? (playlistId: groupPlaylistId, title: groupTitle)
         : null;
     Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)));
   }
+
+  void _onPipChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The PiP tab: Full screen, another corner, sound, Close PiP.
+  /// From Home's pill ([home]) it stays on Home; without Home's mini player
+  /// a closed window's channel stops there (nothing would show it, only its
+  /// sound) and stays resumable.
+  Future<void> _openPipMenu({BuildContext? home}) =>
+      showTvPipMenu(home ?? context,
+          keepsLive: home == null || HomeScreen.showsMiniPlayer(home),
+          fullScreen: (channel) async {
+        final playback = context.read<PlaybackService>();
+        await Navigator.of(context).push(PlayerGlideRoute.open(
+            playback, (_) => PlayerScreen(channel: channel)));
+      });
 
   /// The single choke point every path into Settings on this layout goes
   /// through — see `ViewerProfileService.requireUnlock`'s doc comment for
@@ -5738,6 +5840,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   List<TvPillItem> _pillItems({BuildContext? home}) {
     final onHome = home != null;
     return [
+      // While the PiP window floats: first, its menu (owner, 2026-12-13).
+      if (TvPip.instance.floating.value != null)
+        TvPillItem(
+          id: 'pip',
+          icon: Icons.picture_in_picture_alt,
+          label: 'PiP',
+          focusNode: onHome ? null : _tabFocusNode('pip'),
+          onTap: (_) => unawaited(_openPipMenu(home: home)),
+        ),
       for (final (id, spec) in _shownTabs())
         TvPillItem(
           id: id,
@@ -8748,6 +8859,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       },
       child: ListView(
         children: [
+          // While the PiP window floats: its menu on top (owner, 2026-12-13).
+          if (TvPip.instance.floating.value != null) ...[
+            _SelectableRow(
+              icon: Icons.picture_in_picture_alt,
+              label: 'PiP',
+              selected: false,
+              collapsed: collapsed,
+              onTap: () => unawaited(_openPipMenu()),
+            ),
+            Divider(height: 16, color: _columnLineColor ?? Colors.white24),
+          ],
           for (final (i, (id, spec)) in rows.indexed) ...[
             if (!lined &&
                 i > 0 &&
@@ -8983,7 +9105,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           playlist,
           _withoutHiddenPlaylists(
               playlist.tvGroups
-                  .where((g) => !g.isHidden || playlist.listsLockedGroup(g)),
+                  .where((g) => _columnLists(playlist, g)),
               'tv'),
           context.read<AppPreferences>().liveGroupSort);
 
@@ -9301,7 +9423,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       {required bool collapsed}) {
     // Locked with the PIN: listed with a lock (OK asks the PIN).
     final allGroups = playlist.tvGroups
-        .where((g) => !g.isHidden || playlist.listsLockedGroup(g))
+        .where((g) => _columnLists(playlist, g))
         .toList();
     final sort = context.watch<AppPreferences>().liveGroupSort;
     final showCounts = context.watch<AppPreferences>().showGroupCounts;
@@ -9499,7 +9621,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             : null,
                         count: showCounts &&
                                 !playlist.isGroupLockedNow(
-                                    group.playlistId, group.title)
+                                    group.playlistId, group.title) &&
+                                // Hidden a moment ago: it would say 0.
+                                !group.isHidden
                             ? playlist.liveGroupCountShown(
                                 group.playlistId, group.title)
                             : null,
@@ -9508,8 +9632,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         fontSize: _groupFontSize,
                         isFavorited: playlist.isGroupFavorited(
                             group.playlistId, group.title),
-                        isPendingHide: _pendingHideGroups
-                            .contains(_groupKey(group.playlistId, group.title)),
+                        isPendingHide: _isPendingHide(
+                            playlist, group.playlistId, group.title),
                         tint: GroupColor.of(playlist.groupColorOf(
                             group.playlistId, group.title)),
                         liveStyleId: _liveStyleIdOf(playlist.groupColorOf(
@@ -9609,14 +9733,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final groups = _tab == 'Movies'
         ? playlist.vodGroups.where((g) =>
             (!g.isHidden && g.channels.isNotEmpty) ||
-            playlist.listsLockedGroup(g))
+            (g.isHidden && _columnLists(playlist, g)))
         : playlist.seriesGroups.where((g) =>
             (!g.isHidden &&
                 playlist
                     .visibleSeries(
                         playlistId: g.playlistId, categoryName: g.title)
                     .isNotEmpty) ||
-            playlist.listsLockedGroup(g));
+            (g.isHidden && _columnLists(playlist, g)));
     return includeHiddenPlaylists
         ? groups.toList()
         : _withoutHiddenPlaylists(groups, _tabCategory);
@@ -9768,7 +9892,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
             label: group.shownTitle,
             count: showCounts &&
-                    !playlist.isGroupLockedNow(group.playlistId, group.title)
+                    !playlist.isGroupLockedNow(
+                        group.playlistId, group.title) &&
+                    !group.isHidden
                 ? playlist.browseGroupCount(_tab == 'Movies' ? 'vod' : 'series',
                     group.playlistId, group.title)
                 : null,
@@ -9777,8 +9903,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             fontSize: _groupFontSize,
             isFavorited:
                 playlist.isGroupFavorited(group.playlistId, group.title),
-            isPendingHide: _pendingHideGroups
-                .contains(_groupKey(group.playlistId, group.title)),
+            isPendingHide: _isPendingHide(
+                playlist, group.playlistId, group.title, group.type),
             onTap: () => _ifGroupOpen(playlist, group, () {
               if (context.read<AppPreferences>().expandedBrowse) {
                 _openExpandedCatalog(_tab == 'Movies' ? 'vod' : 'series',
@@ -13928,7 +14054,7 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
                     ),
                   ),
                   SizedBox(height: 16 * s),
-                  _buildNavRow(context, item, s),
+                  _buildNavRow(context, item, s, c.maxWidth - 32 * s),
                   SizedBox(height: 12 * s),
                   _buildDots(context, items.length, s),
                 ],
@@ -14051,34 +14177,49 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
   /// Play first (where focus lands), then Previous / Next. Left/Right
   /// between them is ordinary directional traversal, same as the detail
   /// pages' pill row. The artwork itself isn't focusable.
-  Widget _buildNavRow(BuildContext context, T current, double s) {
-    return Row(
-      children: [
-        DetailPillButton(
-          focusNode: widget.playFocusNode,
-          scale: s,
-          icon: Icons.play_arrow_rounded,
-          label: tr('Play'),
-          emphasized: true,
-          onPressed: () => widget.onOpen(current),
-        ),
-        SizedBox(width: 10 * s),
-        DetailPillButton(
-          focusNode: _prevFocusNode,
-          scale: s,
-          icon: Icons.chevron_left,
-          label: tr('Previous'),
-          onPressed: () => _step(-1),
-        ),
-        SizedBox(width: 10 * s),
-        DetailPillButton(
-          focusNode: _nextFocusNode,
-          scale: s,
-          icon: Icons.chevron_right,
-          label: tr('Next'),
-          onPressed: () => _step(1),
-        ),
-      ],
+  Widget _buildNavRow(
+      BuildContext context, T current, double s, double room) {
+    final play = tr('Play');
+    final previous = tr('Previous');
+    final next = tr('Next');
+    // Previous / Next keep only their arrows where the three words don't
+    // fit (Large, longer languages, the tabs in a left column); one line
+    // either way, so Left / Right stay as they are.
+    final words = [play, previous, next].fold<double>(20 * s,
+            (w, label) => w + DetailPillButton.labelledWidth(context, label, s)) <=
+        room;
+    Widget step(FocusNode node, IconData icon, String label, int delta) =>
+        Semantics(
+          label: words ? null : label,
+          child: DetailPillButton(
+            focusNode: node,
+            scale: s,
+            icon: icon,
+            label: words ? label : null,
+            onPressed: () => _step(delta),
+          ),
+        );
+    // Scaled down should even that be too wide: never past the edge.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DetailPillButton(
+            focusNode: widget.playFocusNode,
+            scale: s,
+            icon: Icons.play_arrow_rounded,
+            label: play,
+            emphasized: true,
+            onPressed: () => widget.onOpen(current),
+          ),
+          SizedBox(width: 10 * s),
+          step(_prevFocusNode, Icons.chevron_left, previous, -1),
+          SizedBox(width: 10 * s),
+          step(_nextFocusNode, Icons.chevron_right, next, 1),
+        ],
+      ),
     );
   }
 }

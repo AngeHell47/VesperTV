@@ -91,6 +91,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'movie-download');
   final _externalNode = FocusNode(debugLabel: 'movie-external');
+  final _otherPlayerNode = FocusNode(debugLabel: 'movie-other-player');
   final _playOnTvNode = FocusNode(debugLabel: 'movie-play-on-tv');
   final _castPortraitNode = FocusNode(debugLabel: 'movie-cast-portraits');
   bool get _canCast =>
@@ -160,6 +161,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _watchListNode,
       _downloadNode,
       _externalNode,
+      _otherPlayerNode,
       _playOnTvNode,
       _castPortraitNode
     ]) {
@@ -222,7 +224,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Play in external player (owner, 2026-12-03: in the Cast button's
   /// place): the Player app from where it was left, whatever Settings'
   /// automatic choice says.
-  Future<void> _playExternal() async {
+  Future<void> _playExternal({bool ask = false}) async {
+    ExternalPlayer.instance.choose(ask: ask);
     await _backgroundTrailer.currentState?.stop();
     if (!mounted) return;
     await openInExternalPlayer(context, widget.channel);
@@ -611,6 +614,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     // Android with a Player app set up (the player's tile rule); the names
     // are in the header line and the photos below (Down), so no Cast button.
     final external = ExternalPlayer.showsPlayerButton(current, storage);
+    final another = external && ExternalPlayer.appName(storage) != null;
     // Phones: this movie on a TV, at the same point.
     final tvItem = PlayOnTv.canSend
         ? PlayOnTvItems.channel(context.read<PlaylistManager>(), current)
@@ -623,6 +627,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _watchListNode,
       if (downloadsAvailable) _downloadNode,
       if (external) _externalNode,
+      if (another) _otherPlayerNode,
     ];
     void move(int delta) {
       final active = nodes.where((node) => node.context != null).toList();
@@ -694,9 +699,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           DetailPillButton(
             focusNode: _externalNode,
             icon: Icons.open_in_new_rounded,
-            label: tr('Play in external player'),
+            label: ExternalPlayer.openLabel(storage,
+                otherwise: tr('Play in external player')),
             scale: s,
             onPressed: _playExternal,
+            onFocused: _revealTop,
+          ),
+        if (another)
+          DetailPillButton(
+            focusNode: _otherPlayerNode,
+            icon: Icons.apps_rounded,
+            label: tr('Open in another player…'),
+            scale: s,
+            onPressed: () => _playExternal(ask: true),
             onFocused: _revealTop,
           ),
         if (tvItem != null)

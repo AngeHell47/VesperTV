@@ -611,6 +611,74 @@ void main() {
       expect(library.taste.artists.first.title, 'Jul');
     });
 
+    // Evilmaggot, 2026-12-13 (onn 4K Pro): the artist search showed nothing
+    // with the remote on it.
+    for (final tv in [true, false]) {
+      testWidgets(
+          tv
+              ? 'TV: a ring on the artist search while the remote is on it'
+              : 'phone: no ring on the artist search', (tester) async {
+        await pumpPage(tester, size: const Size(960, 540), tv: tv);
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.byKey(const ValueKey('personalize-next')));
+          await tester.pumpAndSettle();
+        }
+        final field = find.byKey(const ValueKey('personalize-search'));
+        // The border Flutter draws for the field's state now.
+        BorderSide drawn() {
+          final d = tester.widget<InputDecorator>(find.descendant(
+              of: field, matching: find.byType(InputDecorator)));
+          return ((d.isFocused ? d.decoration.focusedBorder : null) ??
+                  d.decoration.border!)
+              .borderSide;
+        }
+
+        final node = tester.widget<TextField>(field).focusNode!;
+        node.requestFocus();
+        await tester.pumpAndSettle();
+        expect(node.hasFocus, isTrue);
+        expect(tester.widget<TextField>(field).readOnly, tv);
+        if (tv) {
+          expect(drawn().width, 2);
+          expect(drawn().color,
+              Theme.of(tester.element(field)).colorScheme.primary);
+        } else {
+          expect(drawn(), BorderSide.none);
+        }
+        node.unfocus();
+        await tester.pumpAndSettle();
+        expect(drawn(), BorderSide.none);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('typing redraws the search field, not the artists',
+        (tester) async {
+      await pumpPage(tester, size: const Size(960, 540), tv: false);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byKey(const ValueKey('personalize-next')));
+        await tester.pumpAndSettle();
+      }
+      final tile = find
+          .byWidgetPredicate((w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>)
+                  .value
+                  .startsWith('personalize-artist-'))
+          .first;
+      final before = tester.widget(tile);
+      expect(find.byIcon(Icons.close), findsNothing);
+      await tester.enterText(
+          find.byKey(const ValueKey('personalize-search')), 'daft');
+      await tester.pump();
+      // The X came with the text; the tile is the very same widget.
+      expect(find.byTooltip('Clear'), findsOneWidget);
+      expect(identical(tester.widget(tile), before), isTrue);
+      await tester.tap(find.byTooltip('Clear'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Clear'), findsNothing);
+    });
+
     testWidgets('Up from Next goes back to the tiles', (tester) async {
       await pumpPage(tester, size: const Size(960, 540));
       await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);

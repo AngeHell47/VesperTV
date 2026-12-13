@@ -30,6 +30,7 @@ import 'm3u_parser.dart';
 import 'real_4k_channels.dart';
 import 'storage_service.dart';
 import 'tuliprox.dart';
+import 'tv_pip.dart';
 import 'audio_track_preferences.dart';
 import 'catchup_format.dart';
 import 'catchup_resume.dart';
@@ -47,12 +48,15 @@ import 'live_backup_servers.dart';
 import 'live_stream_format.dart';
 import 'live_comeback.dart';
 import 'live_freeze_guard.dart';
+import 'live_loop_watch.dart';
 import 'live_reconnect_log.dart';
+import 'live_sources.dart';
 import 'live_timeshift.dart';
 import '../utils/skip_step.dart';
 import 'subtitle_delay.dart';
 import 'subtitle_tracks.dart';
 import 'vod_stall_log.dart';
+import 'hub_iptv_sources.dart';
 import 'channel_copy_fallback.dart';
 import '../l10n/l10n.dart';
 import '../widgets/top_notice_overlay.dart';
@@ -110,6 +114,7 @@ class PlaybackService extends ChangeNotifier {
     try {
       unawaited(VodBuffering.setLiveBufferDefault(_storage.getLiveBufferMs()));
       VodBuffering.readAhead = _storage.getReadAhead();
+      VodBuffering.readAheadIptv = _storage.getReadAheadIptv();
       LiveTimeshift.minutes = _storage.getLiveRewindMinutes();
       SkipStep.seconds = _storage.getSkipSeconds();
     } catch (_) {
@@ -118,6 +123,11 @@ class PlaybackService extends ChangeNotifier {
     _reconnectLog.start();
     _vodStallLog.start();
     _freezeGuard.start();
+    LiveLoopWatch.hasOtherSource = (channel) async {
+      final list = await liveSourceRows(_playlistManager, channel);
+      return list.rows.any(
+          (r) => !r.$2.current && !r.$1.url.endsWith(Tuliprox.splitMark));
+    };
     SubtitleDelay.instance.addListener(_subtitleDelayChanged);
   }
 
@@ -210,6 +220,7 @@ class PlaybackService extends ChangeNotifier {
       return (
         player: c,
         key: '${identityHashCode(c)}|${ch.url}',
+        channel: ch.id,
         playing: c.value.isPlaying,
         buffering: c.value.isBuffering,
       );
@@ -232,6 +243,12 @@ class PlaybackService extends ChangeNotifier {
       if (controller == c) await c.play();
     },
     reload: reloadCurrentChannel,
+    onLoop: () {
+      final ch = currentChannel;
+      if (ch != null) unawaited(LiveLoopWatch.tellViewer(ch));
+    },
+    nudgeReconnects: () =>
+        _timeshiftPlayer != controller || timeshift.value == null,
   );
 
   /// Send log lines for movie / episode buffering.
@@ -241,21 +258,34 @@ class PlaybackService extends ChangeNotifier {
     return channel != null && VodBuffering.appliesTo(channel) ? c : null;
   }, connections: _readAheadConnections);
 
-  /// How many connections the playing file's source allows, for the
-  /// read-ahead ([VodStallLog]): 3 for a Media Hub source (debrid / media
-  /// servers), the subscription's `max_connections` for a provider's file
-  /// (3 for "0" = unlimited), null when unknown (M3U, or an account that
-  /// never said).
-  int? _readAheadConnections() {
-    final channel = currentChannel;
-    if (channel == null) return null;
-    if (channel.playlistId == ArchiveService.playlistId) return 3;
-    for (final p in _playlistManager.profiles) {
-      if (p.id == channel.playlistId) {
-        return p.unlimitedConnections ? 3 : p.maxConnections;
+  ReadAheadSource _readAheadConnections() =>
+      readAheadSourceOf(currentChannel, _playlistManager.profiles);
+
+  /// Where [channel]'s file comes from and how many connections that source
+  /// allows, for the read-ahead ([VodStallLog]): 3 for a Media Hub source
+  /// (debrid / media servers), the subscription's `max_connections` for a
+  /// provider's file (3 for "0" = unlimited), null when unknown (M3U, or an
+  /// account that never said). An IPTV copy picked in a Media Hub title's
+  /// Sources is the provider's file too ([HubIptvSources.playlistOfCopy]).
+  @visibleForTesting
+  static ReadAheadSource readAheadSourceOf(
+      Channel? channel, List<PlaylistProfile> profiles) {
+    if (channel == null) return (iptv: true, allowed: null);
+    var playlistId = channel.playlistId;
+    if (playlistId == ArchiveService.playlistId) {
+      final copyOf = HubIptvSources.playlistOfCopy(channel.url);
+      if (copyOf == null) return (iptv: false, allowed: 3);
+      playlistId = copyOf;
+    }
+    for (final p in profiles) {
+      if (p.id == playlistId) {
+        return (
+          iptv: true,
+          allowed: p.unlimitedConnections ? 3 : p.maxConnections
+        );
       }
     }
-    return null;
+    return (iptv: true, allowed: null);
   }
 
   static const _recentlyPlayedCacheKey = 'recently_played';
@@ -2476,7 +2506,10 @@ class PlaybackService extends ChangeNotifier {
     _hiddenAt = clock();
     final c = controller;
     final ch = currentChannel;
+    // In the TV PiP window (TvPip) it keeps playing while the app is away:
+    // never let go of it, never reloaded on the way back.
     _liveWhenHidden = c != null &&
+            !TvPip.instance.floats(c) &&
             ch != null &&
             ch.isLive &&
             catchup == null &&
@@ -3106,7 +3139,7 @@ class PlaybackService extends ChangeNotifier {
       SiloSessions.instance.stopped(
           ch.url, old.value.isInitialized ? old.value.position : Duration.zero);
     }
-    if (ch != null) _rememberNextEpisode(ch);
+    if (ch != null) rememberNextEpisode(ch);
     controller = null;
     playingSince = null;
     initFuture = null;
@@ -3116,8 +3149,9 @@ class PlaybackService extends ChangeNotifier {
 
   /// An IPTV episode is left while its show's queue is set: the episode
   /// after it is noted per show, so the TV launcher can offer it once this
-  /// one is watched (LauncherChannels' next episode card).
-  void _rememberNextEpisode(Channel ch) {
+  /// one is watched (LauncherChannels' next episode card). Also after
+  /// another player app had it (ExternalPlayer).
+  void rememberNextEpisode(Channel ch) {
     final queue = _upNextQueue;
     if (queue == null ||
         ch.isLive ||

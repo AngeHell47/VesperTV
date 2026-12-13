@@ -1,13 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/l10n/l10n.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/stream_drm.dart';
+import 'package:nox_iptv/screens/external_player_open.dart';
 import 'package:nox_iptv/screens/settings/settings_catalog.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/external_player.dart';
 import 'package:nox_iptv/services/remote_buttons.dart';
+import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/widgets/top_notice_overlay.dart';
@@ -34,6 +40,14 @@ final _movie =
     _ch('xt_vod_42', url: 'http://provider.example/movie/u/p/42.mkv');
 final _episode =
     _ch('xt_ep_7', url: 'http://provider.example/series/u/p/7.mp4');
+
+/// The other app had the screen this long.
+class _Away extends Stopwatch {
+  _Away(this._time);
+  final Duration _time;
+  @override
+  Duration get elapsed => _time;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -322,6 +336,100 @@ void main() {
       expect(storage.getLastPosition(_movie.id), 90000);
     });
 
+    test('played to the end, length never known: watched (Vimu, MX, Just)',
+        () async {
+      player.attach(storage, null);
+      await storage.setExternalPlayerMode('all');
+      await storage.setExternalPlayerApp('net.gtvbox.videoplayer',
+          label: 'Vimu');
+      ExternalPlayer.clock = () => _Away(const Duration(minutes: 40));
+      mockBridge(
+          check: (_) => null,
+          open: (_) => {'code': 1, 'endBy': 'playback_completion'});
+      expect(await player.handOff(_episode), isTrue);
+      expect(storage.isFullyWatched(_episode.id), isTrue);
+      // A Trakt / Simkl fraction is not a length.
+      await storage.setResumeFraction(_movie.id, 0.4);
+      expect(await player.handOff(_movie), isTrue);
+      expect(storage.isFullyWatched(_movie.id), isTrue);
+      expect(storage.isResumeFraction(_movie.id), isFalse);
+    });
+
+    test('an end after a few seconds without a length is not "watched"',
+        () async {
+      player.attach(storage, null);
+      await storage.setExternalPlayerMode('all');
+      ExternalPlayer.clock = () => _Away(const Duration(seconds: 25));
+      mockBridge(
+          check: (_) => null,
+          open: (_) => {'code': 1, 'endBy': 'playback_completion'});
+      expect(await player.handOff(_movie), isTrue);
+      expect(storage.isFullyWatched(_movie.id), isFalse);
+      expect(storage.getLastPosition(_movie.id), 0);
+    });
+
+    test('Vimu could not play it: the place saved before stays', () async {
+      player.attach(storage, null);
+      await storage.setExternalPlayerMode('all');
+      await storage.setLastPosition(_movie.id, 90000);
+      mockBridge(
+          check: (_) => null,
+          open: (_) =>
+              {'code': 4, 'endBy': 'error', 'position': 5, 'duration': 10});
+      expect(await player.handOff(_movie), isTrue);
+      expect(storage.getLastPosition(_movie.id), 90000);
+      expect(storage.getLastDuration(_movie.id), 0);
+    });
+
+    testWidgets(
+        'Home hears of the play once its place is saved, and knows '
+        'the next episode', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('vesper_ext');
+      const paths = MethodChannel('plugins.flutter.io/path_provider');
+      messenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+      messenger.setMockMessageHandler(
+          'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+          (_) async => const StandardMessageCodec().encodeMessage([null]));
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(paths, null);
+        dir.deleteSync(recursive: true);
+      });
+      final playlist = PlaylistManager(storage, CatalogDatabase());
+      final playback = PlaybackService(storage, playlist);
+      addTearDown(() {
+        playback.dispose();
+        playlist.dispose();
+      });
+      player.attach(storage, playback);
+      await storage.setExternalPlayerMode('all');
+      Channel episode(int n) =>
+          _ch('xt_ep_$n', url: 'http://provider.example/series/u/p/$n.mp4')
+            ..seriesId = 5
+            ..seriesName = 'Show';
+      final first = episode(1), second = episode(2);
+      playback.setUpNextQueue([first, second]);
+      mockBridge(
+          check: (_) => null,
+          open: (_) => {
+                'code': 1,
+                'endBy': 'playback_completion',
+                'duration': 2400000,
+              });
+      final heard = <bool>[];
+      playback.addListener(() {
+        if (playback.recentlyPlayed.any((c) => c.id == first.id)) {
+          heard.add(storage.isFullyWatched(first.id));
+        }
+      });
+      await tester.runAsync(() => player.handOff(first));
+      expect(heard, isNotEmpty);
+      expect(heard.first, isTrue);
+      expect(playback.episodeAfter(first).next?.id, second.id);
+      final next = storage.getNextEpisodes()['pl:5'] as Map;
+      expect(next['after'], first.id);
+      expect((next['next'] as Map)['id'], second.id);
+    });
+
     test('back without a result: nothing saved, still handled', () async {
       player.attach(storage, null);
       await storage.setExternalPlayerMode('all');
@@ -414,6 +522,76 @@ void main() {
       expect(await player.handOff(_live, force: true), isFalse);
       expect(TopNotice.current.value?.text,
           'VLC is not installed any more. Playing in VesperTV.');
+    });
+
+    testWidgets(
+        'the menu names the Player app; Open in another player asks Android '
+        'that once', (tester) async {
+      Future<List<String>> rows() async {
+        await tester.pumpWidget(MaterialApp(
+            home: Builder(
+                key: UniqueKey(),
+                builder: (context) => TextButton(
+                    onPressed: () => showDialog<String>(
+                        context: context,
+                        builder: (ctx) => Material(
+                            child: Column(
+                                children: externalPlayerOptions(
+                                    ctx, _movie, 'external')))),
+                    child: const Text('menu')))));
+        await tester.tap(find.text('menu'));
+        await tester.pumpAndSettle();
+        return [
+          for (final t in tester.widgetList<Text>(find.byType(Text)))
+            if (t.data!.startsWith('Open')) t.data!
+        ];
+      }
+
+      Object? openedWith() => (calls.last.arguments as Map)['package'];
+      Future<void> go(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() => player.handOff(_movie, force: true));
+      }
+
+      player.attach(storage, null);
+      mockBridge(check: (_) => null, open: (_) => {'code': 0});
+      // Never chosen, then Ask each time: one row, Android asks.
+      expect(await rows(), ['Open in external player']);
+      await go('Open in external player');
+      expect(openedWith(), isNull);
+      await storage.setExternalPlayerApp('');
+      expect(await rows(), ['Open in external player']);
+
+      await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
+      expect(await rows(), ['Open in VLC', 'Open in another player…']);
+      await go('Open in another player…');
+      expect(openedWith(), isNull);
+      expect(storage.getExternalPlayerApp(), 'org.videolan.vlc');
+      await rows();
+      await go('Open in VLC');
+      expect(openedWith(), 'org.videolan.vlc');
+
+      // Picked, then given up before it opened (a stream list closed): the
+      // next choice counts, and an automatic play never asks.
+      player.choose(ask: true);
+      await rows();
+      await go('Open in VLC');
+      expect(openedWith(), 'org.videolan.vlc');
+      player.choose(ask: true);
+      await storage.setExternalPlayerMode('all');
+      await tester.runAsync(() => player.handOff(_movie));
+      expect(openedWith(), 'org.videolan.vlc');
+    });
+
+    test('another player that fails is not called VLC', () async {
+      player.attach(storage, null);
+      await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
+      player.choose(ask: true);
+      mockBridge(check: (_) => throw PlatformException(code: 'CANT_OPEN'));
+      expect(await player.handOff(_movie, force: true), isFalse);
+      expect(TopNotice.current.value?.text,
+          'No other app can play this. Playing in VesperTV.');
     });
 
     test('the tile: from where the player was, then its place is saved',
@@ -590,6 +768,8 @@ void main() {
       'Play with',
       'No other app can play this. Playing in VesperTV.',
       'Play in external player',
+      'Open in another player…',
+      'Open in {app}',
       'VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC\'s Settings > Audio.',
       'VesperTV couldn\'t see where VLC stopped. To keep your place, allow VLC\'s storage access (Android Settings > Apps > VLC > Permissions).',
     ]) {

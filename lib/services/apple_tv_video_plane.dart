@@ -602,24 +602,57 @@ class AppleTvVideoPlane {
   /// No AetherEngine picture after this: the plane lets go anyway.
   static const holdLimit = Duration(seconds: 20);
 
-  /// Keeps [player]'s last picture full screen; false when its picture
-  /// isn't on the plane (texture, not Apple TV, not drawing yet).
-  static bool holdLastPicture(Player player, {required String why}) {
+  /// Where the kept picture goes each frame ([holdLastPicture]'s `follow`).
+  static Rect? Function()? _holdFollow;
+
+  /// Keeps [player]'s last picture; false when its picture isn't on the
+  /// plane (texture, not Apple TV, not drawing yet). [follow]: the window
+  /// rect it is drawn at, read after every frame (the full-screen player's
+  /// video area: from the guide's preview, the picture slides in with the
+  /// player's page instead of sitting full screen while the page's hole
+  /// slides over it; owner's 1278 review). Null, or null from it (not laid
+  /// out yet): full screen.
+  static bool holdLastPicture(Player player,
+      {required String why, Rect? Function()? follow}) {
     if (!identical(_attached, player) || !identical(showing.value, player)) {
       return false;
     }
-    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
-    if (view == null || view.devicePixelRatio <= 0) return false;
-    final size = view.physicalSize / view.devicePixelRatio;
-    if (size.isEmpty) return false;
-    final rect = Offset.zero & size;
+    final screen = _screenRect();
+    if (screen == null) return false;
     _held = player;
+    _holdFollow = follow;
     holding.value = true;
     _holdTimer?.cancel();
     _holdTimer = Timer(
         holdLimit,
         () => endHold('no new picture after '
             '${holdLimit.inSeconds} s'));
+    if (follow == null) {
+      _sendFrame(screen, 0.0);
+    } else {
+      // Placed by [_afterFrame]: a page just pushed has no layout yet, and
+      // full screen now would show the picture through the guide's preview
+      // hole for a frame. Until then it stays where it was.
+      _hook();
+      SchedulerBinding.instance.scheduleFrame();
+    }
+    debugPrint('VideoPlane: last picture kept '
+        '${follow == null ? 'full screen' : "on the player's video area"} '
+        '(${screen.width.round()}x${screen.height.round()}, $why)');
+    return true;
+  }
+
+  /// The window in logical points (what the plane's frames use), or null
+  /// before there is one.
+  static Rect? _screenRect() {
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (view == null || view.devicePixelRatio <= 0) return null;
+    final size = view.physicalSize / view.devicePixelRatio;
+    if (size.isEmpty) return null;
+    return Offset.zero & size;
+  }
+
+  static void _sendFrame(Rect rect, double radius) {
     _sentRect = rect;
     _onScreen = true;
     unawaited(_channel.invokeMethod<void>('VesperPlane.Frame', {
@@ -627,11 +660,16 @@ class AppleTvVideoPlane {
       'y': rect.top,
       'w': rect.width,
       'h': rect.height,
-      'radius': 0.0,
+      'radius': radius,
     }).catchError((Object e) => debugPrint('VideoPlane: frame failed: $e')));
-    debugPrint('VideoPlane: last picture kept full screen '
-        '(${size.width.round()}x${size.height.round()}, $why)');
-    return true;
+  }
+
+  /// [_afterFrame] while a picture is kept: at [_holdFollow]'s rect, else
+  /// full screen; never hidden (no hole shows a closed player).
+  static void _placeHeld() {
+    final rect = _holdFollow?.call() ?? _screenRect();
+    if (rect == null || rect.isEmpty) return;
+    if (rect != _sentRect || !_onScreen) _sendFrame(rect, 0.0);
   }
 
   /// The kept picture goes ([holdLastPicture]): AetherEngine's first frame,
@@ -640,6 +678,7 @@ class AppleTvVideoPlane {
     final held = _held;
     if (held == null) return;
     _held = null;
+    _holdFollow = null;
     _holdTimer?.cancel();
     _holdTimer = null;
     holding.value = false;
@@ -743,12 +782,16 @@ class AppleTvVideoPlane {
 
   static void registerHole(PlaneVideoState hole) {
     _holes.add(hole);
-    if (!_hooked) {
-      _hooked = true;
-      // After the renderer's own callback: layout and paint are done.
-      SchedulerBinding.instance.addPersistentFrameCallback(_afterFrame);
-    }
+    _hook();
     SchedulerBinding.instance.scheduleFrame();
+  }
+
+  /// [_afterFrame] after every frame, from the first hole or kept picture.
+  static void _hook() {
+    if (_hooked) return;
+    _hooked = true;
+    // After the renderer's own callback: layout and paint are done.
+    SchedulerBinding.instance.addPersistentFrameCallback(_afterFrame);
   }
 
   static void unregisterHole(PlaneVideoState hole) {
@@ -760,8 +803,11 @@ class AppleTvVideoPlane {
   /// player it shows is (the last registered wins: full screen over the
   /// guide's preview); no visible hole, it hides.
   static void _afterFrame(Duration _) {
-    // A kept last picture stays full screen ([holdLastPicture]).
-    if (_held != null) return;
+    // A kept last picture follows the player's page ([holdLastPicture]).
+    if (_held != null) {
+      _placeHeld();
+      return;
+    }
     final player = showing.value;
     PlaneVideoState? top;
     if (player != null) {
@@ -822,9 +868,19 @@ class AppleTvVideoPlane {
     await whenDisplaySafe(DateTime.now());
   }
 
+  /// Tests: [player] on the plane, showing (a real one needs libmpv).
+  @visibleForTesting
+  static void debugAttach(Player player) {
+    _attached = player;
+    showing.value = player;
+  }
+
   @visibleForTesting
   static void debugReset() {
     _held = null;
+    _holdFollow = null;
+    _sentRect = null;
+    _onScreen = false;
     _holdTimer?.cancel();
     _holdTimer = null;
     holding.value = false;

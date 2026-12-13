@@ -33,6 +33,9 @@ import '../services/skip_segments.dart';
 import '../services/same_show.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
+import '../services/tv_pip.dart';
+import '../widgets/tv_pip_panel.dart';
+import '../widgets/tv_pip_permission_dialog.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../services/catchup_resume.dart';
 import '../utils/channel_name_matching.dart';
@@ -1232,6 +1235,23 @@ class _PlayerScreenState extends State<PlayerScreen>
     // Vesper AI's media_hub tool switches streams through the same sources.
     _playback.hubSources = widget.sources;
     _playback.play(widget.channel);
+    // Full screen on the channel in the PiP window (OK on it in the guide,
+    // on the preview, the PiP tab's Full screen): the window closes and its
+    // picture comes back here (owner, 2026-12-13: "within vesper I can't
+    // find how to remove the pip and go back to full screen").
+    // After this frame: the PiP tab and the preview's placeholder listen,
+    // and a rebuild asked for mid-build is lost in a release build. This
+    // page's picture is there by then to take it.
+    if (TvPip.instance.floats(_playback.controller) &&
+        TvPip.instance.floating.value?.id == widget.channel.id) {
+      final floating = _playback.controller;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (TvPip.instance.floats(floating)) {
+          unawaited(
+              TvPip.instance.end('full screen in VesperTV', handBack: true));
+        }
+      });
+    }
     // Read by LiveResumeHint — stops its hold-Right gesture from firing
     // again on top of an already-showing fullscreen view, and hides its
     // reminder text while this is showing. Deferred a frame: this is
@@ -1488,6 +1508,37 @@ class _PlayerScreenState extends State<PlayerScreen>
       return;
     }
     _focusBottomBar();
+  }
+
+  /// The options row's PiP tile (TV boxes): the picture goes to a small
+  /// window over other apps (TvPip) and full screen closes to where the
+  /// viewer came from; Home then leaves it playing over another app.
+  Future<void> _openPip(Channel channel) async {
+    final pip = TvPip.instance;
+    // Which corner, size and sound (owner, 2026-12-13: "I wasn't asked which
+    // corner"); the last ones focused, so OK twice starts it.
+    final choice = await showTvPipPanel(context,
+        corner: pip.corner, size: pip.size, sound: pip.soundOn);
+    if (choice == null || !mounted) return;
+    await pip.remember(choice.corner, choice.size, choice.sound);
+    final answer = await pip.start(channel);
+    if (!mounted) return;
+    if (answer == 'permission') {
+      await askTvPipPermission(context);
+      return;
+    }
+    if (answer != 'ok') {
+      TopNotice.show(tr("PiP couldn't start on this box."),
+          duration: const Duration(seconds: 6));
+      return;
+    }
+    _hideAll();
+    // Back to the guide / page it came from; the player keeps playing in
+    // the window (dispose leaves a floating movie playing).
+    Navigator.of(context).pop();
+    TopNotice.show(
+        tr('Press Home to leave VesperTV. OK on the channel brings it back to full screen.'),
+        duration: const Duration(seconds: 7));
   }
 
   /// `PlaybackService`'s own controller is deliberately kept alive in the
@@ -1920,6 +1971,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   Future<void> _openExternalPlayer() async {
     final channel = _playback.currentChannel ?? widget.channel;
     if (!ExternalPlayer.instance.canOpen(channel)) return;
+    ExternalPlayer.instance.choose(ask: false);
     final c = _playback.controller;
     final at = !channel.isLive && c != null && c.value.isInitialized
         ? c.value.position
@@ -2175,7 +2227,11 @@ class _PlayerScreenState extends State<PlayerScreen>
     // callback already exists for.
     final ch = _playback.currentChannel;
     // Catch-up keeps playing behind the guide, like live.
-    final shouldStopVod = ch != null && !ch.isLive && _playback.catchup == null;
+    // In the PiP window (TvPip) a movie / episode carries on.
+    final shouldStopVod = ch != null &&
+        !ch.isLive &&
+        _playback.catchup == null &&
+        !TvPip.instance.floats(_playback.controller);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (shouldStopVod) unawaited(_playback.stop());
       _playback.setFullscreenActive(false);
@@ -2881,6 +2937,14 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                   ? () =>
                                                       _openMultiview(channel)
                                                   : null,
+                                          onPip: TvPip.instance.offers(
+                                                  channel, controller,
+                                                  restricted: context
+                                                      .read<PlaylistManager>()
+                                                      .activeViewerRestricted)
+                                              ? () =>
+                                                  unawaited(_openPip(channel))
+                                              : null,
                                           leadingOptions: [
                                             if (playback.episodeList != null)
                                               PlayerOption(
@@ -2976,7 +3040,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                                               PlayerOption(
                                                 id: 'external_player',
                                                 icon: Icons.open_in_new,
-                                                label: tr('External player'),
+                                                label: ExternalPlayer.instance
+                                                    .labelFor(
+                                                        otherwise: tr(
+                                                            'External player')),
                                                 onPressed: () => unawaited(
                                                     _openExternalPlayer()),
                                               ),

@@ -120,12 +120,15 @@ class PlayOnTvHost {
                   channel: episode,
                   queue: episodes.all,
                   queueSeasons: Map.of(episodes.seasonOf)))));
-        } else if (!await ExternalPlayer.instance.handOff(episode)) {
-          // Like the show's page: the queue lets Next episode work.
+        } else {
+          // Like the show's page: the queue lets Next episode work, and
+          // Continue Watching know it after another player app.
           playback.setUpNextQueue(episodes.all,
               seasons: Map.of(episodes.seasonOf));
-          unawaited(nav.push(
-              PlayerPageRoute(builder: (_) => PlayerScreen(channel: episode))));
+          if (!await ExternalPlayer.instance.handOff(episode)) {
+            unawaited(nav.push(PlayerPageRoute(
+                builder: (_) => PlayerScreen(channel: episode))));
+          }
         }
       case PlayOnTvShowPage():
         break;

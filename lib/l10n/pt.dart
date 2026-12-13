@@ -2888,6 +2888,8 @@ const Map<String, String> kPt = {
   "Score overturned after review": "Resultado anulado após revisão",
   // Vesper AI
   "I did not hear anything.": "Não ouvi nada.",
+  "Listening stopped because another screen opened. Press Talk to try again, or type instead.":
+      "A escuta parou porque se abriu outro ecrã. Prima Falar para tentar novamente ou escreva.",
   "I did not understand \"{text}\". Try \"play TSN 1\", \"what's on\" or \"open the movies\". Add your own AI in Settings > Vesper AI for anything else.":
       "Não percebi «{text}». Experimenta «põe a TSN 1», «o que está a dar» ou «abre os filmes». Adiciona a tua própria IA em Definições > Vesper AI para tudo o resto.",
   "Opened {title}": "{title} aberto",
@@ -4372,10 +4374,24 @@ const Map<String, String> kPt = {
       "A mesma rede Wi-Fi ou rede que este dispositivo. O telemóvel fica ligado até sair da Gestão de Grupos.",
   // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
   "Unlimited": "Ilimitadas",
-  "Faster downloads":
-      "Transferências mais rápidas",
-  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
-      "Filmes e episódios descarregam por até 3 ligações ao mesmo tempo quando uma é mais lenta do que a reprodução: os ficheiros grandes (remux 4K) sempre, os outros quando a transferência fica para trás, e só se a fonte permitir mais de uma ligação. Assim um servidor lento não congela a imagem.",
+  "Faster downloads: Media Hub":
+      "Transferências mais rápidas: Media Hub",
+  "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
+      "Os filmes e episódios das suas fontes do Media Hub carregam por até 3 ligações ao mesmo tempo quando uma é mais lenta do que a reprodução, para que um servidor lento não congele a imagem.",
+  "Your provider allows 1 connection. A second one would cut the movie, so this stays off.":
+      "O seu fornecedor permite 1 ligação. Uma segunda cortaria o filme, por isso fica desativado.",
+  "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.":
+      "Um filme pesado pode ocupar até {n} ligações do seu fornecedor ao mesmo tempo. Se outra pessoa usar a mesma conta, uma transmissão pode ser cortada.",
+  "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one.":
+      "O VesperTV não consegue ver quantas ligações o seu fornecedor permite. Ative apenas se permitir mais de uma.",
+  "Stays on 1 connection: {names}.":
+      "Fica em 1 ligação: {names}.",
+  "Off for {names}: 1 connection":
+      "Desativado para {names}: 1 ligação",
+  "Faster downloads: IPTV":
+      "Transferências mais rápidas: IPTV",
+  "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":
+      "Os filmes e episódios grandes das suas listas carregam por até 3 ligações ao mesmo tempo. Ative apenas se o seu fornecedor permitir mais de uma ligação: com uma só, ele corta o filme.",
   // Data pool overlay (Settings > Advanced).
   "Data pool overlay":
       "Sobreposição do Data pool",
@@ -4739,12 +4755,18 @@ const Map<String, String> kPt = {
       "Desligado: só as transmissões que escolher abrem na app de reprodução (Abrir no leitor externo ao manter OK, ou o botão Leitor externo do leitor). TV em direto, Filmes e episódios ou Tudo: essas abrem lá sozinhas em vez do leitor do VesperTV. A pré-visualização do guia, o mini leitor do Início, o Multiview, os trailers, as gravações e os canais protegidos (DRM) continuam a ser reproduzidos aqui. As funções do VesperTV (pausa em direto, controlos de catch-up, Multiview, gravação, Fontes, a sobreposição do Data pool) não funcionam dentro da outra app. Os filmes e episódios continuam onde os deixou quando a app o indica ao VesperTV.",
   "Movies & episodes": "Filmes e episódios",
   "Open in external player": "Abrir no leitor externo",
+  "Open in {app}": "Abrir no {app}",
+  "Open in another player…": "Abrir noutro leitor…",
   "Play in external player": "Reproduzir no leitor externo",
   "VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC's Settings > Audio.":
       "VLC: para guardar onde ficou, o VLC precisa de acesso ao armazenamento (Definições do Android > Aplicações > VLC > Permissões). Sem som? Ative a saída de áudio digital (passthrough) nas Definições do VLC > Áudio.",
   "VesperTV couldn't see where VLC stopped. To keep your place, allow VLC's storage access (Android Settings > Apps > VLC > Permissions).":
       "O VesperTV não conseguiu ver onde o VLC parou. Para guardar onde ficou, permita o acesso do VLC ao armazenamento (Definições do Android > Aplicações > VLC > Permissões).",
   "External player": "Leitor externo",
+  "This channel keeps starting over at your provider.":
+      "Este canal está sempre a recomeçar no seu fornecedor.",
+  "This channel keeps starting over at your provider. Try another source.":
+      "Este canal está sempre a recomeçar no seu fornecedor. Experimente outra fonte.",
   "{app} is not installed any more. Playing in VesperTV.":
       "{app} já não está instalada. A reproduzir no VesperTV.",
   "{app} can't open this link. Playing in VesperTV.":
@@ -6139,6 +6161,37 @@ const Map<String, String> kPt = {
       "Nenhum filme corresponde a esta pesquisa.",
   "No shows match this search.":
       "Nenhuma série corresponde a esta pesquisa.",
+  // TV PiP (2026-12-13)
+  "PiP couldn't start on this box.":
+      "Não foi possível iniciar o PiP nesta box.",
+  "Back to VesperTV":
+      "Voltar ao VesperTV",
+  "Close PiP":
+      "Fechar PiP",
+  "Move to another corner":
+      "Mover para outro canto",
+  "Open the page":
+      "Abrir a página",
+  "PiP closed: another app took the video decoder.":
+      "PiP fechado: outra aplicação ficou com o descodificador de vídeo.",
+  "PiP keeps the picture in a corner over your other apps, which Android only allows once VesperTV has \"Display over other apps\": turn it on for VesperTV on the next page, then press PiP again.":
+      "O PiP mantém a imagem num canto sobre as outras aplicações, o que o Android só permite quando o VesperTV pode \"sobrepor a outras aplicações\": ative-o para o VesperTV na página seguinte e prima PiP outra vez.",
+  "PiP window":
+      "Janela PiP",
+  "Playing in PiP":
+      "A reproduzir em PiP",
+  "Press Home to leave VesperTV. OK on the channel brings it back to full screen.":
+      "Prima Início para sair do VesperTV. OK no canal volta a pô-lo em ecrã inteiro.",
+  "Size":
+      "Tamanho",
+  "Sound off":
+      "Som desligado",
+  "Sound on":
+      "Som ligado",
+  "This box has no page to allow Display over other apps, so PiP can't work on it.":
+      "Esta box não tem uma página para permitir sobrepor a outras aplicações, por isso o PiP não pode funcionar nela.",
+  "VesperTV PiP":
+      "VesperTV PiP",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -42,6 +42,8 @@ public class VideoPlayerPlugin implements FlutterPlugin, ActivityAware, AndroidV
   @Nullable private NativeVideoSurface nativeVideoSurface;
   // VesperTV patch: native Multiview tiles, see MultiviewTiles.
   @Nullable private MultiviewTiles multiviewTiles;
+  // VesperTV patch: TV picture in picture, see FloatingPlayer.
+  @Nullable private FloatingPlayer floatingPlayer;
 
   /** Register this with the v2 embedding for the plugin to respond to lifecycle callbacks. */
   public VideoPlayerPlugin() {}
@@ -62,8 +64,16 @@ public class VideoPlayerPlugin implements FlutterPlugin, ActivityAware, AndroidV
     audioPassthrough = new AudioPassthrough(binding.getBinaryMessenger());
     videoLayering = new VideoLayering(binding.getBinaryMessenger());
     nativeVideoSurface = new NativeVideoSurface(binding.getBinaryMessenger(), videoPlayers);
+    // The read-ahead ring's size comes from the box's free memory (ReadAheadMemory).
+    ReadAheadMemory.init(binding.getApplicationContext());
     multiviewTiles =
         new MultiviewTiles(binding.getBinaryMessenger(), videoPlayers, nativeVideoSurface);
+    floatingPlayer =
+        new FloatingPlayer(
+            binding.getApplicationContext(),
+            binding.getBinaryMessenger(),
+            videoPlayers,
+            nativeVideoSurface);
 
     binding
         .getPlatformViewRegistry()
@@ -94,6 +104,10 @@ public class VideoPlayerPlugin implements FlutterPlugin, ActivityAware, AndroidV
     if (audioPassthrough != null) {
       audioPassthrough.dispose();
       audioPassthrough = null;
+    }
+    if (floatingPlayer != null) {
+      floatingPlayer.dispose();
+      floatingPlayer = null;
     }
     if (nativeVideoSurface != null) {
       nativeVideoSurface.dispose();
@@ -283,6 +297,7 @@ public class VideoPlayerPlugin implements FlutterPlugin, ActivityAware, AndroidV
   @Override
   public void dispose(long playerId) {
     VideoPlayer player = getPlayer(playerId);
+    if (floatingPlayer != null) floatingPlayer.onPlayerDisposed(playerId);
     if (nativeVideoSurface != null) nativeVideoSurface.onPlayerDisposed(playerId);
     try {
       player.dispose();

@@ -16,6 +16,8 @@ import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/display_match.dart';
 import '../services/playback_service.dart';
+import 'tv_pip_panel.dart';
+import '../services/tv_pip.dart';
 import '../services/playlist_manager.dart';
 import '../services/addon_service.dart';
 import '../services/storage_service.dart';
@@ -247,14 +249,23 @@ class VideoPlayerPane extends StatelessWidget {
                       // in-place update this hardware silently drops.
                       // Native video surface (beta): a hole the
                       // SurfaceView behind Flutter shows through.
-                      child: PlaybackService.drawsNativeSurface(controller)
-                          ? NativeVideoHole(
-                              // The plugin player id; no public getter.
-                              // ignore: invalid_use_of_visible_for_testing_member
-                              playerId: controller.textureId,
-                              key: ObjectKey(controller))
-                          : VideoPlayerHdr(controller,
-                              key: ObjectKey(controller)),
+                      child: ValueListenableBuilder<Channel?>(
+                        valueListenable: TvPip.instance.floating,
+                        builder: (context, _, __) => TvPip.instance
+                                .floats(controller)
+                            // In the PiP window: its logo and "Playing in
+                            // PiP" here (OK = full screen again).
+                            ? TvPipPlaceholder(
+                                channel: playback.liveChannel ?? channel)
+                            : PlaybackService.drawsNativeSurface(controller)
+                                ? NativeVideoHole(
+                                    // The plugin player id; no public getter.
+                                    // ignore: invalid_use_of_visible_for_testing_member
+                                    playerId: controller.textureId,
+                                    key: ObjectKey(controller))
+                                : VideoPlayerHdr(controller,
+                                    key: ObjectKey(controller)),
+                      ),
                     ),
                   ),
                   // A reconnect (either a manual Reload or an automatic
@@ -557,6 +568,7 @@ class PlayerControls extends StatelessWidget {
     this.showMore = false,
     this.onToggleMore,
     this.onOpenMultiview,
+    this.onPip,
     this.onStreamInfo,
     this.onToggleDataOverlay,
     this.dataOverlayShown = true,
@@ -697,6 +709,10 @@ class PlayerControls extends StatelessWidget {
   /// file stays navigation-agnostic — [PlayerScreen] owns the actual
   /// `Navigator.push`.
   final VoidCallback? onOpenMultiview;
+
+  /// TV boxes: the picture to a small window over other apps (TvPip). Null
+  /// hides the tile.
+  final VoidCallback? onPip;
 
   /// [touchLayout]: the Data pool card (Settings > Advanced > Info and tips >
   /// Data pool display). A remote opens it from the options row's Stream
@@ -938,6 +954,21 @@ class PlayerControls extends StatelessWidget {
             onPressed: () {
               onActivity?.call();
               onOpenMultiview!();
+            },
+          )
+        ),
+      // The same short word in every language (owner, 2026-12-13: "it's a
+      // lot of wording for a small icon in a menu").
+      if (onPip != null)
+        (
+          'pip',
+          LabeledIconButton(
+            icon: Icons.picture_in_picture_alt,
+            label: 'PiP',
+            shortLabel: 'PiP',
+            onPressed: () {
+              onActivity?.call();
+              onPip!();
             },
           )
         ),

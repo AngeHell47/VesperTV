@@ -753,6 +753,22 @@ bar has a: external player button". Android only (everything is hidden elsewhere
   where VLC stopped ... allow VLC's storage access"; Settings > Player app's help adds the VLC sentence (storage access +
   passthrough) while VLC is the chosen app (`ExternalPlayer.vlcPackage`). No sound in VLC on the Homatics (its own decoder,
   `too low audio sample frequency (0)`): VLC Settings > Audio > Digital audio output (passthrough) on (owner).
+- **Vimu + the end of a title** (2026-12-13, `claude/external-vimu`; Kal-el23, Discord: episodes finished in Vimu had to be
+  marked as watched by hand, a movie left there had no place). Extras and answers per app = `ExternalPlayerExtras.kt` (plain
+  values, tested). Vimu (`net.gtvbox.videoplayer`, `.vimuhd`, `.vimu`; https://vimu.tv/player-api): `forcename` (title),
+  `startfrom` (Int ms, only when VesperTV has a place: else Vimu's own memory decides), `startActivityForResult`, no NEW_TASK;
+  answer `net.gtvbox.videoplayer.result`, `position` / `duration` Int ms, **result code 0 = stopped, 1 = played to the end,
+  4 = failed** (2 / 3 = stopped, duration -1 on an error: Lampa's code). Code 1 counts as the end for Vimu only (MX Player's
+  error codes start at 1). Ask each time sends every app's names together.
+  **For every app:** (1) an end without a length (MX / Just leave it out, Vimu's code 1) was dropped when VesperTV had never
+  played the title itself: now watched (`TrackerSync.setLocalWatched`, Trakt / Simkl told), unless the app had the screen
+  under 2 min (a debrid "being downloaded" clip; `ArchiveReadyWatch` gets those with a length). (2) The show's queue is set
+  before the hand-off (show page, its hold menu, Play on TV) and `PlaybackService.rememberNextEpisode` runs after it:
+  Home's card says "Next: S2 E5" and the launcher row offers it. (3) The place is saved before History tells Home.
+  A failed play keeps the old place. Send log `ExternalPlayer: back (code ..) after N s, answer <action> [extras]`.
+  A stop without a length keeps the place but shows no bar. A whole queue inside Vimu: its API takes a list
+  (`application/vnd.gtvbox.filelist`, `asusfilelist` / `asusnamelist`, `startindex` from 7.99) and its page says a stop
+  returns the `url` playing; code 1 doesn't say which episodes were seen. Not built. Vimu itself not run by us.
 - **Movie page "Play in external player"** (1162, owner's photo: "remove this cast button (since we have it by scrolling
   down too) and change it for Play in external player"): `MovieDetailScreen` drops Cast (the names stay in the header line,
   TMDB portraits below: Down from the buttons; Up from them = Play), and on Android with a Player app set up
@@ -778,6 +794,11 @@ bar has a: external player button". Android only (everything is hidden elsewhere
   (`ArchiveDetailScreen`; the names line + Cast and credits below stay), a film card's hold menu (`holdHubTitleMenu` ->
   `showTitleHoldMenu(external:)`), a show page episode's hold menu (`SeriesDetailScreen.playEpisodeExternally`, set by
   `openArchiveSeries`: one episode, no Up Next). test/hub_episode_external_test.dart (2).
+- **The app is named, and another can be picked once** (owner, 2026-12-13: it "opens VLC automatically without asking me
+  which player to use"): `ExternalPlayer.openLabel` = "Open in VLC" (the Player app) in the hold menus, on the movie
+  pages' button and the player's tile; "Open in external player" / "External player" when Android asks (Ask each time, or
+  never set). Menus and movie pages have "Open in another player…" under / beside it: Android's list this once, the
+  setting kept (`ExternalPlayer.choose(ask:)`, set by every such choice, used up by the next forced `handOff`).
 - **Player tile "External player"** (`PlayerScreen` options row, id `external_player`, trailing after Search; reorderable):
   shown when `ExternalPlayer.showsPlayerButton` = Android + `inUse` (a Player app chosen, Ask each time included, or the
   automatic mode not Off) + `kindOf(stream) != null`. `_openExternalPlayer`: position (movies / episodes / catch-up), stop,

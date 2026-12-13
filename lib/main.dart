@@ -66,6 +66,7 @@ import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
 import 'services/user_activity.dart';
+import 'services/key_flood_log.dart';
 import 'services/startup_quiet.dart';
 import 'services/launcher_channels.dart';
 import 'services/launcher_search.dart';
@@ -76,6 +77,7 @@ import 'services/app_preferences.dart';
 import 'services/archive_posters.dart';
 import 'services/dispatcharr.dart';
 import 'services/tuliprox.dart';
+import 'services/tv_pip.dart';
 import 'services/stream_badges.dart';
 import 'services/my_live_styles.dart';
 import 'services/catalog_database.dart';
@@ -147,6 +149,7 @@ import 'services/silo_api.dart';
 import 'services/apple_tv_remote.dart';
 import 'services/watch_tracker.dart';
 import 'services/perf_diagnostics.dart';
+import 'services/db_waits.dart';
 import 'services/desktop_live_recovery.dart';
 import 'services/desktop_audio.dart';
 import 'services/desktop_player_control.dart';
@@ -192,6 +195,10 @@ Future<void> _appleTvSetup() async {
 Future<void> _main() async {
   PerfDiagnostics.markLaunch();
   WidgetsFlutterBinding.ensureInitialized();
+  // sqflite's "database has been locked for 10 s" warning, once per waiting
+  // call, counted instead: one `DbLocks:` line per 10 s (LOG-QTEEMX: a flood
+  // filled Send log and hid the launch). Before the first database opens.
+  DbLockWarnings.install();
   // sqflite on Android runs EVERY database (guide, catalog, Media Hub cache and
   // the image cache's metadata) on ONE worker thread. A long query on a big
   // guide (Sports Trak's channel search) then froze all of them: blank logos,
@@ -1429,9 +1436,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // What a live channel really played at: Stream sources' quality tags.
       DesktopLiveRecovery.recordMeasured = (channel, measured) =>
           unawaited(_playlistManager.recordMeasured(channel, measured));
+      // One read each per 10 s, none while the last one waits (DbPings): the
+      // guide's read connection, Media Hub's cache and the posters' index
+      // only once open (LOG-QTEEMX's flood was on none of the first two).
       PerfDiagnostics.start({
-        'catalog': _playlistManager.pingCatalog,
-        'epg': _epgService.pingDatabase,
+        'catalog': () => _playlistManager.pingCatalog().then((_) => true),
+        'epg': () => _epgService.pingDatabase().then((_) => true),
+        'epgRead': _epgService.pingReadConnection,
+        // A closure: _archiveService is set a few lines below.
+        'hub': () => _archiveService.pingCache(),
+        'posters': pingPosterCache,
       });
       if (!AppPreferences.musicOnly) {
         unawaited(Future<void>.delayed(const Duration(seconds: 90)).then((_) =>
@@ -1850,6 +1864,19 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             onHide: _playbackService.noteHidden,
             onResume: () => unawaited(_playbackService.comeBack()));
       }
+      // TV boxes: the player options row's PiP (a window over other apps).
+      // Registered after the relock's listener: back in the app, Who's
+      // watching comes first and the stream never shows before its PIN.
+      if (TvPip.supported) {
+        TvPip.instance
+          ..attach(_playbackService, _storage)
+          ..resumeHeld = (() => _profileSelection != null)
+          ..openFullScreen = (channel) async {
+            final nav = _navigatorKey.currentState;
+            if (nav == null) return;
+            await nav.push(_resumeRoute(nav, channel));
+          };
+      }
       // The TV launcher's search (Settings > Interface > Search from the TV
       // home screen): its index is brought up to date when the app goes away.
       LauncherSearch.instance.attach(
@@ -2114,6 +2141,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       StartupQuiet.uiShown();
       StartupJobs.begin();
       UserActivity.begin();
+      if (_preferences.isTelevision) KeyFloodLog.begin();
       // Started as the device's assistant (VoiceBridge.onIntent).
       unawaited(VoiceInput.instance.takeAssist().then((assist) {
         if (assist && mounted) {

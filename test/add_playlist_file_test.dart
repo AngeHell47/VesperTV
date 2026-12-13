@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
+import 'package:nox_iptv/screens/player_screen.dart';
 import 'package:nox_iptv/screens/settings/add_playlist_screen.dart';
 import 'package:nox_iptv/screens/settings/playlist_manager_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
@@ -13,6 +16,7 @@ import 'package:nox_iptv/services/playlist_file_import.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
+import 'package:nox_iptv/widgets/live_resume_hint.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -105,17 +109,24 @@ void main() {
 
   Future<(_Manager, GlobalKey<NavigatorState>, List<Object>)> open(
       WidgetTester tester, _Files files,
-      {String? edit, List<PlaylistProfile> entries = const []}) async {
+      {String? edit,
+      List<PlaylistProfile> entries = const [],
+      double density = 1,
+      bool tv = false,
+      Channel? playingBehind}) async {
     tester.view.physicalSize = const Size(1920, 1080);
-    tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = density;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
     final prefs = AppPreferences(storage);
     await prefs.init();
+    prefs.isTelevision = tv;
     final manager = _Manager(storage)..entries.addAll(entries);
     final playback = PlaybackService(storage, manager);
+    // The channel "Hold > to resume" offers.
+    if (playingBehind != null) playback.setPendingResumeChannel(playingBehind);
     final epg = EpgService(storage);
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MultiProvider(
@@ -128,6 +139,10 @@ void main() {
         ],
         child: MaterialApp(
             navigatorKey: navigator,
+            builder: (context, child) => Stack(children: [
+                  child!,
+                  LiveResumeHint(navigatorKey: navigator),
+                ]),
             home: const Scaffold(body: Text('home')))));
     navigator.currentState!.push(MaterialPageRoute(
         builder: (_) =>
@@ -273,5 +288,104 @@ void main() {
     expect(find.text('Choose the file again'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     prefs.dispose();
+  });
+
+  group('on a TV box, a live channel playing behind', () {
+    final live = Channel(
+        id: 'p::tva',
+        rawId: 'tva',
+        playlistId: 'p',
+        name: 'TVA',
+        group: 'Quebec',
+        url: 'http://host/live/1.ts');
+
+    FocusNode rowOf(WidgetTester tester) =>
+        Focus.of(tester.element(find.text('File')));
+    // The phone's code panel keeps a spinner going.
+    Future<void> frames(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 80));
+      }
+    }
+
+    bool inField() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null;
+
+    testWidgets('Right on File, then Down at once: the form, never live TV',
+        (tester) async {
+      final files = _Files(temp,
+          PickedPlaylistFile(file: picked, name: 'My List.m3u', size: 120));
+      final (_, _, services) =
+          await open(tester, files, density: 2, tv: true, playingBehind: live);
+      await tester.tap(find.text('File'));
+      await frames(tester);
+      rowOf(tester).requestFocus();
+      await frames(tester);
+      // A short press: it lands on the Name field, so the release comes with
+      // a text field focused.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(inField(), isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(inField(), isFalse, reason: 'on Choose a file');
+      await tester.pump(const Duration(seconds: 2));
+      await frames(tester);
+      expect(find.byType(PlayerScreen), findsNothing);
+      await close(tester, services);
+    });
+
+    testWidgets('Right held still brings the channel back', (tester) async {
+      final files = _Files(temp,
+          PickedPlaylistFile(file: picked, name: 'My List.m3u', size: 120));
+      final (_, navigator, services) =
+          await open(tester, files, density: 2, tv: true, playingBehind: live);
+      // From the page under the form: nothing with a text field.
+      navigator.currentState!.pop();
+      await frames(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+      }
+      expect(navigator.currentState!.canPop(), isFalse, reason: 'not yet');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.idle();
+      expect(navigator.currentState!.canPop(), isTrue);
+      // The player itself isn't under test: gone before it's drawn.
+      navigator.currentState!.pop();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await close(tester, services);
+    });
+
+    testWidgets('Right on File again after its last field', (tester) async {
+      final files = _Files(temp,
+          PickedPlaylistFile(file: picked, name: 'My List.m3u', size: 120));
+      final (_, _, services) = await open(tester, files, density: 2, tv: true);
+      await tester.tap(find.text('File'));
+      await frames(tester);
+      // The form scrolled down: the Name field isn't built any more.
+      tester
+          .state<ScrollableState>(find
+              .ancestor(
+                  of: find.text('Playlist file'),
+                  matching: find.byType(Scrollable))
+              .first)
+          .position
+          .jumpTo(5000);
+      await frames(tester);
+      expect(find.text('Playlist name'), findsNothing);
+      rowOf(tester).requestFocus();
+      await frames(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await frames(tester);
+      expect(inField(), isTrue);
+      expect(rowOf(tester).hasFocus, isFalse);
+      await close(tester, services);
+    });
   });
 }

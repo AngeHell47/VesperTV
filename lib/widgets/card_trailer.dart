@@ -12,6 +12,7 @@ import '../services/archive_service.dart';
 import '../services/storage_service.dart';
 import '../services/trailer_service.dart';
 import '../services/youtube_streams.dart';
+import '../services/tv_pip.dart';
 import '../utils/desktop_platform.dart' show isAppleTv, isIosTarget;
 import 'detail_trailer.dart';
 
@@ -220,6 +221,8 @@ class CardTrailerSlot {
     var due = false;
     void start() {
       if (_disposed || generation != _generation) return;
+      // The PiP window plays: a trailer with sound would talk over it.
+      if (TvPip.instance.isActive) return;
       if (found != null && due && stillHere()) {
         current.value = (place: place, id: id, uri: found!, done: false);
       }

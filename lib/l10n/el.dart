@@ -2844,6 +2844,8 @@ const Map<String, String> kEl = {
   "Score overturned after review": "Το σκορ ακυρώθηκε μετά από επανεξέταση",
   // Vesper AI
   "I did not hear anything.": "Δεν άκουσα τίποτα.",
+  "Listening stopped because another screen opened. Press Talk to try again, or type instead.":
+      "Η ακρόαση σταμάτησε επειδή άνοιξε άλλη οθόνη. Πατήστε «Μίλα» για να δοκιμάσετε ξανά ή πληκτρολογήστε.",
   "I did not understand \"{text}\". Try \"play TSN 1\", \"what's on\" or \"open the movies\". Add your own AI in Settings > Vesper AI for anything else.":
       "Δεν κατάλαβα «{text}». Δοκίμασε «play TSN 1», «what's on» ή «open the movies». Πρόσθεσε τη δική σου AI στις Ρυθμίσεις > Vesper AI για οτιδήποτε άλλο.",
   "Opened {title}": "Άνοιξε: {title}",
@@ -4334,10 +4336,24 @@ const Map<String, String> kEl = {
       "Ίδιο Wi-Fi ή δίκτυο με αυτή τη συσκευή. Το κινητό μένει συνδεδεμένο μέχρι να βγείτε από τη Διαχείριση ομάδων.",
   // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
   "Unlimited": "Απεριόριστες",
-  "Faster downloads":
-      "Ταχύτερες λήψεις",
-  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
-      "Οι ταινίες και τα επεισόδια κατεβαίνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή: πάντα τα μεγάλα αρχεία (remux 4K), τα άλλα όταν η λήψη μένει πίσω, και μόνο αν η πηγή επιτρέπει πάνω από μία σύνδεση. Έτσι ένας αργός διακομιστής δεν παγώνει την εικόνα.",
+  "Faster downloads: Media Hub":
+      "Ταχύτερες λήψεις: Media Hub",
+  "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
+      "Οι ταινίες και τα επεισόδια από τις πηγές του Media Hub φορτώνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή, ώστε ένας αργός διακομιστής να μην παγώνει την εικόνα.",
+  "Your provider allows 1 connection. A second one would cut the movie, so this stays off.":
+      "Ο πάροχός σας επιτρέπει 1 σύνδεση. Μια δεύτερη θα διέκοπτε την ταινία, οπότε αυτό μένει ανενεργό.",
+  "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.":
+      "Μια βαριά ταινία μπορεί να πιάσει έως {n} από τις συνδέσεις του παρόχου σας μαζί. Αν κάποιος άλλος χρησιμοποιεί τον ίδιο λογαριασμό, μια ροή μπορεί να διακοπεί.",
+  "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one.":
+      "Το VesperTV δεν μπορεί να δει πόσες συνδέσεις επιτρέπει ο πάροχός σας. Ενεργοποιήστε το μόνο αν επιτρέπει πάνω από μία.",
+  "Stays on 1 connection: {names}.":
+      "Μένει σε 1 σύνδεση: {names}.",
+  "Off for {names}: 1 connection":
+      "Ανενεργό για {names}: 1 σύνδεση",
+  "Faster downloads: IPTV":
+      "Ταχύτερες λήψεις: IPTV",
+  "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":
+      "Οι μεγάλες ταινίες και τα επεισόδια από τις λίστες σας φορτώνουν με έως 3 συνδέσεις μαζί. Ενεργοποιήστε το μόνο αν ο πάροχός σας επιτρέπει πάνω από μία σύνδεση: με μία, διακόπτει την ταινία.",
   // Data pool overlay (Settings > Advanced).
   "Data pool overlay":
       "Επικάλυψη Data pool",
@@ -4701,12 +4717,18 @@ const Map<String, String> kEl = {
       "Ανενεργό: μόνο οι ροές που επιλέγετε ανοίγουν στην εφαρμογή αναπαραγωγής (Άνοιγμα σε εξωτερική συσκευή αναπαραγωγής κρατώντας πατημένο το OK, ή το κουμπί Εξωτερική συσκευή αναπαραγωγής). Ζωντανή TV, Ταινίες και επεισόδια ή Όλα: αυτά ανοίγουν εκεί μόνα τους αντί για τη συσκευή αναπαραγωγής του VesperTV. Η προεπισκόπηση του οδηγού, η μικρή συσκευή αναπαραγωγής της Αρχικής, το Multiview, τα τρέιλερ, οι εγγραφές και τα προστατευμένα (DRM) κανάλια παίζουν ακόμα εδώ. Οι λειτουργίες του VesperTV (παύση ζωντανής μετάδοσης, χειριστήρια catch-up, Multiview, εγγραφή, Πηγές, η επικάλυψη Data pool) δεν λειτουργούν μέσα στην άλλη εφαρμογή. Οι ταινίες και τα επεισόδια συνεχίζουν από εκεί που τα αφήσατε όταν η εφαρμογή το λέει στο VesperTV.",
   "Movies & episodes": "Ταινίες και επεισόδια",
   "Open in external player": "Άνοιγμα σε εξωτερική συσκευή αναπαραγωγής",
+  "Open in {app}": "Άνοιγμα στο {app}",
+  "Open in another player…": "Άνοιγμα σε άλλη συσκευή αναπαραγωγής…",
   "Play in external player": "Αναπαραγωγή σε εξωτερική συσκευή αναπαραγωγής",
   "VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC's Settings > Audio.":
       "VLC: για να κρατά το σημείο όπου σταματήσατε, το VLC χρειάζεται πρόσβαση στον χώρο αποθήκευσης (Ρυθμίσεις Android > Εφαρμογές > VLC > Άδειες). Χωρίς ήχο; Ενεργοποιήστε την ψηφιακή έξοδο ήχου (passthrough) στις Ρυθμίσεις του VLC > Ήχος.",
   "VesperTV couldn't see where VLC stopped. To keep your place, allow VLC's storage access (Android Settings > Apps > VLC > Permissions).":
       "Το VesperTV δεν μπόρεσε να δει πού σταμάτησε το VLC. Για να κρατά το σημείο όπου σταματήσατε, επιτρέψτε στο VLC πρόσβαση στον χώρο αποθήκευσης (Ρυθμίσεις Android > Εφαρμογές > VLC > Άδειες).",
   "External player": "Εξωτερική συσκευή αναπαραγωγής",
+  "This channel keeps starting over at your provider.":
+      "Αυτό το κανάλι ξεκινά ξανά και ξανά στον πάροχό σας.",
+  "This channel keeps starting over at your provider. Try another source.":
+      "Αυτό το κανάλι ξεκινά ξανά και ξανά στον πάροχό σας. Δοκιμάστε άλλη πηγή.",
   "{app} is not installed any more. Playing in VesperTV.":
       "Το {app} δεν είναι πια εγκατεστημένο. Αναπαραγωγή στο VesperTV.",
   "{app} can't open this link. Playing in VesperTV.":
@@ -6102,6 +6124,37 @@ const Map<String, String> kEl = {
       "Καμία ταινία δεν ταιριάζει με αυτή την αναζήτηση.",
   "No shows match this search.":
       "Καμία σειρά δεν ταιριάζει με αυτή την αναζήτηση.",
+  // TV PiP (2026-12-13)
+  "PiP couldn't start on this box.":
+      "Δεν ήταν δυνατή η εκκίνηση του PiP σε αυτή τη συσκευή.",
+  "Back to VesperTV":
+      "Επιστροφή στο VesperTV",
+  "Close PiP":
+      "Κλείσιμο PiP",
+  "Move to another corner":
+      "Μετακίνηση σε άλλη γωνία",
+  "Open the page":
+      "Άνοιγμα της σελίδας",
+  "PiP closed: another app took the video decoder.":
+      "Το PiP έκλεισε: μια άλλη εφαρμογή πήρε τον αποκωδικοποιητή βίντεο.",
+  "PiP keeps the picture in a corner over your other apps, which Android only allows once VesperTV has \"Display over other apps\": turn it on for VesperTV on the next page, then press PiP again.":
+      "Το PiP κρατά την εικόνα σε μια γωνία πάνω από τις άλλες εφαρμογές σας, κάτι που το Android επιτρέπει μόνο όταν το VesperTV έχει την «εμφάνιση πάνω από άλλες εφαρμογές»: ενεργοποιήστε την για το VesperTV στην επόμενη σελίδα και πατήστε ξανά PiP.",
+  "PiP window":
+      "Παράθυρο PiP",
+  "Playing in PiP":
+      "Παίζει σε PiP",
+  "Press Home to leave VesperTV. OK on the channel brings it back to full screen.":
+      "Πατήστε Αρχική για να βγείτε από το VesperTV. Το OK στο κανάλι το επαναφέρει σε πλήρη οθόνη.",
+  "Size":
+      "Μέγεθος",
+  "Sound off":
+      "Ήχος κλειστός",
+  "Sound on":
+      "Ήχος ανοιχτός",
+  "This box has no page to allow Display over other apps, so PiP can't work on it.":
+      "Αυτή η συσκευή δεν έχει σελίδα για να επιτρέψει την εμφάνιση πάνω από άλλες εφαρμογές, οπότε το PiP δεν μπορεί να λειτουργήσει.",
+  "VesperTV PiP":
+      "VesperTV PiP",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

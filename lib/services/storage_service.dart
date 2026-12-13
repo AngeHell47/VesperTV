@@ -2326,6 +2326,21 @@ class StorageService {
   Future<void> setFreeConnectionAway(bool value) =>
       _prefs.setBool(AppConstants.keyFreeConnectionAway, value);
 
+  /// See [AppConstants.keyPipCorner] (TvPipCorner's name, null = default).
+  String? getPipCorner() => _prefs.getString(AppConstants.keyPipCorner);
+  Future<void> setPipCorner(String value) =>
+      _prefs.setString(AppConstants.keyPipCorner, value);
+
+  /// See [AppConstants.keyPipSize] (TvPipSize's name, null = default).
+  String? getPipSize() => _prefs.getString(AppConstants.keyPipSize);
+  Future<void> setPipSize(String value) =>
+      _prefs.setString(AppConstants.keyPipSize, value);
+
+  /// See [AppConstants.keyPipSound]. Off unless turned on.
+  bool getPipSound() => _prefs.getBool(AppConstants.keyPipSound) ?? false;
+  Future<void> setPipSound(bool value) =>
+      _prefs.setBool(AppConstants.keyPipSound, value);
+
   /// See [AppConstants.keyExternalPlayerMode]: `off`, `live`, `vod` or
   /// `all`. Off unless picked.
   String getExternalPlayerMode() =>
@@ -2393,6 +2408,12 @@ class StorageService {
   bool getReadAhead() => _prefs.getBool(AppConstants.keyReadAhead) ?? true;
   Future<void> setReadAhead(bool on) =>
       _prefs.setBool(AppConstants.keyReadAhead, on);
+
+  /// See [AppConstants.keyReadAheadIptv]. Off unless turned on.
+  bool getReadAheadIptv() =>
+      _prefs.getBool(AppConstants.keyReadAheadIptv) ?? false;
+  Future<void> setReadAheadIptv(bool on) =>
+      _prefs.setBool(AppConstants.keyReadAheadIptv, on);
 
   int getLiveRewindMinutes() =>
       _prefs.getInt(AppConstants.keyLiveRewindMinutes) ?? 30;
@@ -3305,6 +3326,7 @@ class StorageService {
     AppConstants.keyRemoteButtons,
     AppConstants.keyPlayerArrows,
     AppConstants.keyReadAhead,
+    AppConstants.keyReadAheadIptv,
     // The room for the copy differs from one device to the next.
     AppConstants.keyLiveRewindMinutes,
     // What this box's graphics can draw.
@@ -3596,6 +3618,10 @@ class StorageService {
     AppConstants.keyConnectionCheck,
     // And whether it lets go of a live connection while it's left.
     AppConstants.keyFreeConnectionAway,
+    // Where its PiP window sits over the box's other apps.
+    AppConstants.keyPipCorner,
+    AppConstants.keyPipSize,
+    AppConstants.keyPipSound,
   };
 
   static bool _syncable(String key) =>

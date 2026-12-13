@@ -835,6 +835,8 @@ final class TsSplice {
     private long newestUs = C.TIME_UNSET;
     private int spliceWindow;
     int jumps;
+    /** A live reload started the times over; its first audio / video sample hasn't come yet. */
+    private boolean startedOver;
 
     Timeline(ExtractorOutput delegate, @Nullable StreamStats stats) {
       this.delegate = delegate;
@@ -877,7 +879,26 @@ final class TsSplice {
       offsetUs = 0;
       newestUs = C.TIME_UNSET;
       spliceWindow = 0;
+      startedOver = true;
       for (Track t : tracks) t.reset();
+    }
+
+    /**
+     * The first sample after a live reload. media3's reader keeps the clock base of the stream's
+     * very first sample, so a provider whose clock started over on a lower value gives times
+     * below 0, and the player drops those until the clock has caught up: a still picture and an
+     * empty buffer for 151 s and 164 s (LOG-8LZTYN). Such a stream starts at 0 instead; times
+     * above 0 are the usual case and stay.
+     */
+    private long startAgain(long out) {
+      startedOver = false;
+      if (out >= 0) return out;
+      offsetUs -= out;
+      Log.i(
+          TAG,
+          String.format(
+              Locale.ROOT, "reload on a clock %.1f s below the first, moved to 0", -out / 1e6));
+      return 0;
     }
 
     long map(Track t, long rawUs) {
@@ -912,6 +933,7 @@ final class TsSplice {
           out = target;
         }
       } else {
+        if (startedOver) out = startAgain(out);
         t.offsetUs = offsetUs;
       }
       return t.wrote(out, this);
@@ -950,6 +972,8 @@ final class TsSplice {
     long offsetUs;
     /** About one sample: how far after the newest sample a jumped one continues. */
     long stepUs;
+    /** The latest time written (pictures come in decode order: not always the last one). */
+    long highestUs = C.TIME_UNSET;
     /** Its silence was logged (cleared by its next sample). */
     boolean silentSaid;
 
@@ -964,7 +988,30 @@ final class TsSplice {
 
     void reset() {
       lastUs = C.TIME_UNSET;
+      highestUs = C.TIME_UNSET;
       offsetUs = 0;
+    }
+
+    /**
+     * A step too small to be a jump, let through as it is: noted for the Send log (a looping
+     * feed's picture stood still at every seam with no jump smoothed over, LOG-8LZTYN). Sound:
+     * over 0.2 s either way. Picture: a keyframe at or before the newest picture, or a gap over
+     * 0.35 s before one; other frames come out of order, so only beyond 0.5 s.
+     */
+    private void noteStep(long out, int flags) {
+      long before = highestUs;
+      if (before == C.TIME_UNSET || out > before) highestUs = out;
+      StreamStats stats = owner.stats;
+      if (stats == null || !owner.active || !audioOrVideo || before == C.TIME_UNSET) return;
+      long step = out - before;
+      boolean key = (flags & C.BUFFER_FLAG_KEY_FRAME) != 0;
+      boolean odd =
+          audio
+              ? step < -200_000 || step - stepUs > 200_000
+              : (key ? step <= 0 || step > 350_000 : step < -500_000 || step > 500_000);
+      if (!odd) return;
+      if (step < 0) highestUs = out;
+      stats.tsStep(audio ? "audio" : "video", step, out);
     }
 
     /**
@@ -1015,7 +1062,9 @@ final class TsSplice {
     @Override
     public void sampleMetadata(
         long timeUs, int flags, int size, int offset, @Nullable CryptoData cryptoData) {
-      delegate.sampleMetadata(owner.map(this, timeUs), flags, size, offset, cryptoData);
+      long out = owner.map(this, timeUs);
+      noteStep(out, flags);
+      delegate.sampleMetadata(out, flags, size, offset, cryptoData);
     }
   }
 }

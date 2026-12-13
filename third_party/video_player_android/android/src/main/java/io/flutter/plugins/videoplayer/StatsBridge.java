@@ -122,7 +122,23 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
       r.put("on", on && why == null);
       if (why != null) r.put("reason", why);
       ReadAhead ra = player.readAhead();
-      if (ra != null) r.put("windowMb", ra.windowBytes() / (1024 * 1024));
+      if (ra != null) {
+        r.put("windowMb", ra.windowBytes() / (1024 * 1024));
+        r.put("nativeMemory", ra.isNativeMemory());
+        ReadAheadMemory.Plan plan = ra.plan();
+        if (plan != null) {
+          r.put("sizeWhy", plan.why);
+          r.put("memTotalMb", plan.totalBytes / (1024 * 1024));
+          r.put("memFreeMb", plan.freeBytes / (1024 * 1024));
+          r.put("memKeepMb", plan.keepBytes / (1024 * 1024));
+        }
+      }
+      // The player's own movie buffer and the Java heap it lives in (a heap near its limit
+      // collects garbage all the time: a second candidate for freezes).
+      r.put("playerBufferMb", player.onDemandBufferBytes() / (1024 * 1024));
+      Runtime rt = Runtime.getRuntime();
+      r.put("heapMaxMb", rt.maxMemory() / (1024 * 1024));
+      r.put("heapUsedMb", (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024));
       result.success(r);
       return;
     }
@@ -136,6 +152,7 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
       m.put("reconnects", stats.reconnects.get());
       m.put("tsSplices", stats.tsSplices.get());
       m.put("tsJumps", stats.tsJumps.get());
+      m.put("tsSteps", stats.tsStepsText());
       String last = stats.lastReconnect;
       if (last != null) m.put("lastReconnect", last);
       String fallback = stats.fallback;
@@ -177,6 +194,8 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     if (ahead != null && ahead.isArmed()) {
       m.put("readAheadOn", true);
       m.put("readAheadMb", ahead.bytesAhead() / (1024 * 1024));
+      m.put("readAheadLimitMb", ahead.limitBytes() / (1024 * 1024));
+      m.put("readAheadHeldMb", ahead.heldBytes() / (1024 * 1024));
       m.put("readAheadRestarts", ahead.restarts());
       m.put("readAheadConnections", ahead.connections());
       String note = ahead.note();

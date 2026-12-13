@@ -86,6 +86,15 @@ class LiveResumeHint extends StatefulWidget {
   State<LiveResumeHint> createState() => _LiveResumeHintState();
 }
 
+/// Right let go, or another key pressed: the hold is over, wherever the
+/// focus is by then. Right on Add Playlist's File row goes into the Name
+/// field; its release was left alone there like every key while typing, the
+/// hold ran on, and Down to the button under it opened live TV over
+/// Settings (box 1293, 2026-12-13).
+bool endsResumeHold(KeyEvent event) => event is KeyUpEvent
+    ? event.logicalKey == LogicalKeyboardKey.arrowRight
+    : event is KeyDownEvent;
+
 /// setState for a pill listening to [LiveResumeHint.hiddenBy]: screens bump
 /// it from initState/dispose, i.e. mid-frame, where a direct setState on
 /// another widget asserts — defer to after the frame then.
@@ -235,6 +244,10 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
   /// own use of Right is completely unaffected whenever there's nothing
   /// to resume.
   KeyEventResult _handleGlobalKey(KeyEvent event) {
+    if (_holdTimer != null && endsResumeHold(event)) {
+      _holdTimer?.cancel();
+      _holdTimer = null;
+    }
     if (!_canResume || _textFieldFocused) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.arrowRight)
       return KeyEventResult.ignored;
@@ -245,11 +258,6 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
       return KeyEventResult.ignored;
     }
     if (event is KeyRepeatEvent) return KeyEventResult.handled;
-    if (event is KeyUpEvent) {
-      _holdTimer?.cancel();
-      _holdTimer = null;
-      return KeyEventResult.ignored;
-    }
     return KeyEventResult.ignored;
   }
 

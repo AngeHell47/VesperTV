@@ -11,11 +11,13 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/stream_drm.dart';
 import '../widgets/top_notice_overlay.dart';
+import 'archive_ready_watch.dart';
 import 'live_stream_format.dart';
 import 'playback_service.dart';
 import 'player_user_agent.dart';
 import 'playlist_user_agent.dart';
 import 'storage_service.dart';
+import 'tracker_sync.dart';
 import 'tuliprox.dart';
 import 'watch_tracker.dart';
 
@@ -60,6 +62,7 @@ class ExternalPlayResult {
       this.position,
       this.duration,
       this.endBy,
+      this.answer,
       this.vlcRefused = false});
 
   factory ExternalPlayResult.from(Map<String, Object?>? map) {
@@ -70,6 +73,7 @@ class ExternalPlayResult {
       position: ms(map?['position']),
       duration: ms(map?['duration']),
       endBy: map?['endBy'] as String?,
+      answer: map?['answer'] as String?,
       vlcRefused: map?['vlc'] == 'refused',
     );
   }
@@ -83,10 +87,15 @@ class ExternalPlayResult {
   final Duration? position;
   final Duration? duration;
 
-  /// MX Player / Just Player: `user` or `playback_completion`.
+  /// MX Player / Just Player: `user` or `playback_completion`; Vimu's
+  /// result codes read the same (`error` = it couldn't play the stream).
   final String? endBy;
 
+  /// Send log: the answer's action and the names of what it held.
+  final String? answer;
+
   bool get completed => endBy == 'playback_completion';
+  bool get failed => endBy == 'error';
 }
 
 /// Hands a full-screen play to another player app (VLC, MX Player, Just
@@ -135,6 +144,8 @@ class ExternalPlayer {
     _playback = null;
     _apps = null;
     _opening = false;
+    _askOnce = false;
+    clock = Stopwatch.new;
   }
 
   /// Whether [storage]'s setting sends live channels elsewhere: the startup
@@ -167,6 +178,39 @@ class ExternalPlayer {
   /// Android, and a stream another app can open ([kindOf]).
   bool canOpen(Channel channel) =>
       _storage != null && onAndroid() && kindOf(channel) != null;
+
+  /// The Player app's name for "Open in VLC"; null = Ask each time, or never
+  /// chosen: Android asks.
+  static String? appName(StorageService storage) {
+    final app = storage.getExternalPlayerApp();
+    return app == null ? null : storage.getExternalPlayerAppLabel() ?? app;
+  }
+
+  /// What the menus, the pages' button and the player's tile say (owner,
+  /// 2026-12-13: it "opens VLC automatically without asking me which
+  /// player to use", and nothing named the app). [otherwise] without one.
+  static String openLabel(StorageService? storage, {String? otherwise}) {
+    final name = storage == null ? null : appName(storage);
+    return name == null
+        ? otherwise ?? tr('Open in external player')
+        : tr('Open in {app}', {'app': name});
+  }
+
+  /// [openLabel] with this device's settings.
+  String labelFor({String? otherwise}) =>
+      openLabel(_storage, otherwise: otherwise);
+
+  /// "Open in another player…" has a place beside it: an app is set (else
+  /// Android asks anyway).
+  bool get offersAnother => _storage != null && appName(_storage!) != null;
+
+  bool _askOnce = false;
+
+  /// Every choice of the external player says which of the two it was, just
+  /// before its forced [handOff]: [ask] = Android's list this once, the
+  /// Player app stays as set. (A choice that never got there, like a
+  /// stream list closed with Back, is overruled by the next one.)
+  void choose({required bool ask}) => _askOnce = ask;
 
   /// What [channel] is for [ExternalPlayerMode], or null when it always
   /// plays in VesperTV.
@@ -287,14 +331,17 @@ class ExternalPlayer {
     if (_opening) return true;
     _opening = true;
     try {
-      return await _handOff(channel, storage, from);
+      final ask = force && _askOnce;
+      _askOnce = false;
+      return await _handOff(channel, storage, from, ask);
     } finally {
       _opening = false;
     }
   }
 
   Future<bool> _handOff(
-      Channel channel, StorageService storage, Duration? startAt) async {
+      Channel channel, StorageService storage, Duration? startAt,
+      bool ask) async {
     final playback = _playback;
     var ch = channel;
     // Media Hub Live TV: the link comes from its add-on now.
@@ -306,7 +353,7 @@ class ExternalPlayer {
     }
     final kind = kindOf(ch);
     if (kind == null) return false;
-    final app = storage.getExternalPlayerApp();
+    final app = ask ? null : storage.getExternalPlayerApp();
     final url = LiveStreamFormat.urlFor(ch.url);
     // The chosen app still installed and able to open this link, before
     // anything stops: else VesperTV's player takes it as if nothing
@@ -315,7 +362,7 @@ class ExternalPlayer {
       await methodChannel
           .invokeMethod<void>('check', {'url': url, 'package': app});
     } on PlatformException catch (e) {
-      _notice(e.code, storage);
+      _notice(e.code, ask ? null : storage);
       return false;
     } on MissingPluginException {
       return false;
@@ -356,6 +403,7 @@ class ExternalPlayer {
         await PlaybackService.openUrlFor?.call(ch) ?? ch.url);
     debugPrint('ExternalPlayer: ${kind.name}${catchup ? ' (catch-up)' : ''} '
         'to ${app ?? 'the chooser'}${from > Duration.zero ? ' from ${from.inSeconds} s' : ''}');
+    final away = clock()..start();
     final Map<String, Object?>? closed;
     try {
       closed = await methodChannel.invokeMapMethod<String, Object?>('open', {
@@ -367,7 +415,7 @@ class ExternalPlayer {
         'chooserTitle': tr('Play with'),
       });
     } on PlatformException catch (e) {
-      _notice(e.code, storage);
+      _notice(e.code, ask ? null : storage);
       return false;
     } on MissingPluginException {
       return false;
@@ -375,8 +423,11 @@ class ExternalPlayer {
     final result = ExternalPlayResult.from(closed);
     debugPrint('ExternalPlayer: back (code ${result.code}, '
         'position ${result.position?.inSeconds}, '
-        'duration ${result.duration?.inSeconds}, end ${result.endBy})');
-    await _afterPlay(ch, kind, catchup, result, storage, playback);
+        'duration ${result.duration?.inSeconds}, end ${result.endBy}) '
+        'after ${away.elapsed.inSeconds} s'
+        '${result.answer == null ? '' : ', answer ${result.answer}'}');
+    await _afterPlay(
+        ch, kind, catchup, result, away.elapsed, storage, playback);
     // Once: VLC keeps the place only with its storage access.
     if (result.vlcRefused &&
         kind != ExternalPlayKind.live &&
@@ -389,10 +440,10 @@ class ExternalPlayer {
   }
 
   /// The short message when the other app couldn't be opened.
-  void _notice(String code, StorageService storage) {
+  void _notice(String code, StorageService? storage) {
     debugPrint('ExternalPlayer: not opened ($code)');
-    final name = storage.getExternalPlayerAppLabel() ??
-        storage.getExternalPlayerApp() ??
+    final name = storage?.getExternalPlayerAppLabel() ??
+        storage?.getExternalPlayerApp() ??
         '';
     TopNotice.show(switch (code) {
       'APP_GONE' when name.isNotEmpty => tr(
@@ -404,6 +455,14 @@ class ExternalPlayer {
     });
   }
 
+  /// Tests: how long the other app had the screen.
+  @visibleForTesting
+  static Stopwatch Function() clock = Stopwatch.new;
+
+  /// "Played to the end" without a length counts as watched only after
+  /// this long: a debrid add-on's "being downloaded" clip ends too.
+  static const _endMinimum = Duration(minutes: 2);
+
   /// What a play in VesperTV's player records: History / Continue
   /// Watching, the last live channel (startup resume), and a movie's /
   /// episode's place as the other app reported it.
@@ -412,12 +471,29 @@ class ExternalPlayer {
       ExternalPlayKind kind,
       bool catchup,
       ExternalPlayResult result,
+      Duration away,
       StorageService storage,
       PlaybackService? playback) async {
     if (catchup) return;
-    await playback?.recordWatched(ch);
     if (kind == ExternalPlayKind.live) {
+      await playback?.recordWatched(ch);
       await storage.setLastChannelId(ch.id);
+      return;
+    }
+    // Continue Watching's next episode, as when VesperTV's player leaves one.
+    playback?.rememberNextEpisode(ch);
+    // The place first: History tells Home, which reads it then.
+    await _savePlace(ch, result, away, storage);
+    await playback?.recordWatched(ch);
+  }
+
+  Future<void> _savePlace(Channel ch, ExternalPlayResult result, Duration away,
+      StorageService storage) async {
+    // The app couldn't play it: the place saved before stays.
+    if (result.failed) return;
+    // A Media Hub source's "being downloaded" clip: no place, no "watched".
+    if (ArchiveReadyWatch.instance
+        .ended(ch.id, result.duration ?? Duration.zero)) {
       return;
     }
     // A Trakt / Simkl fraction keeps its scale as the "length" until a real
@@ -431,6 +507,14 @@ class ExternalPlayer {
     // MX Player / Just Player leave the position out at the end; VLC can
     // say 0 there: a 0 never wipes the place saved before.
     final position = result.completed ? duration : result.position;
+    if (result.completed && duration == null) {
+      // Played to the end, length never heard (a title only ever opened in
+      // the other app): watched all the same, as Mark as watched does it.
+      if (away < _endMinimum) return;
+      await TrackerSync.setLocalWatched(storage, ch.id, watched: true);
+      _tellTrackers(ch, const Duration(seconds: 1), const Duration(seconds: 1));
+      return;
+    }
     if (position == null || position <= Duration.zero) return;
     if (fraction && duration == null) return;
     await storage.setLastPosition(ch.id, position.inMilliseconds);
@@ -440,13 +524,16 @@ class ExternalPlayer {
     unawaited(Tuliprox.instance
         .noteVodProgress(ch, position, duration, done: true)
         .catchError((Object _) {}));
-    // Trakt / Simkl: the start (registers a provider movie by its TMDB id)
-    // and where it stopped (80 % and more = watched).
-    unawaited(() async {
-      try {
-        await WatchTracker.instance.startedChannel(ch);
-        await WatchTracker.instance.stopped(ch.id, position, duration!);
-      } catch (_) {/* No tracker, or it failed: nothing to tell. */}
-    }());
+    _tellTrackers(ch, position, duration);
   }
+
+  /// Trakt / Simkl: the start (registers a provider movie by its TMDB id)
+  /// and where it stopped (80 % and more = watched).
+  void _tellTrackers(Channel ch, Duration position, Duration duration) =>
+      unawaited(() async {
+        try {
+          await WatchTracker.instance.startedChannel(ch);
+          await WatchTracker.instance.stopped(ch.id, position, duration);
+        } catch (_) {/* No tracker, or it failed: nothing to tell. */}
+      }());
 }

@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../models/channel.dart';
+import '../utils/video_fit.dart';
+import 'fitted_picture_box.dart';
 
 /// What shows while AetherEngine opens a stream mpv was playing (a DV / HDR
 /// channel taken from the preview, or one that turned out HDR), until its
@@ -18,7 +20,9 @@ import '../models/channel.dart';
 ///   (AppleTvVideoPlane.holdLastPicture): this draws nothing but the spinner,
 ///   so the plane shows through AetherVideo's hole (HDR included).
 /// - [frozen]: mpv's texture picture captured before it went (iPhone, or an
-///   Apple TV player off the plane): drawn as the picture mode fills.
+///   Apple TV player off the plane), sized by [fit] like the player sizes
+///   its picture ([VideoFit.sizeIn]), the screen's edge cropping what
+///   spills: no jump to AetherEngine's picture in Crop or a zoom.
 /// - Neither (no picture to keep, a zap inside AetherEngine): the channel's
 ///   logo over black.
 class EngineSwitchCover extends StatelessWidget {
@@ -27,12 +31,12 @@ class EngineSwitchCover extends StatelessWidget {
       required this.channel,
       this.frozen,
       this.heldOnPlane = false,
-      this.fit = BoxFit.contain});
+      this.fit = VideoFit.fit});
 
   final Channel channel;
   final ui.Image? frozen;
   final bool heldOnPlane;
-  final BoxFit fit;
+  final VideoFit fit;
 
   static const spinnerKey = ValueKey('engine-switch-spinner');
   static const logoKey = ValueKey('engine-switch-logo');
@@ -55,7 +59,24 @@ class EngineSwitchCover extends StatelessWidget {
         child: ColoredBox(
           color: Colors.black,
           child: Stack(fit: StackFit.expand, children: [
-            RawImage(key: frozenKey, image: picture, fit: fit),
+            ClipRect(
+              child: LayoutBuilder(builder: (context, c) {
+                final pane = c.biggest;
+                final ratio = picture.width / picture.height;
+                final known = pane.width.isFinite &&
+                    pane.height.isFinite &&
+                    pane.height > 0 &&
+                    ratio.isFinite &&
+                    ratio > 0;
+                return FittedPictureBox(
+                  size: known ? fit.sizeIn(pane, ratio) : pane,
+                  child: RawImage(
+                      key: frozenKey,
+                      image: picture,
+                      fit: known ? BoxFit.fill : BoxFit.contain),
+                );
+              }),
+            ),
             spinner,
           ]),
         ),

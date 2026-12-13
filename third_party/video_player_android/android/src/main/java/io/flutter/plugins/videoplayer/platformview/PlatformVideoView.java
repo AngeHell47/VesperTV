@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import io.flutter.plugins.videoplayer.FloatingPlayer;
 import io.flutter.plugin.platform.PlatformView;
 import io.flutter.plugins.videoplayer.VideoLayering;
 
@@ -72,6 +73,8 @@ public final class PlatformVideoView implements PlatformView {
 
   /** Binds the ExoPlayer to the provided surface. */
   static void bindPlayerToSurface(@NonNull ExoPlayer exoPlayer, @NonNull Surface surface) {
+    // VesperTV patch: the picture is in the PiP window (FloatingPlayer).
+    if (FloatingPlayer.isFloating(exoPlayer)) return;
     if (surface.isValid()) {
       exoPlayer.setVideoSurface(surface);
     }

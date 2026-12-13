@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
+import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/recording_service.dart';
 import 'package:nox_iptv/widgets/wide_card_art.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -26,6 +27,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // client loads nothing, so every picture counts as loaded at once
   // (archive_wide_card_test.dart has the waiting cases).
   WideCardArt.debugLoad = (_) async => true;
+  // A widget test's clock never lets an isolate answer: V-Musik's big
+  // answers are read in place (ytm_client_isolate_test.dart has the isolate).
+  YtmClient.isolateBytes = 1 << 30;
   if (Platform.isMacOS) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;

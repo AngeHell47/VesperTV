@@ -246,6 +246,17 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     if (count > next) exoPlayer.removeMediaItems(next, count);
   }
 
+  boolean isDisposed() {
+    return isDisposed;
+  }
+
+  /**
+   * VesperTV patch: the picture comes back from {@link FloatingPlayer}'s window to this player's
+   * own output. A texture player binds its texture again; a platform view binds when its view's
+   * surface is made (a native surface player's holder is handed back by FloatingPlayer).
+   */
+  protected void restoreOwnOutput() {}
+
   public void setDisposeHandler(@Nullable DisposeHandler handler) {
     disposeHandler = handler;
   }

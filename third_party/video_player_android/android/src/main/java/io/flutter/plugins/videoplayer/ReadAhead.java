@@ -11,8 +11,10 @@
 // The first version (+954/+955) downloaded ahead into a 4 GB ring FILE. On the Homatics the
 // box's memory was full (swap 811/819 MB), the written data left the page cache before the player
 // reached it, and the flash read it back at 6 MB/s while writing 15 MB/s: the 80 Mbit/s file
-// froze every ~10 s with 1:30-2:40 downloaded. So the ring is memory now (64 MB of direct
-// buffers, outside the Java heap), on top of the player's own buffer.
+// froze every ~10 s with 1:30-2:40 downloaded. So the ring is memory now, on top of the player's
+// own buffer: sized by the memory free when the movie starts (ReadAheadMemory: up to 1 GB, 64 MB
+// on small or busy boxes), native memory outside the Java heap (ReadAheadStore), and smaller
+// again when the box runs short (2026-12-13, Shield Pro freezes on 100 GB remuxes).
 //
 // The file ahead is fetched in segments (32 MB). One connection at first; while the download
 // stays slower than the file needs, a second and a third connection fetch the next segments at
@@ -43,6 +45,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -53,7 +56,12 @@ final class ReadAhead {
 
   /** Sizes and timings; tests use small ones. */
   static final class Tuning {
+    /** The ring's size (the most it holds); set by ReadAheadMemory when [sizeByMemory]. */
     long windowBytes = 64L << 20;
+    /** Sized by the box's free memory at arm (the player); tests give fixed sizes. */
+    boolean sizeByMemory;
+    /** The ring never shrinks under this. */
+    long minWindowBytes = ReadAheadMemory.BASE_BYTES;
     /** The ring's pieces (direct buffers, allocated as they are first written). */
     int blockBytes = 1 << 20;
     /** Kept behind the reader for a small step back (an extractor re-reading a header). */
@@ -96,8 +104,14 @@ final class ReadAhead {
 
   // All below under lock.
   private boolean armed;
-  /** The ring: [windowBytes / blockBytes] direct buffers, null until written. */
-  @Nullable private ByteBuffer[] blocks;
+  /** The ring: [windowBytes / blockBytes] blocks, made as first written. */
+  @Nullable private ReadAheadStore store;
+  /** How far ahead it may download now (<= windowBytes; smaller when memory ran short). */
+  private long limitBytes;
+  /** How the size was chosen (Send log). */
+  @Nullable private ReadAheadMemory.Plan plan;
+  /** Connections closing (closeLater): a 1-connection account waits for them before opening. */
+  private final AtomicInteger closing = new AtomicInteger();
   /** Absolute positions: [base, availableEnd) is readable from the ring. */
   private long base;
   /** Everything before it is downloaded (segments from here on are in progress or claimed). */
@@ -128,7 +142,13 @@ final class ReadAhead {
   @Nullable private String note;
 
   ReadAhead(@NonNull DataSource.Factory upstreamFactory, @Nullable Uri fileUri) {
-    this(upstreamFactory, fileUri, new Tuning());
+    this(upstreamFactory, fileUri, memorySized());
+  }
+
+  private static Tuning memorySized() {
+    Tuning t = new Tuning();
+    t.sizeByMemory = true;
+    return t;
   }
 
   @VisibleForTesting
@@ -152,12 +172,25 @@ final class ReadAhead {
       if (host == null || host.equals("127.0.0.1") || host.equals("localhost")) {
         return "already on this device";
       }
-      blocks = new ByteBuffer[(int) ((t.windowBytes + t.blockBytes - 1) / t.blockBytes)];
+      boolean nativeMemory = false;
+      if (t.sizeByMemory) {
+        ReadAheadMemory.Plan p = ReadAheadMemory.planNow();
+        plan = p;
+        nativeMemory = p.nativeMemory;
+        // Native blocks of 4 MB (fewer file descriptors); the heap's stay 1 MB.
+        t.blockBytes = nativeMemory ? 4 << 20 : 1 << 20;
+        t.windowBytes = p.ringBytes / t.blockBytes * t.blockBytes;
+      }
+      store = new ReadAheadStore(
+          (int) ((t.windowBytes + t.blockBytes - 1) / t.blockBytes), t.blockBytes, nativeMemory);
+      limitBytes = t.windowBytes;
       armed = true;
       running = false;
       failure = null;
       wanted = 1;
-      Log.i(TAG, "on, " + t.windowBytes / (1 << 20) + " MB in memory");
+      ReadAheadMemory.register(this);
+      Log.i(TAG, "on, " + t.windowBytes / (1 << 20) + " MB in memory"
+          + (plan == null ? "" : " (" + plan.why + ")"));
       return null;
     } finally {
       lock.unlock();
@@ -194,9 +227,19 @@ final class ReadAhead {
       if (!armed) return;
       armed = false;
       stopWorkersLocked();
-      blocks = null;
+      // How long the blocks take to go back to the box (The Prez, 2026-12-13: watch it in the
+      // first logs): SharedMemory unmap + close of up to 1 GB.
+      long held = store == null ? 0 : store.bytes();
+      boolean nativeMem = store != null && store.isNative();
+      long t0 = System.nanoTime();
+      if (store != null) store.release();
+      long freeMs = (System.nanoTime() - t0) / 1_000_000;
+      store = null;
+      ReadAheadMemory.unregister(this);
       changed.signalAll();
-      Log.i(TAG, "off after " + Math.max(0, starts - 1) + " restarts");
+      Log.i(TAG, "off after " + Math.max(0, starts - 1) + " restarts; gave back "
+          + held / (1 << 20) + " MB " + (nativeMem ? "native" : "heap") + " memory in "
+          + freeMs + " ms");
     } finally {
       lock.unlock();
     }
@@ -270,7 +313,6 @@ final class ReadAhead {
    */
   int read(long pos, @NonNull byte[] buffer, int offset, int len) throws IOException {
     long available;
-    ByteBuffer[] ring;
     lock.lock();
     try {
       while (true) {
@@ -291,30 +333,25 @@ final class ReadAhead {
           throw new InterruptedIOException();
         }
       }
-      readPos = pos;
-      changed.signalAll();
-      ring = blocks;
-    } finally {
-      lock.unlock();
-    }
-    if (ring == null) return STOPPED;
-    long off = pos % t.windowBytes;
-    int block = (int) (off / t.blockBytes);
-    int at = (int) (off % t.blockBytes);
-    int n = (int) Math.min(len, Math.min(available, t.blockBytes - at));
-    ByteBuffer b = ring[block];
-    if (b == null) throw new IOException("read-ahead: block never written");
-    ByteBuffer view = b.duplicate();
-    view.position(at);
-    view.get(buffer, offset, n);
-    lock.lock();
-    try {
+      // Copied under the lock: a native block may be freed (the ring shrinking) the moment
+      // the lock goes, and reading an unmapped one ends the app.
+      ReadAheadStore ring = store;
+      if (ring == null) return STOPPED;
+      long off = pos % t.windowBytes;
+      int block = (int) (off / t.blockBytes);
+      int at = (int) (off % t.blockBytes);
+      int n = (int) Math.min(len, Math.min(available, t.blockBytes - at));
+      ByteBuffer b = ring.get(block);
+      if (b == null) throw new IOException("read-ahead: block never written");
+      ByteBuffer view = b.duplicate();
+      view.position(at);
+      view.get(buffer, offset, n);
       readPos = pos + n;
       changed.signalAll();
+      return n;
     } finally {
       lock.unlock();
     }
-    return n;
   }
 
   // --- Send log ---
@@ -331,6 +368,136 @@ final class ReadAhead {
 
   long windowBytes() {
     return t.windowBytes;
+  }
+
+  /** How far ahead it may download now (smaller than the ring when memory ran short). */
+  long limitBytes() {
+    lock.lock();
+    try {
+      return armed ? limitBytes : t.windowBytes;
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /** Memory the ring holds now. */
+  long heldBytes() {
+    lock.lock();
+    try {
+      return store == null ? 0 : store.bytes();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /** Whether the ring is outside the Java heap. */
+  boolean isNativeMemory() {
+    lock.lock();
+    try {
+      return store != null && store.isNative();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /** How its size was chosen; null in tests. */
+  @Nullable
+  ReadAheadMemory.Plan plan() {
+    lock.lock();
+    try {
+      return plan;
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  // --- Memory ---
+
+  /**
+   * Downloads at most [bytes] ahead from now on (the box needs memory). What is downloaded up to
+   * there stays; past it, the download starts over right after it, so the reader never waits on
+   * it. The blocks no longer in use are freed at once.
+   */
+  void shrinkTo(long bytes, @NonNull String why) {
+    lock.lock();
+    try {
+      shrinkLocked(bytes, why);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  private void shrinkLocked(long bytes, @NonNull String why) {
+    if (!armed || store == null) return;
+    long floor = Math.min(t.minWindowBytes, t.windowBytes);
+    long to = Math.max(floor, bytes / t.blockBytes * t.blockBytes);
+    if (to >= limitBytes) return;
+    long from = limitBytes;
+    limitBytes = to;
+    long cut = readPos - t.keepBehindBytes + limitBytes;
+    if (running && failure == null && maxClaimEnd > cut) {
+      long keepEnd = Math.max(readPos, Math.min(availableEndLocked(), cut));
+      stopWorkersLocked();
+      segments.clear();
+      fetchPos = nextClaim = maxClaimEnd = keepEnd;
+      running = true;
+      sampleStartMs = 0;
+      sampleBytes = 0;
+      sampleWaited = false;
+      stepFrom = -1;
+      for (int i = 0; i < wanted; i++) startWorkerLocked(generation, i, null, keepEnd);
+    }
+    long before = store.bytes();
+    freeDeadLocked();
+    noteLocked(String.format(Locale.US, "ring %d -> %d MB (%d MB held, was %d): %s",
+        from >> 20, to >> 20, store.bytes() >> 20, before >> 20, why));
+    changed.signalAll();
+  }
+
+  private void growLocked(long bytes, @NonNull String why) {
+    long to = Math.min(t.windowBytes, bytes / t.blockBytes * t.blockBytes);
+    if (!armed || to <= limitBytes) return;
+    noteLocked(String.format(Locale.US, "ring %d -> %d MB: %s", limitBytes >> 20, to >> 20, why));
+    limitBytes = to;
+    changed.signalAll();
+  }
+
+  /** The box's memory, every few seconds while downloading: smaller when tight, back when not. */
+  private void adjustForMemoryLocked() {
+    if (!t.sizeByMemory || !armed) return;
+    long grow = limitBytes < t.windowBytes ? Math.min(t.windowBytes, limitBytes * 2) - limitBytes : 0;
+    ReadAheadMemory.Pressure p = ReadAheadMemory.check(grow);
+    if (p == ReadAheadMemory.Pressure.TIGHT && limitBytes > t.minWindowBytes) {
+      shrinkLocked(limitBytes / 2, "memory tight (" + ReadAheadMemory.lastFreeMb() + " MB free)");
+    } else if (p == ReadAheadMemory.Pressure.ROOM && grow > 0) {
+      growLocked(limitBytes + grow, "memory free again (" + ReadAheadMemory.lastFreeMb()
+          + " MB free)");
+    }
+  }
+
+  /** Frees the blocks that hold nothing the reader can still use (the ring made smaller). */
+  private void freeDeadLocked() {
+    ReadAheadStore s = store;
+    if (s == null || limitBytes >= t.windowBytes) return;
+    long lo = Math.max(base, readPos - t.keepBehindBytes);
+    long hi = Math.max(maxClaimEnd, lo);
+    if (hi - lo >= t.windowBytes) return;
+    int n = s.blockCount();
+    boolean[] live = new boolean[n];
+    if (hi > lo) {
+      for (long b = lo / t.blockBytes; b <= (hi - 1) / t.blockBytes; b++) {
+        live[(int) (b % n)] = true;
+      }
+    }
+    boolean freed = false;
+    for (int i = 0; i < n; i++) {
+      if (!live[i] && s.get(i) != null) {
+        s.free(i);
+        freed = true;
+      }
+    }
+    // What those blocks held can't be read again.
+    if (freed) base = Math.max(base, lo);
   }
 
   int restarts() {
@@ -427,10 +594,27 @@ final class ReadAhead {
   }
 
   /** Ends a read blocked on the network (that worker exits on its next check). */
-  private static void closeLater(@NonNull DataSource connection) {
-    Thread closer = new Thread(() -> closeQuietly(connection), "VesperReadAheadClose");
+  private void closeLater(@NonNull DataSource connection) {
+    closing.incrementAndGet();
+    Thread closer = new Thread(() -> {
+      try {
+        closeQuietly(connection);
+      } finally {
+        closing.decrementAndGet();
+      }
+    }, "VesperReadAheadClose");
     closer.setDaemon(true);
     closer.start();
+  }
+
+  /**
+   * A 1-connection account: the connections still closing go first (at most 2 s), or the
+   * provider sees two at once and may refuse the new one (a seek, a restart, the ring shrunk).
+   */
+  private void waitForClosesIfOne() throws InterruptedException {
+    if (t.maxConnections > 1) return;
+    long until = System.nanoTime() + 2_000_000_000L;
+    while (closing.get() > 0 && System.nanoTime() < until) Thread.sleep(20);
   }
 
   private void workerLoop(int gen, int index, @Nullable DataSource adopted, long adoptedAt) {
@@ -449,6 +633,7 @@ final class ReadAhead {
           long want = seg.start + seg.filled;
           if (conn == null || connPos != want) {
             if (conn != null) forget(conn);
+            waitForClosesIfOne();
             DataSource fresh = upstreamFactory.createDataSource();
             DataSpec spec;
             lock.lock();
@@ -545,10 +730,12 @@ final class ReadAhead {
     lock.lock();
     try {
       while (true) {
+        adjustForMemoryLocked();
         if (gen != generation || index >= wanted) return null;
         if (length != C.LENGTH_UNSET && nextClaim >= length) return null;
-        // Never past the window: that would overwrite what the reader still needs.
-        long room = readPos - t.keepBehindBytes + t.windowBytes - nextClaim;
+        // Never past the window: that would overwrite what the reader still needs. Never past
+        // the limit either (smaller when memory ran short).
+        long room = readPos - t.keepBehindBytes + limitBytes - nextClaim;
         long size = Math.min(t.segmentBytes, room);
         boolean tail = length != C.LENGTH_UNSET && size >= length - nextClaim;
         if (tail) size = length - nextClaim;
@@ -558,6 +745,7 @@ final class ReadAhead {
           nextClaim = s.end;
           maxClaimEnd = Math.max(maxClaimEnd, s.end);
           base = Math.max(base, maxClaimEnd - t.windowBytes);
+          freeDeadLocked();
           return s;
         }
         sampleWaited = true;
@@ -650,7 +838,7 @@ final class ReadAhead {
   }
 
   private void writeLocked(long pos, @NonNull byte[] buf, int len) throws IOException {
-    ByteBuffer[] ring = blocks;
+    ReadAheadStore ring = store;
     if (ring == null) throw new IOException("read-ahead: stopped");
     int done = 0;
     while (done < len) {
@@ -658,8 +846,8 @@ final class ReadAhead {
       int block = (int) (off / t.blockBytes);
       int at = (int) (off % t.blockBytes);
       int part = Math.min(len - done, t.blockBytes - at);
-      ByteBuffer b = ring[block];
-      if (b == null) b = ring[block] = ByteBuffer.allocateDirect(t.blockBytes);
+      ByteBuffer b = ring.getOrCreate(block);
+      if (b == null) throw new IOException("read-ahead: stopped");
       ByteBuffer view = b.duplicate();
       view.position(at);
       view.put(buf, done, part);

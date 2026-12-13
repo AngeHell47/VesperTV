@@ -4,12 +4,17 @@ import 'dart:io' show ProcessInfo;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'db_waits.dart';
+
 /// Send-log diagnostics for very large playlists (a 300k-channel user's
 /// phone and Onn box froze for 1-6 s per press, LOG-ARF5AW / LOG-A2BGZA,
 /// 2026-11-03). Logs only when something is slow:
 /// - `MainStall:` every 10 s while the UI thread stalled (a 200 ms timer
 ///   firing late), with PlaylistManager notifies and TV home rebuilds in
-///   that window and how long a `SELECT 1` waited on each database;
+///   that window and how long a `SELECT 1` waited on each database
+///   (`dbWait catalog= epg= epgRead= hub= posters=`, [DbPings]);
+/// - `DbLocks:` every 10 s while calls waited 10 s for a database (sqflite's
+///   per-call warning, counted: [DbLockWarnings]);
 /// - `Frames:` every 10 s with 100+ frames, or 5+ of 33 ms or more;
 /// - `SlowDb:` a timed catalog / guide query over 500 ms ([timed]);
 /// - `CatalogSize:` once, live channels and categories per playlist and
@@ -72,9 +77,10 @@ class PerfDiagnostics {
   static int _windowMaxRasterMs = 0;
 
   /// Starts the probes. [pings]: label -> a trivial query on that
-  /// database (its wait = how long the database queue is).
-  static void start(Map<String, Future<void> Function()> pings) {
+  /// database (its wait = how long the database queue is; [DbPings]).
+  static void start(Map<String, DbPing> pings) {
     if (_tick != null) return;
+    final dbPings = DbPings(pings);
     _clock.start();
     _lastTickMs = _clock.elapsedMilliseconds;
     // Time in the background is not a stall: the first tick after coming
@@ -143,20 +149,11 @@ class PerfDiagnostics {
       }
       _parts.clear();
       _frames = _jankFrames = _rasterTotalMs = _windowMaxRasterMs = 0;
-      final waits = <String>[];
-      for (final e in pings.entries) {
-        final sw = Stopwatch()..start();
-        try {
-          await e.value().timeout(const Duration(seconds: 30));
-          waits.add('${e.key}=${sw.elapsedMilliseconds}ms');
-        } catch (_) {
-          waits.add('${e.key}=>30s');
-        }
-      }
-      final dbSlow = waits.any((w) {
-        final ms = int.tryParse(w.split('=').last.replaceAll('ms', ''));
-        return ms == null || ms >= 1000;
-      });
+      // Calls that waited 10 s for a database: one line, not one each.
+      final locks = DbLockWarnings.takeWindowLine();
+      if (locks != null) debugPrint(locks);
+      final waits = await dbPings.round();
+      final dbSlow = waits.any(DbPings.slow);
       if (stalls == 0 && !dbSlow) return;
       // maxBuild: a stall that is one frame's build vs work between frames;
       // jobs: [task]s running in the window; rss: memory (a big GC on a

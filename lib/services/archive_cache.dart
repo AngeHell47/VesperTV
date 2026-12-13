@@ -137,6 +137,15 @@ class ArchiveCache {
     await db.delete('catalog_fetches');
   }
 
+  /// One `SELECT 1` once the cache is open (Send log's `dbWait hub=`); false
+  /// before (never opened for a ping).
+  Future<bool> ping() async {
+    final db = _db;
+    if (db == null || !db.isOpen) return false;
+    await db.rawQuery('SELECT 1');
+    return true;
+  }
+
   /// Drops everything cached for a removed source.
   Future<void> deleteSource(String sourceKey) async {
     final db = await _database;

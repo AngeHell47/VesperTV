@@ -43,7 +43,10 @@ class VoiceInput {
 
   /// A platform with the voice bridge (listening and speaking).
   static bool get _native =>
-      Platform.isAndroid || (Platform.isIOS && !isAppleTv);
+      debugNative ?? (Platform.isAndroid || (Platform.isIOS && !isAppleTv));
+
+  @visibleForTesting
+  static bool? debugNative;
 
   /// A platform that reads replies aloud: the voice bridge, or Apple TV's
   /// speech-only one.

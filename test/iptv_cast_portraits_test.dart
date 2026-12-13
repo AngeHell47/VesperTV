@@ -496,17 +496,29 @@ void main() {
       'a movie page: Play in external player in Cast\'s place, Android with a Player app only',
       (tester) async {
     addTearDown(() => ExternalPlayer.onAndroid = () => Platform.isAndroid);
-    final external =
+    final external = find.widgetWithText(DetailPillButton, 'Open in VLC');
+    final asks =
         find.widgetWithText(DetailPillButton, tr('Play in external player'));
+    final another =
+        find.widgetWithText(DetailPillButton, tr('Open in another player…'));
     ExternalPlayer.onAndroid = () => true;
     await open(tester, series: false);
     // Never set up: no button (the hold menus still offer it).
     expect(external, findsNothing);
+    expect(asks, findsNothing);
+    await close(tester);
+
+    // Ask each time: one button, Android's list.
+    await storage.setExternalPlayerApp('');
+    await open(tester, series: false);
+    expect(asks, findsOneWidget);
+    expect(another, findsNothing);
     await close(tester);
 
     await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
     await open(tester, series: false);
     expect(external, findsOneWidget);
+    expect(another, findsOneWidget);
     expect(find.widgetWithText(DetailPillButton, 'Cast'), findsNothing);
     await close(tester);
 

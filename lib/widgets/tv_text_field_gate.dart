@@ -13,6 +13,20 @@ import '../utils/reveal_on_screen.dart';
 import 'glass_menu.dart';
 import 'vesper_keyboard.dart';
 
+/// The ring a gated field with its own borderless outline shows while the
+/// remote is on it (`InputDecoration.focusedBorder`; Search's look): with
+/// `BorderSide.none` as `border`, Flutter draws no focus look at all.
+/// Null while not [readOnly] (typing, or not a TV box).
+OutlineInputBorder? gatedFieldRing(BuildContext context, bool readOnly,
+        {double radius = 30}) =>
+    readOnly
+        ? OutlineInputBorder(
+            borderRadius: BorderRadius.circular(radius),
+            borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary, width: 2),
+          )
+        : null;
+
 /// "Press OK to type" for a text field on a TV box (remote, no touch).
 ///
 /// A plain `TextField` raises the system keyboard the moment it *gains*

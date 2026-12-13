@@ -69,6 +69,7 @@ void main() {
       read: mpv.read,
       nudge: () async => actions.add('nudge'),
       reload: () async => actions.add('reload'),
+      onLoop: () => actions.add('told'),
       clock: () => now,
       log: lines.add,
     );
@@ -143,6 +144,16 @@ void main() {
         isTrue);
     await stuckFor(3);
     expect(actions, ['nudge', 'nudge']);
+  });
+
+  test('freezing at even steps = the provider loops: said once', () async {
+    for (var i = 0; i < 12; i++) {
+      await playFor(16);
+      await stuckFor(3);
+    }
+    expect(actions.where((a) => a == 'nudge'), hasLength(12));
+    expect(actions.where((a) => a == 'told'), hasLength(1));
+    expect(actions.indexOf('told'), 3);
   });
 
   test(

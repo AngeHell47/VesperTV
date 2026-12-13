@@ -26,8 +26,10 @@ import io.flutter.plugin.common.MethodChannel
  * - `headers` (String[] key, value, key, value...): MX Player. VLC and Just Player don't read
  *   headers from an intent (their sources have no such extra), so they send their own User-Agent.
  * - `return_result` (Boolean): MX Player / Just Player only send their result when asked.
+ * - `forcename` (String) and `startfrom` (Int ms): Vimu's title and start (ExternalPlayerExtras).
  * Results read back (onActivityResult): MX Player / Just Player `position` / `duration` (Int ms,
- * left out when playback completed) + `end_by` ("user" / "playback_completion"). VLC (opened in
+ * left out when playback completed) + `end_by` ("user" / "playback_completion"). Vimu `position` /
+ * `duration` (Int ms) with result code 0 = stopped, 1 = played to the end, 4 = failed. VLC (opened in
  * its own task, no result): its media session's place, followed while it plays
  * ([VlcProgressWatch]), answered when VesperTV is back on screen.
  * Sources: VLC https://wiki.videolan.org/Android_Player_Intents/ and vlc-android
@@ -41,12 +43,15 @@ class ExternalPlayerBridge(private val activity: Activity) {
         const val PLAY_REQUEST = 4714
         private const val TAG = "VesperExternalPlayer"
         private const val VIDEO = "video/*"
-        private const val VLC = "org.videolan.vlc"
+        private const val VLC = ExternalPlayerExtras.VLC
         private const val VLC_PLAYER = "org.videolan.vlc.gui.video.VideoPlayerActivity"
     }
 
     /** The open hand-off: answered when the other app closes (or VesperTV comes back without it). */
     private var pending: MethodChannel.Result? = null
+
+    /** The app picked in Settings for it; null = Android's chooser. */
+    private var pendingPackage: String? = null
 
     /** VLC's place, read from its media session while it plays (VLC sends no result). */
     private var vlcWatch: VlcProgressWatch? = null
@@ -152,19 +157,18 @@ class ExternalPlayerBridge(private val activity: Activity) {
             result.error(target.error ?: "NO_APP", target.detail, null)
             return
         }
-        call.argument<String>("title")?.let { intent.putExtra("title", it) }
-        val headers = call.argument<Map<String, String>>("headers")
-        if (!headers.isNullOrEmpty()) {
-            intent.putExtra("headers", headers.flatMap { listOf(it.key, it.value) }.toTypedArray())
-        }
         val position = call.argument<Number>("position")?.toLong() ?: 0L
-        if (position > 0) {
-            // VLC reads a Long (an Int works through its fallback but logs a ClassCastException);
-            // MX Player / Just Player read an Int.
-            if (pkg == VLC) intent.putExtra("position", position)
-            else intent.putExtra("position", position.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        val extras = ExternalPlayerExtras.launch(
+            pkg, call.argument<String>("title"), call.argument<Map<String, String>>("headers"), position)
+        for ((name, value) in extras) {
+            when (value) {
+                is String -> intent.putExtra(name, value)
+                is Int -> intent.putExtra(name, value)
+                is Long -> intent.putExtra(name, value)
+                is Boolean -> intent.putExtra(name, value)
+                is Array<*> -> intent.putExtra(name, value.map { it.toString() }.toTypedArray())
+            }
         }
-        intent.putExtra("return_result", true)
         // Leaving for the other app is VesperTV's doing, not the user's Home: no phone
         // picture-in-picture (PhonePictureInPicture.onUserLeaveHint).
         intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
@@ -195,6 +199,7 @@ class ExternalPlayerBridge(private val activity: Activity) {
         // An older hand-off that never came back.
         pending?.success(null)
         pending = result
+        pendingPackage = pkg
         vlcWatch?.cancel()
         vlcWatch = null
         try {
@@ -217,18 +222,15 @@ class ExternalPlayerBridge(private val activity: Activity) {
         if (requestCode != PLAY_REQUEST) return false
         val result = pending ?: return true
         pending = null
-        val extras = data?.extras
+        // Another app's bundle: one it can't give us must not end VesperTV.
         @Suppress("DEPRECATION")
-        fun number(vararg keys: String): Long? =
-            keys.firstNotNullOfOrNull { (extras?.get(it) as? Number)?.toLong() }
-        result.success(
-            mapOf(
-                "code" to resultCode,
-                "position" to number("extra_position", "position"),
-                "duration" to number("extra_duration", "duration"),
-                "endBy" to extras?.getString("end_by"),
-            )
-        )
+        val extras = try {
+            data?.extras?.let { b -> b.keySet().associateWith { b.get(it) } }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "answer unreadable: ${e.javaClass.simpleName}")
+            null
+        } ?: emptyMap()
+        result.success(ExternalPlayerExtras.result(resultCode, data?.action, extras, pendingPackage))
         return true
     }
 

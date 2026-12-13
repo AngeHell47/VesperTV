@@ -27,6 +27,7 @@ class LiveReconnectLog {
   int _stallsSeen = 0;
   int _splicesSeen = 0;
   int _jumpsSeen = 0;
+  String _stepsSeen = '';
   bool? _slow;
   int _polls = 0;
 
@@ -71,6 +72,12 @@ class LiveReconnectLog {
   /// The native TS reader's source switches (a new program under the open
   /// stream, e.g. Tuliprox) and timestamp jumps it smoothed over.
   void _logSplices(Map<Object?, Object?> m) {
+    // Steps in the times too small to smooth over, the first few per stream.
+    final steps = m['tsSteps'] as String? ?? '';
+    if (steps != _stepsSeen) {
+      if (steps.isNotEmpty) debugPrint('TsSplice: small steps: $steps');
+      _stepsSeen = steps;
+    }
     final splices = (m['tsSplices'] as num?)?.toInt() ?? 0;
     final jumps = (m['tsJumps'] as num?)?.toInt() ?? 0;
     if (splices < _splicesSeen || jumps < _jumpsSeen) {
@@ -100,6 +107,7 @@ class LiveReconnectLog {
         _slow = null;
         _splicesSeen = 0;
         _jumpsSeen = 0;
+        _stepsSeen = '';
       }
       _logSplices(m!);
       _logBuffer(m);

@@ -419,8 +419,8 @@
     "id": "6e7a8a55f07ea53f",
     "category": "Full screen",
     "title": "Watch in VLC, MX Player or another player app",
-    "answer": "Hold OK on a channel (live list, guide, Home), a movie poster or an episode and pick Open in external player : that one stream plays in another player app on this device instead of VesperTV's player. Player app picks which one (the player apps installed here are listed), or Ask each time shows Android's list. Once a Player app is chosen, the player's options row (Down from the player bar) has an External player button: it hands the stream you are watching to that app (a movie or an episode where it is now) and closes VesperTV's player, and a remote arrow can do the same (Settings → Backup & devices → Remote → Left / Right / Up / Down in the player, TV boxes). Open in the external player automatically : Off (only the streams you choose), Live TV, Movies & episodes or Everything (full screen then always opens there). Handy when VesperTV is left out of a VPN (split tunnelling) but the video should still go through it in the other app. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels always play in VesperTV, and if the app is gone or can't open the link, VesperTV plays it with a short message. VesperTV's own features don't work inside the other app: Live pause & rewind, catch-up controls, Multiview, recording, Sources (switching stream), Up Next and the Data pool overlay. Movies and episodes carry on where you left them when the app tells VesperTV (VLC, MX Player and Just Player do). With Live TV opening automatically, Resume last channel in full screen shows the Hold > to resume pill instead of opening the app by itself. This device only; Android phones, TV boxes and Fire TV.",
-    "controls": "Hold OK → Open in external player · Settings → Playback → Player → Player app ANDROID",
+    "answer": "Hold OK on a channel (live list, guide, Home), a movie poster or an episode and pick Open in VLC (the menu names your Player app): that one stream plays there instead of in VesperTV's player. Open in another player… under it shows Android's list just this once. A movie's page has both as buttons. Player app picks which one (the player apps installed here are listed), or Ask each time shows Android's list; the menu then says Open in external player . Once a Player app is chosen, the player's options row (Down from the player bar) has an Open in VLC button (your app's name; External player with Ask each time): it hands the stream you are watching to that app (a movie or an episode where it is now) and closes VesperTV's player, and a remote arrow can do the same (Settings → Backup & devices → Remote → Left / Right / Up / Down in the player, TV boxes). Open in the external player automatically : Off (only the streams you choose), Live TV, Movies & episodes or Everything (full screen then always opens there). Handy when VesperTV is left out of a VPN (split tunnelling) but the video should still go through it in the other app. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels always play in VesperTV, and if the app is gone or can't open the link, VesperTV plays it with a short message. VesperTV's own features don't work inside the other app: Live pause & rewind, catch-up controls, Multiview, recording, Sources (switching stream), Up Next and the Data pool overlay. Movies and episodes carry on where you left them when the app tells VesperTV (VLC, MX Player, Just Player and Vimu do); one played to the end there is marked as watched, and Continue Watching moves on to the show's next episode. With Live TV opening automatically, Resume last channel in full screen shows the Hold > to resume pill instead of opening the app by itself. This device only; Android phones, TV boxes and Fire TV.",
+    "controls": "Hold OK → Open in VLC (your player app) · Settings → Playback → Player → Player app ANDROID",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
@@ -587,7 +587,7 @@
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",
-    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Speed (not on live TV), Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
+    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Speed (not on live TV), Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, PiP (Android TV boxes), Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
     "controls": "OK then ▼ TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -605,6 +605,14 @@
     "title": "Sleep timer",
     "answer": "Stops playback after 15 minutes to 2 hours, or at the end of the programme on now. The tile counts down while it runs, through channel changes. A minute before the end, Still watching? asks: Keep watching adds 30 minutes, Stop now (or no answer) stops playback and leaves the guide, so the TV's own screen saver and standby can take over. Pick Timer off to cancel it.",
     "controls": "Player options > Sleep",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "65f220caacc79063",
+    "category": "Full screen",
+    "title": "Keep watching in a corner (PiP)",
+    "answer": "PiP in the options row keeps the channel, movie or episode playing in a small window in a corner of the TV while you use VesperTV's guide, Movies, TV Shows or Media Hub, or press Home and use another app (YouTube, the launcher, the box's settings). It's the same stream, so it takes no second connection from your provider. OK on PiP opens a small panel: pick the corner (the last one you used is already selected, so OK twice starts it), the size (S, M or L) and the sound (off at first). The first time, Android asks you to allow VesperTV to Display over other apps : the next page opens that setting, turn it on and press PiP again. While the window plays, the guide's preview shows \"Playing in PiP\" and a PiP tab sits first among the tabs: Full screen, Move to another corner, Sound on / off and Close PiP. OK on the playing channel in the guide, OK on the preview, or coming back to VesperTV from another app brings it back to full screen. A notification also has Sound, Back to VesperTV and Close. Android's own Settings app and some system pages hide windows like this one while they are open; it comes back when you leave them. If another app takes the box's video decoder (a 4K video on many boxes has only one), the window closes and VesperTV says so when you come back. Android TV boxes only, and not on a kids profile; a box that never lets apps draw over others doesn't show it.",
+    "controls": "Options row: PiP ANDROID TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
@@ -1285,6 +1293,14 @@
     "title": "IPTV copies and stream badges",
     "answer": "IPTV copies in Sources adds the same title from your IPTV playlists to a Media Hub title's sources. Stream badges shows a Nuvio or Fusion badge pack's pictures on the sources: paste its address, or send it From phone.",
     "controls": "Settings > Playback > Movies & TV Shows",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
+    "id": "a660f96d973ac873",
+    "category": "Media Hub",
+    "title": "Faster downloads: Media Hub, IPTV",
+    "answer": "A movie or episode can load over up to 3 connections at once when one is slower than it plays, so a slow server doesn't freeze the picture. Faster downloads: Media Hub is for your Media Hub sources and is on. Faster downloads: IPTV is for your playlists (also an IPTV copy picked in a Media Hub title's Sources) and is off: many providers allow one connection and cut the movie when a second one opens. When you turn it on, VesperTV looks at how many connections your playlists allow (Settings > Playlists > your playlist > Max connections): with 1 it stays off, with more it first says how many a movie can take, and for an M3U, which doesn't say, it asks you to be sure. It never uses more than the account says it allows; a playlist that allows 1 stays on one.",
+    "controls": "Settings > Playback > Movies & TV Shows ANDROID",
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {

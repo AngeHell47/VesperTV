@@ -43,6 +43,25 @@ final class StreamStats implements TransferListener {
   /** TsSplice: timestamp jumps smoothed over (the picture would have stood still). */
   final java.util.concurrent.atomic.AtomicInteger tsJumps =
       new java.util.concurrent.atomic.AtomicInteger();
+
+  /** TsSplice: the first few steps in a track's times too small to smooth over, for Send log. */
+  private static final int MAX_STEPS = 8;
+  private final java.util.ArrayList<String> tsSteps = new java.util.ArrayList<>();
+
+  void tsStep(String track, long stepUs, long atUs) {
+    synchronized (tsSteps) {
+      if (tsSteps.size() >= MAX_STEPS) return;
+      tsSteps.add(
+          String.format(Locale.ROOT, "%s %+.2f s at %.1f s", track, stepUs / 1e6, atUs / 1e6));
+    }
+  }
+
+  /** "audio +0.30 s at 812.4 s | video -0.12 s at 831.1 s", or "". */
+  String tsStepsText() {
+    synchronized (tsSteps) {
+      return android.text.TextUtils.join(" | ", tsSteps);
+    }
+  }
   /**
    * Tuliprox's {@code X-Tuliprox-Fallback} on the latest response ({@code
    * provider_connections_exhausted}, {@code user_connections_exhausted}, ...): the stream is the

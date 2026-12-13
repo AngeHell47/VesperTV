@@ -690,6 +690,12 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
       return out;
     }
     ExoPlayer exo = player.getExoPlayer();
+    if (FloatingPlayer.isFloating(exo)) {
+      // Its picture is in the PiP window (FloatingPlayer): Dart attaches it again after.
+      Log.i(TAG, "attach: player " + id + " floats, left alone");
+      out.put("ok", false);
+      return out;
+    }
     if (exo != attachedPlayer) {
       detach();
       attachedId = id;
