@@ -95,7 +95,7 @@ class DesktopSubtitles {
     if (choice['kind'] == 'online') {
       final addons = AddonService(storage);
       if (lang == null || !addons.anyEnabled) return false;
-      final match = (await addons.search(channel))
+      final match = (await addons.search(channel, sureOnly: true))
           .where((s) => s.lang == lang)
           .firstOrNull;
       if (match == null) return false;
@@ -489,10 +489,11 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
   }
 
   Future<void> _applyOnline(
-      OnlineSubtitle chosen, ScaffoldMessengerState messenger) async {
+      OnlineSubtitle chosen, ScaffoldMessengerState messenger,
+      {bool automatic = false}) async {
     final storage = context.read<StorageService>();
     try {
-      final text = await AddonService.download(chosen);
+      final text = await AddonService.download(chosen, automatic: automatic);
       await DesktopSubtitles.useOnline(_player, text, chosen.lang);
       await storage.addOnlineSubtitleLang(chosen.lang);
       await SubtitleTracks.rememberForSeries(storage, widget.channel,
@@ -512,7 +513,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
         duration: const Duration(seconds: 2),
         content: Text(tr('Looking for {language} subtitles…',
             {'language': DesktopSubtitles.langLabel(lang)}))));
-    final results = await _addons.search(widget.channel);
+    final results = await _addons.search(widget.channel, sureOnly: true);
     if (!mounted) return;
     final match = results.where((s) => s.lang == lang).firstOrNull;
     if (match == null) {
@@ -521,7 +522,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
               {'language': DesktopSubtitles.langLabel(lang)}))));
       return _searchOnline();
     }
-    await _applyOnline(match, messenger);
+    await _applyOnline(match, messenger, automatic: true);
   }
 
   @override
