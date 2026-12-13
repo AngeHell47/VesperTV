@@ -4195,6 +4195,16 @@ const Map<String, String> kUk = {
       "Швидше завантаження: Media Hub",
   "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
       "Фільми та епізоди з ваших джерел Media Hub завантажуються через до 3 з'єднань одночасно, коли одне повільніше за відтворення, щоб повільний сервер не заморожував зображення.",
+  "Your provider allows 1 connection. A second one would cut the movie, so this stays off.":
+      "Ваш провайдер дозволяє 1 з'єднання. Друге обірвало б фільм, тому це лишається вимкненим.",
+  "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.":
+      "Важкий фільм може зайняти до {n} з'єднань вашого провайдера одночасно. Якщо хтось інший користується тим самим обліковим записом, потік може обірватися.",
+  "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one.":
+      "VesperTV не бачить, скільки з'єднань дозволяє ваш провайдер. Вмикайте, лише якщо він дозволяє більше одного.",
+  "Stays on 1 connection: {names}.":
+      "Лишається на 1 з'єднанні: {names}.",
+  "Off for {names}: 1 connection":
+      "Вимкнено для {names}: 1 з'єднання",
   "Faster downloads: IPTV":
       "Швидше завантаження: IPTV",
   "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":

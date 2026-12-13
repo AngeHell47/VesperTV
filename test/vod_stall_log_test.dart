@@ -376,8 +376,11 @@ void main() {
         VodBuffering.readAhead = true;
         VodBuffering.readAheadIptv = false;
       });
+      // It asks first (faster_downloads_test.dart).
       rows[1].onChanged(true);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
       expect(storage.getReadAheadIptv(), isTrue);
       expect(VodBuffering.readAheadIptv, isTrue);
       expect(storage.getReadAhead(), isTrue);

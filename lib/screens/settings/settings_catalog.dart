@@ -40,6 +40,8 @@ import '../../services/remote_buttons.dart';
 import '../../services/storage_service.dart';
 import '../../services/subtitle_tracks.dart';
 import '../../services/vod_buffering.dart';
+import '../../services/faster_downloads.dart';
+import '../../widgets/mode_button.dart';
 import '../../services/live_timeshift.dart';
 import '../../utils/skip_step.dart';
 import '../../utils/subtitle_style.dart';
@@ -352,30 +354,104 @@ class SettingsCatalog {
   /// 2026-12-13: "off by default for IPTV a separate one for media hub is
   /// fine since they don't have the same kind of restrictions").
   @visibleForTesting
-  List<SettingsToggle> fasterDownloads() => [
-        SettingsToggle(
-            id: 'read_ahead',
-            icon: Icons.speed,
-            title: tr('Faster downloads: Media Hub'),
-            help: tr(
-                "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture."),
-            value: _storage.getReadAhead(),
-            onChanged: (v) => _save(() async {
-                  await _storage.setReadAhead(v);
-                  VodBuffering.readAhead = v;
-                })),
-        SettingsToggle(
-            id: 'read_ahead_iptv',
-            icon: Icons.speed,
-            title: tr('Faster downloads: IPTV'),
-            help: tr(
-                'Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.'),
-            value: _storage.getReadAheadIptv(),
-            onChanged: (v) => _save(() async {
-                  await _storage.setReadAheadIptv(v);
-                  VodBuffering.readAheadIptv = v;
-                })),
-      ];
+  List<SettingsToggle> fasterDownloads() {
+    final one = _iptvConnections().oneOnly;
+    return [
+      SettingsToggle(
+          id: 'read_ahead',
+          icon: Icons.speed,
+          title: tr('Faster downloads: Media Hub'),
+          help: tr(
+              "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture."),
+          value: _storage.getReadAhead(),
+          onChanged: (v) => _save(() async {
+                await _storage.setReadAhead(v);
+                VodBuffering.readAhead = v;
+              })),
+      SettingsToggle(
+          id: 'read_ahead_iptv',
+          icon: Icons.speed,
+          title: tr('Faster downloads: IPTV'),
+          help: tr(
+              'Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.'),
+          // Turned on, and an account allows 1 (now): its movies stay on
+          // it ([VodStallLog.readAheadPlan]).
+          subtitle: _storage.getReadAheadIptv() && one.isNotEmpty
+              ? tr('Off for {names}: 1 connection', {'names': one.join(', ')})
+              : null,
+          value: _storage.getReadAheadIptv(),
+          onChanged: (v) async {
+            if (v && !await _allowIptvDownloads()) return;
+            await _save(() async {
+              await _storage.setReadAheadIptv(v);
+              VodBuffering.readAheadIptv = v;
+            });
+          }),
+    ];
+  }
+
+  FasterDownloadsCheck _iptvConnections() => FasterDownloadsCheck(
+      context.read<PlaylistManager?>()?.shownProfiles ?? const []);
+
+  /// Turning Faster downloads: IPTV on: refused when every playlist allows
+  /// 1 connection, else asked first (Cancel focused).
+  Future<bool> _allowIptvDownloads() async {
+    final check = _iptvConnections();
+    final refused = check.answer == FasterDownloadsAnswer.refuse;
+    final one = check.oneOnly;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        // ModeButton: clear D-pad focus (see CheckUpdatesScreen).
+        Widget button(String label, bool answer, {bool autofocus = false}) =>
+            Expanded(
+              child: ModeButton(
+                label: label,
+                selected: false,
+                autofocus: autofocus,
+                onTap: () => Navigator.of(dialogContext).pop(answer),
+              ),
+            );
+        return AlertDialog(
+          title: Text(tr('Faster downloads: IPTV')),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(switch (check.answer) {
+                  FasterDownloadsAnswer.refuse => tr(
+                      'Your provider allows 1 connection. A second one would cut the movie, so this stays off.'),
+                  FasterDownloadsAnswer.warn => tr(
+                      "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.",
+                      {'n': '${check.most}'}),
+                  FasterDownloadsAnswer.unknown => tr(
+                      "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one."),
+                }),
+                if (!refused && one.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(tr('Stays on 1 connection: {names}.',
+                      {'names': one.join(', ')})),
+                ],
+                const SizedBox(height: 20),
+                Row(children: [
+                  if (refused)
+                    button(tr('OK'), false, autofocus: true)
+                  else ...[
+                    button(tr('Turn on'), true),
+                    const SizedBox(width: 12),
+                    button(tr('Cancel'), false, autofocus: true),
+                  ],
+                ]),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return ok == true;
+  }
 
   List<SettingsCategory> build() {
     final prefs = context.watch<AppPreferences>();

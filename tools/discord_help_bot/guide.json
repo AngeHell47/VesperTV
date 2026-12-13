@@ -1291,7 +1291,7 @@
     "id": "a660f96d973ac873",
     "category": "Media Hub",
     "title": "Faster downloads: Media Hub, IPTV",
-    "answer": "A movie or episode can load over up to 3 connections at once when one is slower than it plays, so a slow server doesn't freeze the picture. Faster downloads: Media Hub is for your Media Hub sources and is on. Faster downloads: IPTV is for your playlists (also an IPTV copy picked in a Media Hub title's Sources) and is off: many providers allow one connection and cut the movie when a second one opens. Only turn it on if your provider allows more than one; VesperTV never uses more than the account says it allows.",
+    "answer": "A movie or episode can load over up to 3 connections at once when one is slower than it plays, so a slow server doesn't freeze the picture. Faster downloads: Media Hub is for your Media Hub sources and is on. Faster downloads: IPTV is for your playlists (also an IPTV copy picked in a Media Hub title's Sources) and is off: many providers allow one connection and cut the movie when a second one opens. When you turn it on, VesperTV looks at how many connections your playlists allow (Settings > Playlists > your playlist > Max connections): with 1 it stays off, with more it first says how many a movie can take, and for an M3U, which doesn't say, it asks you to be sure. It never uses more than the account says it allows; a playlist that allows 1 stays on one.",
     "controls": "Settings > Playback > Movies & TV Shows ANDROID",
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },

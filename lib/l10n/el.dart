@@ -4338,6 +4338,16 @@ const Map<String, String> kEl = {
       "Ταχύτερες λήψεις: Media Hub",
   "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
       "Οι ταινίες και τα επεισόδια από τις πηγές του Media Hub φορτώνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή, ώστε ένας αργός διακομιστής να μην παγώνει την εικόνα.",
+  "Your provider allows 1 connection. A second one would cut the movie, so this stays off.":
+      "Ο πάροχός σας επιτρέπει 1 σύνδεση. Μια δεύτερη θα διέκοπτε την ταινία, οπότε αυτό μένει ανενεργό.",
+  "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.":
+      "Μια βαριά ταινία μπορεί να πιάσει έως {n} από τις συνδέσεις του παρόχου σας μαζί. Αν κάποιος άλλος χρησιμοποιεί τον ίδιο λογαριασμό, μια ροή μπορεί να διακοπεί.",
+  "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one.":
+      "Το VesperTV δεν μπορεί να δει πόσες συνδέσεις επιτρέπει ο πάροχός σας. Ενεργοποιήστε το μόνο αν επιτρέπει πάνω από μία.",
+  "Stays on 1 connection: {names}.":
+      "Μένει σε 1 σύνδεση: {names}.",
+  "Off for {names}: 1 connection":
+      "Ανενεργό για {names}: 1 σύνδεση",
   "Faster downloads: IPTV":
       "Ταχύτερες λήψεις: IPTV",
   "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":

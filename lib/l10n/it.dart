@@ -4376,6 +4376,16 @@ const Map<String, String> kIt = {
       "Download più veloci: Media Hub",
   "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
       "Film ed episodi delle tue fonti Media Hub si caricano con fino a 3 connessioni insieme quando una sola è più lenta della riproduzione, così un server lento non blocca l'immagine.",
+  "Your provider allows 1 connection. A second one would cut the movie, so this stays off.":
+      "Il tuo provider consente 1 connessione. Una seconda interromperebbe il film, quindi resta disattivato.",
+  "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.":
+      "Un film pesante può occupare fino a {n} connessioni del tuo provider insieme. Se qualcun altro usa lo stesso account, uno stream può interrompersi.",
+  "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one.":
+      "VesperTV non può vedere quante connessioni consente il tuo provider. Attivalo solo se ne consente più di una.",
+  "Stays on 1 connection: {names}.":
+      "Resta su 1 connessione: {names}.",
+  "Off for {names}: 1 connection":
+      "Disattivato per {names}: 1 connessione",
   "Faster downloads: IPTV":
       "Download più veloci: IPTV",
   "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":

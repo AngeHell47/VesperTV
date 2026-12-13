@@ -4269,6 +4269,16 @@ const Map<String, String> kDe = {
       "Schnellere Downloads: Media Hub",
   "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
       "Filme und Folgen aus deinen Media-Hub-Quellen laden über bis zu 3 Verbindungen gleichzeitig, wenn eine allein langsamer ist als die Wiedergabe. So friert ein langsamer Server das Bild nicht ein.",
+  "Your provider allows 1 connection. A second one would cut the movie, so this stays off.":
+      "Dein Anbieter erlaubt 1 Verbindung. Eine zweite würde den Film abbrechen, deshalb bleibt das aus.",
+  "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.":
+      "Ein großer Film kann bis zu {n} Verbindungen deines Anbieters gleichzeitig belegen. Nutzt noch jemand dasselbe Konto, kann ein Stream abbrechen.",
+  "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one.":
+      "VesperTV kann nicht sehen, wie viele Verbindungen dein Anbieter erlaubt. Nur einschalten, wenn er mehr als eine erlaubt.",
+  "Stays on 1 connection: {names}.":
+      "Bleibt bei 1 Verbindung: {names}.",
+  "Off for {names}: 1 connection":
+      "Aus für {names}: 1 Verbindung",
   "Faster downloads: IPTV":
       "Schnellere Downloads: IPTV",
   "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":

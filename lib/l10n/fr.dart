@@ -4387,6 +4387,16 @@ const Map<String, String> kFr = {
       "Téléchargement plus rapide : Media Hub",
   "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
       "Les films et épisodes de vos sources Media Hub se chargent sur jusqu'à 3 connexions à la fois quand une seule est plus lente que la lecture, pour qu'un serveur lent ne fige pas l'image.",
+  "Your provider allows 1 connection. A second one would cut the movie, so this stays off.":
+      "Votre fournisseur permet 1 connexion. Une deuxième couperait le film, donc ceci reste désactivé.",
+  "A heavy movie can take up to {n} of your provider's connections at once. If someone else uses the same account, a stream can be cut.":
+      "Un film lourd peut prendre jusqu'à {n} des connexions de votre fournisseur à la fois. Si quelqu'un d'autre utilise le même compte, un flux peut être coupé.",
+  "VesperTV can't see how many connections your provider allows. Only turn it on if it allows more than one.":
+      "VesperTV ne peut pas voir combien de connexions votre fournisseur permet. Ne l'activez que s'il en permet plus d'une.",
+  "Stays on 1 connection: {names}.":
+      "Reste sur 1 connexion : {names}.",
+  "Off for {names}: 1 connection":
+      "Désactivé pour {names} : 1 connexion",
   "Faster downloads: IPTV":
       "Téléchargement plus rapide : IPTV",
   "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":
