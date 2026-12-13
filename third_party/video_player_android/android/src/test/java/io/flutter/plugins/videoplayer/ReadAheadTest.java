@@ -20,13 +20,18 @@ import androidx.media3.common.C;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.TransferListener;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.ProtocolException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -68,6 +73,15 @@ public class ReadAheadTest {
   private final Object shared = new Object();
   private long sharedStartNs;
   private long sharedBytes;
+  /**
+   * A one-connection provider, as on the owner's Homatics test (2026-12-13): "kill" = a new
+   * connection cuts the older ones; "refuse" = HTTP 403 while another one is open.
+   */
+  private volatile String oneConnection;
+  private final Set<Memory> live = ConcurrentHashMap.newKeySet();
+  private final List<Long> fetchOpenTimesMs = new CopyOnWriteArrayList<>();
+  /** The next download read at or past this ends the connection cleanly (once), mid-file. */
+  private volatile long shortEndAt = -1;
 
   private final class Memory implements DataSource {
     private final List<Long> opens;
@@ -76,6 +90,7 @@ public class ReadAheadTest {
     private long startNs;
     private long bytes;
     volatile boolean closed = true;
+    volatile boolean cut;
 
     Memory(List<Long> opens, boolean canFail) {
       this.opens = opens;
@@ -88,9 +103,19 @@ public class ReadAheadTest {
     @Override
     public long open(@NonNull DataSpec spec) throws IOException {
       opens.add(spec.position);
+      if (canFail) fetchOpenTimesMs.add(System.nanoTime() / 1_000_000);
       if (canFail && failOpens.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
         throw new IOException("server busy");
       }
+      if ("refuse".equals(oneConnection) && !live.isEmpty()) {
+        throw new HttpDataSource.InvalidResponseCodeException(
+            403, "Forbidden", null, Collections.emptyMap(), spec, new byte[0]);
+      }
+      if ("kill".equals(oneConnection)) {
+        for (Memory other : live) other.cut = true;
+      }
+      cut = false;
+      live.add(this);
       pos = spec.position;
       closed = false;
       startNs = System.nanoTime();
@@ -102,6 +127,7 @@ public class ReadAheadTest {
     @Override
     public int read(@NonNull byte[] buffer, int offset, int length) throws IOException {
       if (closed) throw new IOException("closed");
+      if (cut) throw new ProtocolException("unexpected end of stream");
       if (canFail) {
         Throwable broken = breakRead.getAndSet(null);
         if (broken instanceof RuntimeException) throw (RuntimeException) broken;
@@ -115,6 +141,10 @@ public class ReadAheadTest {
         }
       }
       if (pos >= SIZE) return C.RESULT_END_OF_INPUT;
+      if (canFail && shortEndAt >= 0 && pos >= shortEndAt) {
+        shortEndAt = -1;
+        return C.RESULT_END_OF_INPUT;
+      }
       int n = (int) Math.min(Math.min(length, 8192), SIZE - pos);
       long dueNs = 0;
       if (perConnectionRate > 0) {
@@ -136,6 +166,8 @@ public class ReadAheadTest {
           throw new IOException(e);
         }
       }
+      // Cut while these bytes were on their way (the box: 99 ProtocolExceptions mid-piece).
+      if (cut) throw new ProtocolException("unexpected end of stream");
       System.arraycopy(data, (int) pos, buffer, offset, n);
       pos += n;
       return n;
@@ -156,6 +188,7 @@ public class ReadAheadTest {
     @Override
     public void close() {
       closed = true;
+      live.remove(this);
     }
   }
 
@@ -479,6 +512,118 @@ public class ReadAheadTest {
               ra.release();
             });
     assertEquals(Collections.emptyList(), uncaught);
+  }
+
+  /** Reads the whole film at a slow line (so a second connection is tried) and checks it. */
+  private ReadAhead slowFilmOn(@Nullable String provider, int[] most) throws IOException {
+    perConnectionRate = 400 * 1024;
+    oneConnection = provider;
+    ReadAhead ra = readAhead();
+    ra.setNeededMbps(30);
+    ra.arm();
+    ReadAheadDataSource ds = source(ra);
+    ds.open(at(0, C.LENGTH_UNSET));
+    byte[] got = read(ds, Integer.MAX_VALUE, () -> most[0] = Math.max(most[0], ra.connections()));
+    assertArrayEquals("the film comes through byte for byte", data, got);
+    ds.close();
+    return ra;
+  }
+
+  /** A viewer's seek after the brake: still one connection, one open. */
+  private void seekStaysOnOne(ReadAhead ra) throws IOException {
+    int before = fetchOpens.size();
+    ReadAheadDataSource ds = source(ra);
+    assertEquals(SIZE - 300_000, ds.open(at(300_000, C.LENGTH_UNSET)));
+    int[] most = {0};
+    byte[] got = read(ds, 400_000, () -> most[0] = Math.max(most[0], ra.connections()));
+    assertArrayEquals(slice(300_000, 400_000), got);
+    assertEquals("connections after the seek: " + ra.note(), 1, most[0]);
+    assertEquals("opens after the seek: " + fetchOpens, before + 1, fetchOpens.size());
+    assertTrue(ra.oneConnectionOnly());
+    ds.close();
+  }
+
+  @Test(timeout = 30_000)
+  public void aProviderThatCutsTheOlderConnectionGetsOneConnection() throws IOException {
+    // Box test, build 1293: 107 connections in 15 s, 104 cuts.
+    int[] most = {0};
+    ReadAhead ra = slowFilmOn("kill", most);
+    assertTrue(ra.note(), ra.oneConnectionOnly());
+    assertTrue(ra.note(), ra.note().startsWith("one connection for this film: connection 1 ended"));
+    assertTrue(ra.note(), ra.note().contains("after connection 2 opened"));
+    // The first, the added one that cut it, the one left: not a storm.
+    assertTrue("opens: " + fetchOpens, fetchOpens.size() <= 4);
+    seekStaysOnOne(ra);
+    ra.release();
+  }
+
+  @Test(timeout = 30_000)
+  public void aProviderThatRefusesASecondConnectionGetsOneConnection() throws IOException {
+    // Box test, build 1293: 517 refusals and an 88 s freeze.
+    int[] most = {0};
+    ReadAhead ra = slowFilmOn("refuse", most);
+    assertTrue(ra.note(), ra.oneConnectionOnly());
+    assertEquals("one connection for this film: HTTP 403 on connection 2", ra.note());
+    assertTrue("opens: " + fetchOpens, fetchOpens.size() <= 4);
+    seekStaysOnOne(ra);
+    ra.release();
+  }
+
+  @Test(timeout = 30_000)
+  public void aProviderThatAllowsSeveralConnectionsStillGetsThem() throws IOException {
+    // Debrid allows 3: with 8 MB pieces a connection moves on to its next piece every second,
+    // which must never count as trouble (here: 8 KB pieces, ~120 of them).
+    int[] most = {0};
+    ReadAhead ra = slowFilmOn(null, most);
+    assertTrue("connections: " + most[0] + ", " + ra.note(), most[0] >= 2);
+    assertFalse(ra.note(), ra.oneConnectionOnly());
+    assertTrue("pieces fetched: " + fetchOpens.size(), fetchOpens.size() > 20);
+    ra.release();
+  }
+
+  @Test(timeout = 20_000)
+  public void aConnectionThatEndsEarlyIsNotTheEndOfTheFilm() throws IOException {
+    // A clean close mid-file (no error) ended the film there.
+    shortEndAt = 300_000;
+    ReadAhead ra = readAhead();
+    ra.arm();
+    ReadAheadDataSource ds = source(ra);
+    ds.open(at(0, C.LENGTH_UNSET));
+    assertArrayEquals(data, read(ds, Integer.MAX_VALUE));
+    assertTrue(ra.note(), ra.note().startsWith("EOFException, retry 1"));
+    assertTrue(ra.oneConnectionOnly());
+    ds.close();
+    ra.release();
+  }
+
+  @Test(timeout = 30_000)
+  public void retriesAfterTheBrakeAreSpacedUnderTheLimit() throws IOException {
+    // A source that keeps failing: without the limit every retry opened at once.
+    ReadAhead.Tuning t = new ReadAhead.Tuning();
+    t.windowBytes = WINDOW;
+    t.blockBytes = 4 * 1024;
+    t.keepBehindBytes = KEEP;
+    t.waitGapBytes = 16 * 1024;
+    t.segmentBytes = 8 * 1024;
+    t.sampleMs = 300;
+    t.retryDelaysMs = new long[] {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    t.maxOpensPerWindow = 3;
+    t.opensWindowMs = 400;
+    failOpens.set(7);
+    ReadAhead ra = new ReadAhead(() -> new Memory(fetchOpens, true), FILE, t);
+    ra.arm();
+    ReadAheadDataSource ds = source(ra);
+    ds.open(at(0, C.LENGTH_UNSET));
+    assertArrayEquals(data, read(ds, Integer.MAX_VALUE));
+    ds.close();
+    ra.release();
+    // The first open (the start) is free; the 7 retries after it: at most 3 in any 400 ms.
+    List<Long> retries = new ArrayList<>(fetchOpenTimesMs.subList(1, 8));
+    for (int i = 0; i + 3 < retries.size(); i++) {
+      assertTrue("4 opens within " + (retries.get(i + 3) - retries.get(i)) + " ms: " + retries,
+          retries.get(i + 3) - retries.get(i) >= 390);
+    }
+    assertTrue(ra.note(), ra.oneConnectionOnly());
   }
 
   @Test
