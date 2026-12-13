@@ -147,9 +147,46 @@ class PlaylistSession {
       ? _savedHidden
       : (_hiddenView ??= _HiddenAndLocked(this, _savedHidden));
   set hiddenGroups(Set<String> value) {
+    final before = _savedHidden;
     _savedHidden = value;
     _hiddenView = null;
+    // Hide lower-quality copies ranks the copies in shown groups only
+    // ([_inHiddenGroup]): another hide changes which copy stays listed.
+    if (edits.hideLowerCopies &&
+        allLiveChannels.isNotEmpty &&
+        !identical(before, value) &&
+        !setEquals(before, value)) {
+      applyEdits();
+    }
   }
+
+  /// Bumped when [editHidden] really changes (a hide that re-ranks copies,
+  /// new edits): `PlaylistManager.liveViewSignature` reads it. A re-apply
+  /// with the same answer (every load path runs [applyEdits]) leaves it, so
+  /// the TV tab isn't rebuilt for nothing (300-850 ms on the Homatics:
+  /// CLAUDE.md §10 (18)).
+  int editHiddenVersion = 0;
+
+  void _setEditHidden(Set<String> next) {
+    if (!setEquals(next, editHidden)) editHiddenVersion++;
+    editHidden = next;
+  }
+
+  /// [c]'s group, as the TV lists it ([liveGroupOf]), is one the viewer hid
+  /// (the PIN's locks aside: opening one doesn't re-rank the copies).
+  bool _inHiddenGroup(Channel c) => isSavedHiddenIn('tv', liveGroupOf(c));
+
+  /// What the isolate reading the live list needs for [_inHiddenGroup]: the
+  /// viewer's hidden live groups and the channels moved to another group
+  /// (own groups, the editor's Move to group), id -> that group's title.
+  ({List<String> hidden, Map<String, String> moved}) get _groupView => (
+        hidden: _savedHidden.toList(),
+        moved: movedGroupsOf?.call() ?? const {},
+      );
+
+  /// Set by the manager: this playlist's channels moved to another group
+  /// (Channel.id -> the group's title as [liveGroupOf] gives it).
+  Map<String, String> Function()? movedGroupsOf;
 
   Set<String>? _hiddenView;
 
@@ -336,10 +373,11 @@ class PlaylistSession {
   void applyEdits({Set<String>? hidden}) {
     final sw = Stopwatch()..start();
     try {
-      editHidden = hidden ?? edits.apply(allLiveChannels);
+      _setEditHidden(hidden ??
+          edits.apply(allLiveChannels, inHiddenGroup: _inHiddenGroup));
     } catch (e) {
       debugPrint('PlaylistSession[${profile.id}]: editor layer skipped: $e');
-      editHidden = {};
+      _setEditHidden({});
     }
     final applied = sw.elapsedMilliseconds;
     onEditsApplied?.call();
@@ -1168,15 +1206,15 @@ class PlaylistSession {
       await storage.setShownGroups(profile.id, shown);
       hiddenGroups = _kidsHidden(shown);
     } else {
+      var changed = false;
       for (final title in titles) {
         final key = GroupHides.key(type, title);
-        if (hidden) {
-          _savedHidden.add(key);
-        } else {
-          _savedHidden.remove(key);
-        }
+        changed |= hidden ? _savedHidden.add(key) : _savedHidden.remove(key);
       }
       _hiddenView = null;
+      // Changed in place (not through the setter): re-rank the copies here
+      // too ([_inHiddenGroup]).
+      if (changed && type == 'tv' && edits.hideLowerCopies) applyEdits();
       await storage.setHiddenGroups(
           profile.id, GroupHides.forSaving(_savedHidden));
     }
@@ -1872,11 +1910,12 @@ class PlaylistSession {
     try {
       List<Channel> loaded;
       // The editor layer worked out on the isolate, for these edits.
-      ({String edits, Set<String> hidden})? appliedThere;
+      ({String edits, Set<String> hidden, int groups})? appliedThere;
       // Path, not contents — see StorageService.cacheFilePath.
       final name = _cacheName(AppConstants.cacheFileLiveChannels);
       final path = await storage.cacheFilePath(name);
       final sent = edits.encode();
+      final view = _groupView;
       ({
         List<Channel> channels,
         Set<String> hidden,
@@ -1884,7 +1923,8 @@ class PlaylistSession {
       })? read;
       if (path != null) {
         try {
-          read = await compute(_readLiveChannelsFile, (path, sent));
+          read = await compute(
+              _readLiveChannelsFile, (path, sent, view.hidden, view.moved));
         } catch (e) {
           if (!_isDamaged(e)) rethrow;
           // It would fail the same way every time: fetched again instead.
@@ -1896,7 +1936,12 @@ class PlaylistSession {
       if (read != null) {
         loaded = read.channels;
         rememberChannelCopyKeys(read.keys);
-        appliedThere = (edits: sent, hidden: read.hidden);
+        appliedThere = (
+          edits: sent,
+          hidden: read.hidden,
+          groups: Object.hash(Object.hashAllUnordered(view.hidden),
+              Object.hashAllUnordered(view.moved.entries.map((e) => '${e.key}=${e.value}'))),
+        );
         PerfDiagnostics.mark('liveDecoded');
         try {
           liveListFetchedAt = await File(path!).lastModified();
@@ -1925,9 +1970,17 @@ class PlaylistSession {
         }
         liveChannels = unique;
         final there = appliedThere;
-        // Unless the edits changed meanwhile, the isolate's result stands
-        // (it also stamped the names and logos on these channels).
-        if (there != null && there.edits == edits.encode()) {
+        // Unless the edits or the hidden groups changed meanwhile, the
+        // isolate's result stands (it also stamped the names and logos on
+        // these channels).
+        final now = _groupView;
+        if (there != null &&
+            there.edits == edits.encode() &&
+            there.groups ==
+                Object.hash(
+                    Object.hashAllUnordered(now.hidden),
+                    Object.hashAllUnordered(
+                        now.moved.entries.map((e) => '${e.key}=${e.value}')))) {
           applyEdits(hidden: there.hidden);
         } else {
           applyEdits();
@@ -3768,16 +3821,27 @@ String _encodeFirstSeen(Map<String, int> seen) => jsonEncode(seen);
 /// Homatics for 5.5 s with a 57k-channel list, and a key press then made
 /// Android close the app as not responding (LOG-PJTTML, 2026-11-19).
 ({List<Channel> channels, Set<String> hidden, Map<String, String> keys})
-    _readLiveChannelsFile((String, String) args) {
-  final (path, editsJson) = args;
+    _readLiveChannelsFile(
+        (String, String, List<String>, Map<String, String>) args) {
+  final (path, editsJson, hiddenGroups, moved) = args;
   final channels = _readChannelsFile(path);
-  final hidden = PlaylistEdits.decode(editsJson).apply(channels);
+  final edits = PlaylistEdits.decode(editsJson);
+  final hidden = edits.apply(channels,
+      inHiddenGroup: liveCopiesInHiddenGroup(edits, hiddenGroups.toSet(), moved));
   return (
     channels: channels,
     hidden: hidden,
     keys: channelCopyKeysOf(channels.map((c) => c.name)),
   );
 }
+
+/// The isolate's [PlaylistSession._inHiddenGroup]: [hidden] holds the live
+/// groups the viewer hid (by title: `GroupHides.key('tv', t)` is the title),
+/// [moved] the channels moved to another group.
+@visibleForTesting
+bool Function(Channel c) liveCopiesInHiddenGroup(
+        PlaylistEdits edits, Set<String> hidden, Map<String, String> moved) =>
+    (c) => hidden.contains(moved[c.id] ?? edits.groupTitle(c.group));
 
 /// Also makes the ids unique here, on the isolate: on the main thread that
 /// pass over a big list cost a visible stall right after the splash (the

@@ -407,7 +407,16 @@ class PlaylistEdits {
 
   /// Stamps [Channel.nameOverride]/[Channel.logoOverride] on [live] and
   /// returns the rawIds the editor hides.
-  Set<String> apply(Iterable<Channel> live) {
+  ///
+  /// [inHiddenGroup]: the channel's group is hidden by the viewer. Hide
+  /// lower-quality copies then ranks only the copies in shown groups (the
+  /// best of those stays listed); copies in hidden groups are left as they
+  /// are. di5cord20 (LOG-MDBZMR, Windows 1247): with "Remove country tags"
+  /// on, a UK "CNN FHD" in his hidden "UK | News" beat his shown US / CA
+  /// CNN HD, which all vanished ("hidden by editor"). Every copy in a
+  /// hidden group: ranked as before.
+  Set<String> apply(Iterable<Channel> live,
+      {bool Function(Channel c)? inHiddenGroup}) {
     final out = <String>{};
     final activeHide = [
       for (final r in rules)
@@ -437,7 +446,16 @@ class PlaylistEdits {
         if (key.isNotEmpty) (byCopy[key] ??= []).add(c);
       }
     }
-    for (final copies in byCopy.values) {
+    for (final all in byCopy.values) {
+      if (all.length < 2) continue;
+      var copies = all;
+      if (inHiddenGroup != null) {
+        final shownCopies = [
+          for (final c in all)
+            if (!inHiddenGroup(c)) c
+        ];
+        if (shownCopies.isNotEmpty) copies = shownCopies;
+      }
       if (copies.length < 2) continue;
       final ranks = [for (final c in copies) copyRank(c)];
       var best = -100;

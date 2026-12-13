@@ -286,7 +286,8 @@ class PlaylistEditorServer extends ChangeNotifier {
         if (s == null || body is! Map) return null;
         final draft = PlaylistEdits.fromJson(body['edits']);
         draft.probes.addAll(s.edits.probes);
-        final hidden = draft.apply(s.allLiveChannels);
+        final hidden = draft.apply(s.allLiveChannels,
+            inHiddenGroup: (c) => s.savedHiddenGroups.contains(s.liveGroupOf(c)));
         final names = {
           for (final c in s.allLiveChannels)
             if (c.nameOverride != null) c.rawId: c.nameOverride,

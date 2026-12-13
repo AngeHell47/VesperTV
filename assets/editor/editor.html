@@ -455,11 +455,12 @@ function renderDupes() {
   const q = $('dq').value.trim().toLowerCase();
   const groups = [...copies().values()].filter(l => l.length > 1 && (!q || l.some(c => (c.n + ' ' + shownName(c)).toLowerCase().includes(q))));
   $('dupeList').innerHTML = groups.slice(0, 300).map(l => {
-    // Picture first, then frame rate (50 over 25), then 5.1 audio over 2.0
-    // (stream test; clayts450, Discord 2026-11-21).
-    l = [...l].sort((a, b) => b.q - a.q || (b.qf || 0) - (a.qf || 0) || (b.qa || 0) - (a.qa || 0));
-    return `<div class="card"><table>${l.map(c => `<tr class="${c.eh ? 'hidden-row' : ''}"><td>${esc(shownName(c))}<div class="dim" style="font-size:12px">${shownName(c) !== c.n ? esc(c.n) + ' · ' : ''}<span title="${groupNow(c) === c.g ? '' : esc('Provider group: ' + c.g)}">${esc(groupNow(c))}</span></div></td>
-      <td>${c.eh ? '<span class="tag">fallback</span>' : '<span class="tag g">listed</span>'} ${c.p ? `<span class="tag ${c.p.startsWith('dead') ? 'r' : 'ok'}">${esc(c.p)}</span>` : ''}</td>
+    // The copies in shown groups first (a copy in a hidden group never
+    // competes with them: di5cord20, LOG-MDBZMR), then picture, frame rate
+    // (50 over 25), 5.1 audio over 2.0 (stream test; clayts450, 2026-11-21).
+    l = [...l].sort((a, b) => (a.gh ? 1 : 0) - (b.gh ? 1 : 0) || b.q - a.q || (b.qf || 0) - (a.qf || 0) || (b.qa || 0) - (a.qa || 0));
+    return `<div class="card"><table>${l.map(c => `<tr class="${c.eh || c.gh ? 'hidden-row' : ''}"><td>${esc(shownName(c))}<div class="dim" style="font-size:12px">${shownName(c) !== c.n ? esc(c.n) + ' · ' : ''}<span title="${groupNow(c) === c.g ? '' : esc('Provider group: ' + c.g)}">${esc(groupNow(c))}</span></div></td>
+      <td>${c.gh ? '<span class="tag" title="Its group is hidden: it never pushes a copy in a shown group out">group hidden</span>' : c.eh ? '<span class="tag">fallback</span>' : '<span class="tag g">listed</span>'} ${c.p ? `<span class="tag ${c.p.startsWith('dead') ? 'r' : 'ok'}">${esc(c.p)}</span>` : ''}</td>
       <td><label><input type="checkbox" data-shown="${esc(c.r)}" ${edits.shown.includes(c.r) ? 'checked' : ''}> Always show</label></td></tr>`).join('')}</table></div>`;
   }).join('') + (groups.length > 300 ? `<p class="dim">${groups.length - 300} more, refine the search.</p>` : '') + (groups.length ? '' : '<p class="dim">No copies found.</p>');
 }

@@ -717,6 +717,7 @@ class PlaylistManager extends ChangeNotifier {
     )
       ..beforeM3uDownload = _startThroughXtream
       ..isOwnGroup = ((title) => _myGroups.contains(title))
+      ..movedGroupsOf = (() => _movedGroupsOf(profile.id))
       ..liveGroupsToken = _liveCountsSignature
       ..onEditsApplied = () {
         // The editor's channel numbers are stamped in place.
@@ -4111,6 +4112,23 @@ class PlaylistManager extends ChangeNotifier {
   ///
   /// On a kid (restricted) profile nothing leaves a group its allowlist
   /// hides: moving a channel can't show it.
+  /// [playlistId]'s channels moved to another group (own groups, the
+  /// editor's Move to group), Channel.id -> the title [_myGroupOf] gives:
+  /// for the isolate that ranks copies ([PlaylistSession.movedGroupsOf]).
+  Map<String, String> _movedGroupsOf(String playlistId) {
+    final prefix = '$playlistId::';
+    return {
+      for (final e in _myGroups.moves.entries)
+        if (e.key.startsWith(prefix)) e.key: e.value,
+      for (final e in _myGroups.pmoves.entries)
+        if (e.key.startsWith(prefix) && !_myGroups.moves.containsKey(e.key))
+          if (GroupRef.decode(e.value) case final to?)
+            e.key: to.playlistId == playlistId
+                ? to.title
+                : '\u0000${to.playlistId}\u0000${to.title}',
+    };
+  }
+
   String? _myGroupOf(Channel c) {
     final own = _myGroups.groupOf(c.id);
     final to = own == null && _myGroups.pmoves.isNotEmpty
@@ -4473,8 +4491,11 @@ class PlaylistManager extends ChangeNotifier {
         ],
       ]),
       'edits': Object.hashAll([
-        for (final s in _enabledSessionsSortedFor('tv'))
+        for (final s in _enabledSessionsSortedFor('tv')) ...[
           identityHashCode(s.edits),
+          // Only when the answer changed (a hide re-ranks copies).
+          s.editHiddenVersion,
+        ],
       ]),
       'mergeHidden': Object.hashAll([
         for (final s in _enabledSessionsSortedFor('tv'))
