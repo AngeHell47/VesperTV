@@ -162,9 +162,10 @@ PC** (Windows only, `DesktopTray.supported`):
   prompt). Mac (menu bar) / Linux (tray): not done.
 
 ## Not checked / not done
-- No device yet: the box's server on the Homatics, the iPhone playing from it over Tailscale (mpv on iOS playing the
-  box's HLS, background audio with the screen locked), the Apple TV, the lock-screen controls, the keep-awake in
-  standby.
+- Owner, 2026-12-07: his daughter's iPhone played V-Musik from a box (SEI Robotics, profile Main) on the home Wi-Fi,
+  "works flawlessly". The V-Musik tab is in the main tabs (bottom pill), not inside Media Hub: the owner looked in
+  Media Hub first. Still unchecked: away from home over Tailscale, background audio with the screen locked, the
+  Apple TV, the lock-screen controls, the keep-awake in standby.
 - `VesperNowPlaying` (Swift, incl. the interruption / route-change handling) only compiles on the iOS / tvOS CI build:
   not run yet.
 - Apple TV has no background audio (`UIBackgroundModes` audio is only in the iPhone's Info.plist): V-Musik stops when
