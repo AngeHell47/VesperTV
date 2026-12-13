@@ -87,6 +87,14 @@ jobs:
             --out FridouTV.apk app-release.apk
           "$tools" verify --print-certs FridouTV.apk | tee verify.txt
           grep -Fiq 'SHA-256 digest: 7e8f22dae6eb8112c69963c83072cd0a77801d8f0fb099da1a7b5b7e242abffb' verify.txt
+          aapt="$(dirname "$tools")/aapt"
+          "$aapt" dump badging FridouTV.apk > package.txt
+          grep -F "package: name='fr.fridou.tv'" package.txt
+          "$aapt" dump xmltree FridouTV.apk AndroidManifest.xml > manifest.txt
+          grep -F 'android.intent.category.LEANBACK_LAUNCHER' manifest.txt
+          grep -F 'android.intent.category.LAUNCHER' manifest.txt
+          grep -F "$FRIDOU_HOST" manifest.txt
+          if grep -Fq 'pair.vespertv.app' manifest.txt; then exit 1; fi
           sha256sum FridouTV.apk >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

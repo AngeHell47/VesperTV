@@ -62,6 +62,7 @@ bool allowConnection(Uri uri) {
 // points. The media player still opens provider streams natively.
 class FridouNetwork extends HttpOverrides {
   static bool get relayOnly => true;
+  static bool get externalServices => false;
   static void install() => HttpOverrides.global = FridouNetwork();
 
   @override

@@ -60,6 +60,8 @@ section(pair, 'const String kPairRelayBase =', '/// Sent on every',
         'const String kPairRelayBase = relayOrigin;\n\n')
 edit(pair, "import 'package:http/http.dart' as http;\n", '')
 edit(pair, 'final res = await http\n', 'final res = await relayTransport\n')
+edit(pair, '    final ip = await _privateIpv4();',
+     '    if (!kind.isWifiOnly) return;\n    final ip = await _privateIpv4();')
 edit(transfer, 'String cloudTransferBase = kPairRelayBase;', 'const String cloudTransferBase = kPairRelayBase;')
 for verb in ('get', 'put', 'delete'):
     edit(transfer, f'http.{verb}(_uri(', f'relayTransport.{verb}(_uri(')
@@ -107,7 +109,8 @@ section(log, '    final body = utf8.encode(text);', '\n  }\n}',
 edit(log, "import 'package:http/http.dart' as http;\n", '')
 edit(log, "import 'phone_pairing_service.dart' show kPairRelayBase, kRelayAppHeaders;\n", '')
 updates = services / 'app_update_service.dart'
-edit(updates, 'if (kAlphaBuild) return null;', "if (kAlphaBuild || _apiClient == null) return null;")
+network(updates)
+edit(updates, 'if (kAlphaBuild) return null;', 'if (!FridouNetwork.externalServices || kAlphaBuild) return null;')
 edit(updates, 'https://api.github.com/repos/NoXqc/VesperTV', 'https://disabled.invalid')
 speed = services / 'speed_test.dart'
 edit(speed, "this.internetBase = 'https://speed.cloudflare.com'", "this.internetBase = ''")
@@ -128,9 +131,60 @@ edit(dns, 'HttpOverrides.global = PlaylistDnsOverrides();', 'FridouNetwork.insta
 edit(dns, 'static void installRoute(PlaylistNetRoute? route) {',
      'static void installRoute(PlaylistNetRoute? route) {\n    FridouNetwork.install();')
 edit(dns, 'final order = choice == PlaylistDnsChoice.google',
-     'if (FridouNetwork.relayOnly) return const [];\n    final order = choice == PlaylistDnsChoice.google')
+     'if (!FridouNetwork.externalServices) return const [];\n    final order = choice == PlaylistDnsChoice.google')
 edit('third_party/video_player_android/android/src/main/java/io/flutter/plugins/videoplayer/StreamDns.java',
      '.dns(dnsFor(kind))', '.dns(Dns.SYSTEM)')
+
+# Embedded web views and system launchers do not use Dart HttpOverrides.
+youtube = 'lib/widgets/youtube_platform_view.dart'
+signin = 'lib/screens/music/music_google_sign_in.dart'
+for f in (youtube, signin, services / 'playlist_wireguard.dart'):
+    network(f)
+edit(youtube, "if (Platform.isLinux) throw UnsupportedError('No web view on Linux');",
+     "if (!FridouNetwork.externalServices || Platform.isLinux) throw UnsupportedError('Web view disabled');")
+edit(signin, '!kIsWeb && (Platform.isAndroid || Platform.isWindows);',
+     'FridouNetwork.externalServices && !kIsWeb && (Platform.isAndroid || Platform.isWindows);')
+edit(services / 'playlist_wireguard.dart', 'debugSupported ?? (!kIsWeb && Platform.isAndroid);',
+     'debugSupported ?? (FridouNetwork.externalServices && !kIsWeb && Platform.isAndroid);')
+defaults = services / 'device_defaults.dart'
+section(defaults, '  static Future<String?> fetch() async {', '  /// `{"rules":',
+        '  static Future<String?> fetch() async => null;\n\n')
+edit(defaults, "import 'package:http/http.dart' as http;\n", '')
+manifest = 'android/app/src/main/AndroidManifest.xml'
+edit(manifest,
+     '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n', '')
+
+# Filter settings once for the TV, mobile, desktop and settings search.
+catalog = 'lib/screens/settings/settings_catalog.dart'
+section(catalog, '    if (AppPreferences.musicOnly) return musicOnly(_all(prefs));',
+        '  List<SettingsCategory> _all(', """    const hidden = {
+      'updates', 'release_notes', 'send_log', 'discord', 'remote_assist',
+      'remote_tips', 'support', 'speed_test', 'trackers', 'tmdb', 'debrid',
+      'wireguard', 'remote_buttons', 'sports_helper', 'auto_trailers', 'card_trailers',
+    };
+    final visible = <SettingsCategory>[];
+    for (final c in _all(prefs)) {
+      if (c.id == 'vesper') continue;
+      final sections = <SettingsSection>[];
+      for (final s in c.sections) {
+        final items = s.items.where((i) => !hidden.contains(i.id)).toList();
+        if (items.isNotEmpty) {
+          sections.add(SettingsSection(items, title: s.title, highlight: s.highlight));
+        }
+      }
+      if (sections.isNotEmpty) {
+        visible.add(SettingsCategory(id: c.id, icon: c.icon, title: c.title,
+            description: c.description, sections: sections, advanced: c.advanced));
+      }
+    }
+    return AppPreferences.musicOnly ? musicOnly(visible) : visible;
+  }
+
+""")
+section(catalog, "description: _prefs.isTelevision\n            ? tr(\n                'Move your whole setup",
+        '        sections: [', "description: tr('Encrypted sync on {host}. Unlimited devices.', {'host': '" + HOST + "'}),\n")
+edit('lib/l10n/l10n.dart', "  args.forEach((k, v) => s = s.replaceAll(",
+     "  s = s.replaceAll('VesperTV', 'Fridou TV');\n  args.forEach((k, v) => s = s.replaceAll(")
 
 # Sync status, including a zero limit returned by the devices endpoint.
 screen = 'lib/screens/settings/sync_screen.dart'
@@ -162,7 +216,6 @@ edit(gradle, 'applicationId = if (vesperAlpha) "com.nox.nox_iptv.alpha" else "co
 edit(gradle, '"VesperTV Alpha" else "VesperTV"', '"Fridou TV Alpha" else "Fridou TV"', 2)
 edit(gradle, '"vespertv-alpha" else "vespertv"', '"fridoutv-alpha" else "fridoutv"')
 edit(gradle, '(if (vesperAlpha) "alpha.pair.vespertv.app" else "pair.vespertv.app")', f'"{HOST}"')
-manifest = 'android/app/src/main/AndroidManifest.xml'
 edit(manifest, 'com.nox.nox_iptv.permission.', 'fr.fridou.tv.permission.', 4)
 edit(manifest, '<application\n', '<application\n        android:allowBackup="false"\n')
 edit(kt / 'SyncLinkBridge.kt', 'pair.vespertv.app', HOST, 2)
@@ -207,4 +260,4 @@ for path in Path('android/app/src/main/res').glob('*/*.png'):
         shutil.copyfile(icons / (kind + '.png'), path)
 shutil.copyfile(icons / 'icon.png', 'assets/icon/icon_flat.png')
 shutil.copyfile(icons / 'app.ico', 'windows/runner/resources/app_icon.ico')
-print(f'Fridou TV configured. {len(hosts)} built-in hosts reviewed by network policy.')
+print(f'Fridou TV configured. {len(hosts)} built-in hosts identified by network policy.')
