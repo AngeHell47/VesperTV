@@ -4191,10 +4191,14 @@ const Map<String, String> kUk = {
       "Та сама Wi-Fi чи мережа, що й у цього пристрою. Телефон лишається підключеним, доки ви не вийдете з Керування групами.",
   // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
   "Unlimited": "Без обмежень",
-  "Faster downloads":
-      "Швидше завантаження",
-  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
-      "Фільми та епізоди завантажуються через до 3 з'єднань одночасно, коли одне повільніше за відтворення: великі файли (ремукси 4K) завжди, інші — коли завантаження відстає, і лише якщо джерело дозволяє більше одного з'єднання. Так повільний сервер не заморожує зображення.",
+  "Faster downloads: Media Hub":
+      "Швидше завантаження: Media Hub",
+  "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
+      "Фільми та епізоди з ваших джерел Media Hub завантажуються через до 3 з'єднань одночасно, коли одне повільніше за відтворення, щоб повільний сервер не заморожував зображення.",
+  "Faster downloads: IPTV":
+      "Швидше завантаження: IPTV",
+  "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":
+      "Великі фільми та епізоди з ваших плейлистів завантажуються через до 3 з'єднань одночасно. Вмикайте, лише якщо ваш провайдер дозволяє більше одного з'єднання: з одним він обриває фільм.",
   // Data pool overlay (Settings > Advanced).
   "Data pool overlay":
       "Накладка даних потоку",

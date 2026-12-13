@@ -4372,10 +4372,14 @@ const Map<String, String> kIt = {
       "Stessa rete Wi-Fi o rete di questo dispositivo. Il telefono resta collegato finché non esci da Gestione gruppi.",
   // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
   "Unlimited": "Illimitate",
-  "Faster downloads":
-      "Download più veloci",
-  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
-      "Film ed episodi si scaricano con fino a 3 connessioni insieme quando una sola è più lenta della riproduzione: sempre i file grandi (remux 4K), gli altri quando il download resta indietro, e solo se la fonte consente più di una connessione. Così un server lento non blocca l'immagine.",
+  "Faster downloads: Media Hub":
+      "Download più veloci: Media Hub",
+  "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
+      "Film ed episodi delle tue fonti Media Hub si caricano con fino a 3 connessioni insieme quando una sola è più lenta della riproduzione, così un server lento non blocca l'immagine.",
+  "Faster downloads: IPTV":
+      "Download più veloci: IPTV",
+  "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":
+      "Film ed episodi grandi delle tue playlist si caricano con fino a 3 connessioni insieme. Attivalo solo se il tuo provider consente più di una connessione: con una sola, interrompe il film.",
   // Data pool overlay (Settings > Advanced).
   "Data pool overlay":
       "Sovrapposizione del Data pool",

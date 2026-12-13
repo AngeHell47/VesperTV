@@ -348,6 +348,35 @@ class SettingsCatalog {
             ),
       ].where((c) => c.sections.isNotEmpty).toList();
 
+  /// Faster downloads (Android), one switch per kind of source (owner,
+  /// 2026-12-13: "off by default for IPTV a separate one for media hub is
+  /// fine since they don't have the same kind of restrictions").
+  @visibleForTesting
+  List<SettingsToggle> fasterDownloads() => [
+        SettingsToggle(
+            id: 'read_ahead',
+            icon: Icons.speed,
+            title: tr('Faster downloads: Media Hub'),
+            help: tr(
+                "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture."),
+            value: _storage.getReadAhead(),
+            onChanged: (v) => _save(() async {
+                  await _storage.setReadAhead(v);
+                  VodBuffering.readAhead = v;
+                })),
+        SettingsToggle(
+            id: 'read_ahead_iptv',
+            icon: Icons.speed,
+            title: tr('Faster downloads: IPTV'),
+            help: tr(
+                'Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.'),
+            value: _storage.getReadAheadIptv(),
+            onChanged: (v) => _save(() async {
+                  await _storage.setReadAheadIptv(v);
+                  VodBuffering.readAheadIptv = v;
+                })),
+      ];
+
   List<SettingsCategory> build() {
     final prefs = context.watch<AppPreferences>();
     _viewer = _storage.viewerGeneration;
@@ -1629,18 +1658,7 @@ class SettingsCatalog {
                 value: archive.iptvSources,
                 onChanged: archive.setIptvSources),
           // The Android player only (vendored ExoPlayer's ReadAhead).
-          if (Platform.isAndroid)
-            SettingsToggle(
-                id: 'read_ahead',
-                icon: Icons.speed,
-                title: tr('Faster downloads'),
-                help: tr(
-                    "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture."),
-                value: _storage.getReadAhead(),
-                onChanged: (v) => _save(() async {
-                      await _storage.setReadAhead(v);
-                      VodBuffering.readAhead = v;
-                    })),
+          if (Platform.isAndroid) ...fasterDownloads(),
           SettingsLink(
               id: 'stream_badges',
               floating: true,

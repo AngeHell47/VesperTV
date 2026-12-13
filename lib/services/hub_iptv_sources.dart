@@ -32,6 +32,18 @@ class HubIptvSources {
   /// Copies offered at most, per title.
   static const maxCopies = 8;
 
+  /// The copies offered in this run: address -> playlist. A copy plays its
+  /// playlist's address as is, as a Media Hub title.
+  static final _copyOf = <String, String>{};
+
+  /// The playlist whose file [url] is, when it was offered as a copy; null =
+  /// not one.
+  static String? playlistOfCopy(String url) => _copyOf[url];
+
+  @visibleForTesting
+  static void debugCopy(String url, String playlistId) =>
+      _copyOf[url] = playlistId;
+
   /// Shows whose episode lists are fetched at most (one request each).
   static const maxShows = 4;
 
@@ -120,6 +132,9 @@ class HubIptvSources {
     }
     if (!active()) return const [];
     final seen = <String>{};
+    for (final c in copies) {
+      _copyOf[c.url] = c.playlistId;
+    }
     return [
       for (final c in copies)
         if (c.url.isNotEmpty && seen.add(c.url))

@@ -4205,10 +4205,14 @@ const Map<String, String> kPl = {
       "Ta sama sieć Wi-Fi lub sieć co to urządzenie. Telefon pozostaje połączony, dopóki nie opuścisz Zarządzania grupami.",
   // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
   "Unlimited": "Bez limitu",
-  "Faster downloads":
-      "Szybsze pobieranie",
-  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
-      "Filmy i odcinki pobierają się przez maksymalnie 3 połączenia naraz, gdy jedno jest wolniejsze niż odtwarzanie: duże pliki (remuksy 4K) zawsze, inne gdy pobieranie zostaje w tyle, i tylko gdy źródło pozwala na więcej niż jedno połączenie. Wolny serwer nie zamraża wtedy obrazu.",
+  "Faster downloads: Media Hub":
+      "Szybsze pobieranie: Media Hub",
+  "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
+      "Filmy i odcinki z Twoich źródeł Media Hub ładują się przez maksymalnie 3 połączenia naraz, gdy jedno jest wolniejsze niż odtwarzanie, aby wolny serwer nie zamrażał obrazu.",
+  "Faster downloads: IPTV":
+      "Szybsze pobieranie: IPTV",
+  "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":
+      "Duże filmy i odcinki z Twoich playlist ładują się przez maksymalnie 3 połączenia naraz. Włącz tylko, jeśli Twój dostawca pozwala na więcej niż jedno połączenie: przy jednym przerywa film.",
   // Data pool overlay (Settings > Advanced).
   "Data pool overlay":
       "Nakładka Data pool",

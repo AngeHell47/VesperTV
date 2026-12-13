@@ -8,6 +8,10 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 import 'subtitle_tracks.dart';
 import 'vod_buffering.dart';
 
+/// Whether a file is a playlist's ([iptv]) or a Media Hub source's, and how
+/// many connections that source [allowed] (null = unknown).
+typedef ReadAheadSource = ({bool iptv, int? allowed});
+
 /// Puts movie / episode buffering in Send log.
 ///
 /// Viewers of one IPTV server reported buffering on its 4K movies, which
@@ -16,19 +20,19 @@ import 'vod_buffering.dart';
 /// nothing. This polls the player's stats every 5 s while a movie or episode
 /// plays (see [VodStallTracker] for the lines).
 class VodStallLog {
-  VodStallLog(this._current, {int? Function()? connections})
-      : _connections = connections ?? (() => null);
+  VodStallLog(this._current, {ReadAheadSource Function()? connections})
+      : _connections = connections ?? (() => (iptv: true, allowed: null));
 
   static const _stats = MethodChannel('vespertv/stats');
 
   /// The playing controller when it is a movie / episode, else null.
   final VideoPlayerHdrController? Function() _current;
 
-  /// How many connections the playing file's source allows: the
+  /// The playing file's source and how many connections it allows: the
   /// subscription's `max_connections` for a provider's file (3 for "0" =
   /// unlimited), 3 for a Media Hub source, null when unknown (M3U, or an
   /// account that never said).
-  final int? Function() _connections;
+  final ReadAheadSource Function() _connections;
   final _tracker = VodStallTracker();
   Timer? _timer;
   int? _readAheadAsked;
@@ -58,16 +62,26 @@ class VodStallLog {
   /// only if your IPTV provider gives you more than 1 connection"). The
   /// subscription's limit caps the connections: a second one on a
   /// 1-connection account cuts the first.
+  ///
   /// The read-ahead for a file of [fileMbps]: how many connections it may
-  /// use, or null to leave it off. A big file always, with what the source
-  /// allows (3 at most; unknown, an M3U, = 1: most accounts allow one, and
-  /// the provider cuts the first when a second opens); any other file once
-  /// the download fell behind it ([behind]) and only when its source allows
-  /// 2+ connections ([allowed]; null = unknown = not).
+  /// use, or null to leave it off. [on]: the switch for its source.
+  /// - Media Hub: a big file always, another one once the download fell
+  ///   behind it ([behind]), over what the source allows (3).
+  /// - A playlist's file ([iptv]) with its switch off (the default): never
+  ///   more than one connection, whatever the account's limit says: a big
+  ///   file reads ahead on that one, any other is left alone.
+  /// - Switched on: what the account allows ([allowed]); unknown (an M3U) =
+  ///   3 for a big file, as the viewer said it allows more than one, and
+  ///   off for another one.
   static int? readAheadPlan(
-      {required double fileMbps, required bool behind, required int? allowed}) {
+      {required double fileMbps,
+      required bool behind,
+      required bool iptv,
+      required bool on,
+      required int? allowed}) {
     final big = fileMbps >= VodStallTracker.readAheadMbps;
-    if (big) return (allowed ?? 1).clamp(1, 3);
+    if (!on) return iptv && big ? 1 : null;
+    if (big) return (allowed ?? 3).clamp(1, 3);
     if (!behind || allowed == null || allowed < 2) return null;
     return allowed.clamp(2, 3);
   }
@@ -78,15 +92,15 @@ class VodStallLog {
     final big = mbps >= VodStallTracker.readAheadMbps;
     if (!big && !_tracker.downloadBehind) return;
     _readAheadAsked = id;
-    if (!VodBuffering.readAhead) {
-      debugPrint('VodBuffer: read-ahead off (Settings)');
-      return;
-    }
-    final allowed = _connections();
-    final most = readAheadPlan(fileMbps: mbps, behind: true, allowed: allowed);
+    final (:iptv, :allowed) = _connections();
+    final on = iptv ? VodBuffering.readAheadIptv : VodBuffering.readAhead;
+    final most = readAheadPlan(
+        fileMbps: mbps, behind: true, iptv: iptv, on: on, allowed: allowed);
+    final off =
+        on ? null : 'Faster downloads: ${iptv ? 'IPTV' : 'Media Hub'} is off';
     if (most == null) {
-      debugPrint('VodBuffer: download slower than the file; read-ahead not '
-          'used: ${allowed == null ? 'the connection limit of the source is unknown' : 'the subscription allows 1 connection'}');
+      debugPrint('VodBuffer: ${big ? '' : 'download slower than the file; '}'
+          'read-ahead not used: ${off ?? (allowed == null ? 'the connection limit of the source is unknown' : 'the subscription allows 1 connection')}');
       return;
     }
     final r = await _stats.invokeMapMethod<Object?, Object?>('setReadAhead', {
@@ -97,7 +111,8 @@ class VodStallLog {
     });
     debugPrint(r?['on'] == true
         ? 'VodBuffer: read-ahead on${big ? '' : ' (download slower than the file)'}, '
-            'up to $most connection${most == 1 ? '' : 's'}, ${r?['windowMb']} MB in memory'
+            'up to $most connection${most == 1 ? '' : 's'}${off == null ? '' : ' ($off)'}, '
+            '${r?['windowMb']} MB in memory'
         : 'VodBuffer: read-ahead not used: ${r?['reason'] ?? '?'}');
   }
 

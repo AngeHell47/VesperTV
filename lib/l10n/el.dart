@@ -4334,10 +4334,14 @@ const Map<String, String> kEl = {
       "Ίδιο Wi-Fi ή δίκτυο με αυτή τη συσκευή. Το κινητό μένει συνδεδεμένο μέχρι να βγείτε από τη Διαχείριση ομάδων.",
   // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
   "Unlimited": "Απεριόριστες",
-  "Faster downloads":
-      "Ταχύτερες λήψεις",
-  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
-      "Οι ταινίες και τα επεισόδια κατεβαίνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή: πάντα τα μεγάλα αρχεία (remux 4K), τα άλλα όταν η λήψη μένει πίσω, και μόνο αν η πηγή επιτρέπει πάνω από μία σύνδεση. Έτσι ένας αργός διακομιστής δεν παγώνει την εικόνα.",
+  "Faster downloads: Media Hub":
+      "Ταχύτερες λήψεις: Media Hub",
+  "Movies and episodes from your Media Hub sources load over up to 3 connections at once when one connection is slower than they play, so a slow server doesn't freeze the picture.":
+      "Οι ταινίες και τα επεισόδια από τις πηγές του Media Hub φορτώνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή, ώστε ένας αργός διακομιστής να μην παγώνει την εικόνα.",
+  "Faster downloads: IPTV":
+      "Ταχύτερες λήψεις: IPTV",
+  "Big movies and episodes from your playlists load over up to 3 connections at once. Only turn it on if your provider allows more than one connection: with one, it cuts the movie.":
+      "Οι μεγάλες ταινίες και τα επεισόδια από τις λίστες σας φορτώνουν με έως 3 συνδέσεις μαζί. Ενεργοποιήστε το μόνο αν ο πάροχός σας επιτρέπει πάνω από μία σύνδεση: με μία, διακόπτει την ταινία.",
   // Data pool overlay (Settings > Advanced).
   "Data pool overlay":
       "Επικάλυψη Data pool",

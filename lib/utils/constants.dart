@@ -218,7 +218,16 @@ class AppConstants {
   /// file (ReadAhead in the vendored player; owner's Homatics, 2026-11-21);
   /// since 2026-11-29 any movie / episode once its download falls behind,
   /// when its source allows 2+ connections (VodStallLog.readAheadPlan).
+  ///
+  /// Since 1.0.76 only Media Hub titles (Faster downloads: Media Hub); a
+  /// playlist's follow [keyReadAheadIptv].
   static const String keyReadAhead = 'vesper_read_ahead';
+
+  /// Device-only like [keyReadAhead], OFF by default: Faster downloads:
+  /// IPTV. Off = one connection for a provider's file, whatever the
+  /// account's limit says (owner, 2026-12-13: "off by default for IPTV";
+  /// most accounts allow one, and the provider cuts it when a second opens).
+  static const String keyReadAheadIptv = 'vesper_iptv_read_ahead';
 
   /// Device-only (a backup keeps it), 30 by default: Live pause & rewind
   /// keeps this many minutes of a live channel on the device, 0 = off

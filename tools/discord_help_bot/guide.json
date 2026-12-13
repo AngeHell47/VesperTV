@@ -1288,6 +1288,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "a660f96d973ac873",
+    "category": "Media Hub",
+    "title": "Faster downloads: Media Hub, IPTV",
+    "answer": "A movie or episode can load over up to 3 connections at once when one is slower than it plays, so a slow server doesn't freeze the picture. Faster downloads: Media Hub is for your Media Hub sources and is on. Faster downloads: IPTV is for your playlists (also an IPTV copy picked in a Media Hub title's Sources) and is off: many providers allow one connection and cut the movie when a second one opens. Only turn it on if your provider allows more than one; VesperTV never uses more than the account says it allows.",
+    "controls": "Settings > Playback > Movies & TV Shows ANDROID",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "0a1b6040b8726dd8",
     "category": "Media Hub",
     "title": "Silo media server",

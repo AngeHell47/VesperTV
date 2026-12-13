@@ -2394,6 +2394,12 @@ class StorageService {
   Future<void> setReadAhead(bool on) =>
       _prefs.setBool(AppConstants.keyReadAhead, on);
 
+  /// See [AppConstants.keyReadAheadIptv]. Off unless turned on.
+  bool getReadAheadIptv() =>
+      _prefs.getBool(AppConstants.keyReadAheadIptv) ?? false;
+  Future<void> setReadAheadIptv(bool on) =>
+      _prefs.setBool(AppConstants.keyReadAheadIptv, on);
+
   int getLiveRewindMinutes() =>
       _prefs.getInt(AppConstants.keyLiveRewindMinutes) ?? 30;
   Future<void> setLiveRewindMinutes(int minutes) =>
@@ -3305,6 +3311,7 @@ class StorageService {
     AppConstants.keyRemoteButtons,
     AppConstants.keyPlayerArrows,
     AppConstants.keyReadAhead,
+    AppConstants.keyReadAheadIptv,
     // The room for the copy differs from one device to the next.
     AppConstants.keyLiveRewindMinutes,
     // What this box's graphics can draw.

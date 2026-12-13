@@ -53,6 +53,7 @@ import '../utils/skip_step.dart';
 import 'subtitle_delay.dart';
 import 'subtitle_tracks.dart';
 import 'vod_stall_log.dart';
+import 'hub_iptv_sources.dart';
 import 'channel_copy_fallback.dart';
 import '../l10n/l10n.dart';
 import '../widgets/top_notice_overlay.dart';
@@ -110,6 +111,7 @@ class PlaybackService extends ChangeNotifier {
     try {
       unawaited(VodBuffering.setLiveBufferDefault(_storage.getLiveBufferMs()));
       VodBuffering.readAhead = _storage.getReadAhead();
+      VodBuffering.readAheadIptv = _storage.getReadAheadIptv();
       LiveTimeshift.minutes = _storage.getLiveRewindMinutes();
       SkipStep.seconds = _storage.getSkipSeconds();
     } catch (_) {
@@ -241,21 +243,34 @@ class PlaybackService extends ChangeNotifier {
     return channel != null && VodBuffering.appliesTo(channel) ? c : null;
   }, connections: _readAheadConnections);
 
-  /// How many connections the playing file's source allows, for the
-  /// read-ahead ([VodStallLog]): 3 for a Media Hub source (debrid / media
-  /// servers), the subscription's `max_connections` for a provider's file
-  /// (3 for "0" = unlimited), null when unknown (M3U, or an account that
-  /// never said).
-  int? _readAheadConnections() {
-    final channel = currentChannel;
-    if (channel == null) return null;
-    if (channel.playlistId == ArchiveService.playlistId) return 3;
-    for (final p in _playlistManager.profiles) {
-      if (p.id == channel.playlistId) {
-        return p.unlimitedConnections ? 3 : p.maxConnections;
+  ReadAheadSource _readAheadConnections() =>
+      readAheadSourceOf(currentChannel, _playlistManager.profiles);
+
+  /// Where [channel]'s file comes from and how many connections that source
+  /// allows, for the read-ahead ([VodStallLog]): 3 for a Media Hub source
+  /// (debrid / media servers), the subscription's `max_connections` for a
+  /// provider's file (3 for "0" = unlimited), null when unknown (M3U, or an
+  /// account that never said). An IPTV copy picked in a Media Hub title's
+  /// Sources is the provider's file too ([HubIptvSources.playlistOfCopy]).
+  @visibleForTesting
+  static ReadAheadSource readAheadSourceOf(
+      Channel? channel, List<PlaylistProfile> profiles) {
+    if (channel == null) return (iptv: true, allowed: null);
+    var playlistId = channel.playlistId;
+    if (playlistId == ArchiveService.playlistId) {
+      final copyOf = HubIptvSources.playlistOfCopy(channel.url);
+      if (copyOf == null) return (iptv: false, allowed: 3);
+      playlistId = copyOf;
+    }
+    for (final p in profiles) {
+      if (p.id == playlistId) {
+        return (
+          iptv: true,
+          allowed: p.unlimitedConnections ? 3 : p.maxConnections
+        );
       }
     }
-    return null;
+    return (iptv: true, allowed: null);
   }
 
   static const _recentlyPlayedCacheKey = 'recently_played';
