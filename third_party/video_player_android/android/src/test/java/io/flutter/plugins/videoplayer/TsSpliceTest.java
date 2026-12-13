@@ -345,7 +345,9 @@ public class TsSpliceTest {
         new ScriptedLive(
             connection(0x101, 90_000_000, LONG),
             connection(0x101, 90_000_000 - 150 * 90_000, LONG));
-    upstream.cut = false;
+    // Live: the first connection stays open with nothing more to say (a load that ended would let
+    // the seek replay the buffer instead of loading again).
+    upstream.hang = true;
     int[] played = {0};
     androidx.media3.test.utils.FakeRenderer renderer =
         new androidx.media3.test.utils.FakeRenderer(C.TRACK_TYPE_AUDIO) {
@@ -356,10 +358,13 @@ public class TsSpliceTest {
             return true;
           }
         };
+    // Moved by waitFor, not by itself: that ran minutes ahead of the loading thread.
+    androidx.media3.test.utils.FakeClock clock =
+        new androidx.media3.test.utils.FakeClock(/* isAutoAdvancing= */ false);
     androidx.media3.exoplayer.ExoPlayer player =
         new androidx.media3.test.utils.TestExoPlayerBuilder(
                 androidx.test.core.app.ApplicationProvider.getApplicationContext())
-            .setClock(new androidx.media3.test.utils.FakeClock(/* isAutoAdvancing= */ true))
+            .setClock(clock)
             .setRenderers(renderer)
             .build();
     androidx.media3.extractor.ExtractorsFactory factory =
@@ -369,26 +374,33 @@ public class TsSpliceTest {
                 () -> upstream, splice ? TsSplice.wrap(factory, null) : factory)
             .createMediaSource(androidx.media3.common.MediaItem.fromUri(LIVE_URL)));
     player.prepare();
-    waitFor(player, () -> player.getPlaybackState() == androidx.media3.common.Player.STATE_READY);
+    waitFor(player, clock, () -> player.getPlaybackState() == androidx.media3.common.Player.STATE_READY);
+    player.play();
+    // Mid-play, as on a box: a seek to where the player already is does nothing.
+    waitFor(player, clock, () -> player.getCurrentPosition() > 1_000);
     played[0] = 0;
     player.seekTo(0);
-    player.play();
-    waitFor(player, () -> player.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED);
+    waitFor(player, clock, () -> player.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED);
     player.release();
+    assertEquals("loaded again after the seek", 2, upstream.positions.size());
     return played[0] * FRAME_TICKS / 90_000.0;
   }
 
   private static void waitFor(
-      androidx.media3.exoplayer.ExoPlayer player, java.util.function.BooleanSupplier done)
+      androidx.media3.exoplayer.ExoPlayer player,
+      androidx.media3.test.utils.FakeClock clock,
+      java.util.function.BooleanSupplier done)
       throws Exception {
     long until = System.currentTimeMillis() + 20_000;
     while (System.currentTimeMillis() < until
         && !done.getAsBoolean()
         && player.getPlayerError() == null) {
       org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-      Thread.sleep(5);
+      Thread.sleep(3);
+      clock.advanceTime(20);
     }
-    assertTrue("state " + player.getPlaybackState(), done.getAsBoolean());
+    if (player.getPlayerError() != null) throw player.getPlayerError();
+    assertTrue("state " + player.getPlaybackState() + " pos " + player.getCurrentPosition() + " buf " + player.getBufferedPosition() + " loading " + player.isLoading() + " clock " + clock.elapsedRealtime() + " dur " + player.getDuration(), done.getAsBoolean());
   }
 
   @Test
@@ -659,6 +671,8 @@ public class TsSpliceTest {
     final java.util.List<Long> positions = new java.util.ArrayList<>();
     /** The first connections fail at their end (else they just end). */
     boolean cut = true;
+    /** The first connections wait at their end until closed, as a live one does. */
+    boolean hang;
 
     ScriptedLive(byte[]... connections) {
       this.connections = connections;
@@ -681,6 +695,13 @@ public class TsSpliceTest {
         throws IOException {
       byte[] data = connections[opened];
       if (off >= data.length) {
+        if (hang && opened < connections.length - 1) {
+          try {
+            Thread.sleep(60_000);
+          } catch (InterruptedException e) {
+            throw new java.io.InterruptedIOException();
+          }
+        }
         if (cut && opened < connections.length - 1) {
           throw new IOException("Software caused connection abort");
         }

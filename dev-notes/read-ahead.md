@@ -51,6 +51,20 @@ out. The 64 MB ring + the player's 256 MB = ~23 s of such a file.
   every 600 ms played at 200 KB/s: a 16 KB ring froze 1.9 s, a 512 KB ring 0 s, three runs),
   `vod_stall_log_test` +1 (the line). Native suite 370. Not run on any box.
 
+**The brake + one connection for IPTV (1.0.76, 2026-12-13).** Kal-el23's clients: big IPTV movies froze in VesperTV
+(VLC too), played in Vimu on the same box. Measured on the owner's Homatics, a fake provider on the box itself
+(Go server, 8 min 4K HEVC film at 108.8 Mbit/s, dips to 0.4x): Vimu = 1 connection, one GET for the whole film, ~8 s
+(~110 MB) ahead, plays what arrives; build 1293 = 35 connections for one film, 22 of them in 15 s at the first dip.
+Provider that closes the older connection: 107 connections, 104 kicks, buffer 14.5 -> 2.7 s. Provider that answers 403 to
+a second one: 128 opens, 517 refusals, every restart came back with 2 workers: buffer empty, an 88 s freeze to the end of
+the test; Vimu played on. Now: Faster downloads is two switches, **Media Hub** (on) and **IPTV** (off = never a second
+connection, whatever the account says; turning it on is refused when every playlist allows 1, else asked,
+`FasterDownloadsCheck`), and `ReadAhead` has a brake: while 2+ connections run, ANY failure or early end = one connection
+for the rest of the film, restarts and seeks included; trouble on a lone connection = no second one either; at most 6
+unplanned opens a minute (retries, restarts after a failure, an added connection; a viewer's seek and a healthy hop to the
+next 8 MB piece are free). Log: `one connection for this film: HTTP 403 on connection 2`. To refine: a network blip on a
+lone Media Hub connection also rules out a second one for that film.
+
 **Now (+956): several connections into a 64 MB memory ring.** The storage version (+954/+955,
 below) worked as designed but froze on the owner's Homatics: with 3 connections at 114 Mbit/s
 for an 80 Mbit/s file, the box wrote the ring file at 15 MB/s but read it back at only 6 MB/s
