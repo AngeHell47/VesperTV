@@ -2142,11 +2142,27 @@ shortcut to the global search".
   the groups column shows (depth <= 1). Up from the groups' TOP row, whichever it is (`_isTopGroupRow`: the first row's
   node, or no row above while the list isn't scrolled) = the tab; log `TabSearch: Up from the top group = the
   magnifier`. Phones keep the floating button on the groups page.
+- Owner, 2026-12-13, with a photo (top pill, What's New on): "it takes a Up arrow to reach. Also it's a little offset ...
+  up with the first group (what's new if on or favorites if not) and have a right arrow get into it. Only if you're on
+  that first group. Down from the search (without a OK) moves into the current window". TV / computers only:
+  `CompositedTransformTarget` on the first group row (`_firstGroupLink`; Favourites takes `_secondGroupLink` while it
+  isn't first) + a `CompositedTransformFollower` in the content area = centred on the row at any Interface size. Right
+  on the first row = the tab (`_groupsRight`; else `_enterBrowseColumn`); on the tab Down / Right = `_enterBrowseColumn`
+  (the open search's field first), Left / Back = the first row, Up = the pill (else it stays). Up from the first row no
+  longer reaches it. Log `TabSearch: Right on the first group = the magnifier`. Phones unchanged.
+- The keyboard closing (owner on 1291, also in test build 1287: its Search key "brought the focus to the top pill"):
+  Flutter drops focus on an action key, and the TV home's focus recovery raced the text field gate for it. Now
+  `onEditingComplete` keeps it, and the recovery takes the field, never the tabs, while the search is open.
+  `TvTextFieldGate.onTypingEnded` (action key, Back, Down after a Back Gboard never reported) -> `_tabSearchClosed`: words
+  still waiting are searched at once, and the first result takes the remote when it's there (`_landOnTabResults`), its row
+  back at its start; nothing found, or the viewer moved meanwhile = left alone. Back on Google TV's floating Gboard isn't
+  reported: the remote stays on the field until the next arrow. Checked on the Android TV 16 emulator with Gboard and
+  VesperTV's keyboard.
 - Phones: the button floats over the groups page, OK opens the content page with the field.
 - `SearchScreen.onlyTab` (the first version) is gone; the global Search is unchanged.
 - 6 strings x 8 (Search Movies / TV Shows, {n} movies / shows, the two no-match lines). remote.html row (Movies & Shows)
   + guide.json.
-- Tests: test/tab_search_test.dart (8): floating at 960 and 1280 (not a list row, What's New at the top, clear of the
-  labels' text), Up / Down with the pill and the left column, the field in place (no page), typing shows this tab's titles
+- Tests: test/tab_search_test.dart: floating at 960 and 1280 (not a list row, What's New at the top, clear of the
+  labels' text), the remote moves above and the row alignment (Normal / Large / Compact) with the pill and the left column, the field in place (no page), typing shows this tab's titles
   only, Down / Up, Back ends it onto the magnifier, TV Shows' own titles and the no-match line, a group picked ends it, a
   result's page returns to the results, not on the TV tab. Not run on a box.
