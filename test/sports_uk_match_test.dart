@@ -90,38 +90,40 @@ EpgProgram _prog(String ch, String start, String stop, String title,
         stop: DateTime.parse(stop),
         description: descr);
 
+// The fixtures of 2026-12-13, years ahead: a game still "pre" 30 min after its
+// kickoff leaves the guide scan, so on the real date these failed from 14:30Z.
 final _arsenal = _game(
     'eng.1',
     'a',
-    '2026-12-13T14:00Z',
+    '2046-12-13T14:00Z',
     _team('1', 'Arsenal', 'Arsenal', 'ARS'),
     _team('2', 'AFC Bournemouth', 'Bournemouth', 'BOU'),
     ['Peacock']);
 final _brighton = _game(
     'eng.1',
     'b',
-    '2026-12-13T14:00Z',
+    '2046-12-13T14:00Z',
     _team('3', 'Brighton & Hove Albion', 'Brighton', 'BHA'),
     _team('4', 'Everton', 'Everton', 'EVE'),
     ['USA Net']);
 final _sunderland = _game(
     'eng.1',
     'c',
-    '2026-12-13T14:00Z',
+    '2046-12-13T14:00Z',
     _team('5', 'Sunderland', 'Sunderland', 'SUN'),
     _team('6', 'Nottingham Forest', 'Nottm Forest', 'NFO'),
     ['Peacock']);
 final _coventry = _game(
     'eng.1',
     'd',
-    '2026-12-13T16:30Z',
+    '2046-12-13T16:30Z',
     _team('7', 'Coventry City', 'Coventry', 'COV'),
     _team('8', 'Aston Villa', 'Aston Villa', 'AVL'),
     ['USA Net', 'Universo']);
 final _palace = _game(
     'eng.1',
     'e',
-    '2026-12-13T19:00Z',
+    '2046-12-13T19:00Z',
     _team('9', 'Crystal Palace', 'C Palace', 'CRY'),
     _team('10', 'Manchester United', 'Man Utd', 'MAN'),
     ['USA Net']);
@@ -171,12 +173,12 @@ void main() {
         _ch('skyf', 'UK: Sky Sports Football HD'),
         _ch('skyme', 'UK: Sky Sports Main Event FHD'),
       ], [
-        _prog('skyf', '2026-12-13T13:30Z', '2026-12-13T16:00Z',
+        _prog('skyf', '2046-12-13T13:30Z', '2046-12-13T16:00Z',
             'Live Premier League', 'Arsenal v Bournemouth (Kick-off 2pm).'),
         _prog(
             'skyme',
-            '2026-12-13T18:00Z',
-            '2026-12-13T21:15Z',
+            '2046-12-13T18:00Z',
+            '2046-12-13T21:15Z',
             'Live Premier League Football',
             'Crystal Palace v Manchester United (Kick-off 7.00pm).'),
       ]);
@@ -198,12 +200,12 @@ void main() {
       ], [
         _prog(
             'skyf',
-            '2026-12-13T13:30Z',
-            '2026-12-13T16:00Z',
+            '2046-12-13T13:30Z',
+            '2046-12-13T16:00Z',
             'Live Premier League',
             'Arsenal v Bournemouth and Brighton v Everton, all the goals.'),
         // A description on a title that isn't a sports cue is never read.
-        _prog('news', '2026-12-13T13:30Z', '2026-12-13T16:00Z',
+        _prog('news', '2046-12-13T13:30Z', '2046-12-13T16:00Z',
             'Sky Sports News', 'Arsenal v Bournemouth reaction.'),
       ]);
       expect(ids(out, _arsenal), isEmpty);
@@ -222,13 +224,13 @@ void main() {
         _ch('skypl', 'UK: Sky Sports Premier League HD'),
         _ch('skypl2', 'UK: Sky Sports Premier League FHD'),
       ], [
-        _prog('tnt1', '2026-12-13T13:30Z', '2026-12-13T16:00Z',
+        _prog('tnt1', '2046-12-13T13:30Z', '2046-12-13T16:00Z',
             'Premier League: Brighton & Hove Albion v Everton'),
-        _prog('tnt2', '2026-12-13T13:30Z', '2026-12-13T16:00Z',
+        _prog('tnt2', '2046-12-13T13:30Z', '2046-12-13T16:00Z',
             "Premier League: Sunderland v Nott'm Forest"),
-        _prog('skypl', '2026-12-13T16:00Z', '2026-12-13T18:45Z',
+        _prog('skypl', '2046-12-13T16:00Z', '2046-12-13T18:45Z',
             'Super Sunday: Live Coventry v Villa'),
-        _prog('skypl2', '2026-12-13T18:30Z', '2026-12-13T21:00Z',
+        _prog('skypl2', '2046-12-13T18:30Z', '2046-12-13T21:00Z',
             'Live: Crystal Palace v Man Utd'),
       ]);
       expect(ids(out, _brighton), {'tnt1'});
@@ -267,7 +269,7 @@ void main() {
       final villarreal = _game(
           'esp.1',
           'v',
-          '2026-12-13T20:00Z',
+          '2046-12-13T20:00Z',
           _team('20', 'Villarreal', 'Villarreal', 'VIL'),
           _team('21', 'Getafe', 'Getafe', 'GET'));
       final out = await match([
@@ -289,7 +291,7 @@ void main() {
       final legia = _game(
           'pol.1',
           'l',
-          '2026-12-13T17:00Z',
+          '2046-12-13T17:00Z',
           _team('30', 'Legia Warszawa', 'Legia', 'LEG'),
           _team('31', 'Lech Poznan', 'Lech', 'LPO'));
       final out = await match([
@@ -380,7 +382,7 @@ void main() {
       final lines = logs.where((l) => l.startsWith('SportsMatch:')).toList();
       expect(lines.where((l) => !l.contains(': none for ')), hasLength(1));
       expect(
-          lines.first, contains('2026-12-13 eng.1 2 games, 1 with channels'));
+          lines.first, contains('2046-12-13 eng.1 2 games, 1 with channels'));
       expect(lines.first, contains('notFound 1'));
       final none = lines.where((l) => l.contains(': none for ')).toList();
       expect(none, hasLength(1));
@@ -395,7 +397,7 @@ void main() {
           _game(
               'eng.1',
               'g$i',
-              '2026-12-13T15:00Z',
+              '2046-12-13T15:00Z',
               _team('h$i', 'Home Club $i', 'Home $i', 'H$i'),
               _team('a$i', 'Away Club $i', 'Away $i', 'A$i')),
       ];
