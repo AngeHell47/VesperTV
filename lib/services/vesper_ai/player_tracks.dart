@@ -232,7 +232,7 @@ Future<Map<String, Object?>> _setSubtitles(VesperToolbox box,
         '${channel != null && AddonService.supports(channel) ? ', and no '
             'subtitle add-on is on (Settings > Playlists & sources > Online subtitles)' : ''}.');
   }
-  final match = (await AddonService(storage).search(channel))
+  final match = (await AddonService(storage).search(channel, sureOnly: true))
       .where((s) => sameTrackLanguage(s.lang, code))
       .firstOrNull;
   if (match == null) {

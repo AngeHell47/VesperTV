@@ -451,7 +451,7 @@ class SubtitleTracks {
             (!AddonService.supports(channel) || !addons.anyEnabled))) {
       return null;
     }
-    return (await addons.search(channel))
+    return (await addons.search(channel, sureOnly: true))
         .where((s) => sameTrackLanguage(s.lang, lang))
         .firstOrNull;
   }
@@ -509,7 +509,7 @@ class SubtitleTracks {
     if (choice['kind'] == 'online') {
       final addons = AddonService(storage);
       if (lang == null || !addons.anyEnabled) return false;
-      final match = (await addons.search(channel))
+      final match = (await addons.search(channel, sureOnly: true))
           .where((s) => s.lang == lang)
           .firstOrNull;
       if (match == null) return false;

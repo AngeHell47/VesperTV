@@ -150,4 +150,95 @@ void main() {
     expect(SubtitleTracks.seriesChoiceFor(storage, movie)?['preferred'], true);
     service.dispose();
   });
+
+  // GitHub #47 (willo71): "Stop That Noise" (1935), an old cartoon Cinemeta
+  // doesn't list by that name, got the subtitles of "Stop! That! Train!"
+  // (2026): the first search result was taken.
+  group('a provider movie is matched by name', () {
+    Channel film(String id, String name) => Channel(
+        id: 'p::$id',
+        rawId: id,
+        playlistId: 'p',
+        name: name,
+        group: 'Cartoons',
+        onDemand: true,
+        url: 'http://host/movie/u/pw/1.mkv');
+
+    MockClient answering(List<Map<String, String>> metas, List<String> asked) =>
+        MockClient((r) async {
+          if (r.url.host == 'v3-cinemeta.strem.io') {
+            return http.Response(jsonEncode({'metas': metas}), 200);
+          }
+          asked.add(r.url.path);
+          return http.Response(
+              jsonEncode({
+                'subtitles': [
+                  {'url': 'https://subs.example/1.srt', 'lang': 'eng'}
+                ]
+              }),
+              200);
+        });
+
+    test('only another film found: nothing fetched unasked, the list keeps it',
+        () async {
+      final storage = await _storage(preferred: 'en');
+      final cartoon = film('xt_vod_47', 'EN - Stop That Noise (1935)');
+      final asked = <String>[];
+      await http.runWithClient(() async {
+        expect(await SubtitleTracks.preferredOnline(storage, cartoon, 'en'),
+            isNull);
+        expect(asked, isEmpty, reason: 'no subtitles request at all');
+        // Search online subtitles: the viewer picks, loose as before (the
+        // cached guess is not used by itself afterwards).
+        expect(await AddonService(storage).search(cartoon), hasLength(1));
+        expect(asked, ['/subtitles/movie/tt2026.json']);
+        expect(await AddonService(storage).search(cartoon, sureOnly: true),
+            isEmpty);
+        expect(asked, hasLength(1));
+      },
+          () => answering([
+                {
+                  'id': 'tt2026',
+                  'name': 'Stop! That! Train!',
+                  'releaseInfo': '2026'
+                }
+              ], asked));
+    });
+
+    test('the same name, one year off: taken; twelve years off: refused',
+        () async {
+      final storage = await _storage(preferred: 'en');
+      final asked = <String>[];
+      await http.runWithClient(() async {
+        final near = film('xt_vod_48', 'The Noise (1935)');
+        final found = await SubtitleTracks.preferredOnline(storage, near, 'en');
+        expect(found?.matched, 'The Noise! (1936)');
+        expect(asked, ['/subtitles/movie/tt1936.json']);
+        final far = film('xt_vod_49', '4K: The Noise - 1924');
+        expect(
+            await SubtitleTracks.preferredOnline(storage, far, 'en'), isNull);
+        expect(asked, hasLength(1));
+      },
+          () => answering([
+                {'id': 'tt1999', 'name': 'The Noise', 'releaseInfo': '1999'},
+                {'id': 'tt1936', 'name': 'The Noise!', 'releaseInfo': '1936'},
+              ], asked));
+    });
+
+    test('a name without a year: the same name is enough', () async {
+      final storage = await _storage(preferred: 'en');
+      final asked = <String>[];
+      await http.runWithClient(() async {
+        expect(
+            await SubtitleTracks.preferredOnline(
+                storage, film('xt_vod_50', 'Stop That Noise'), 'en'),
+            isNotNull);
+        expect(asked, ['/subtitles/movie/tt7.json']);
+      },
+          () => answering([
+                {'id': 'tt9', 'name': 'Stop That Train', 'releaseInfo': '2026'},
+                {'id': 'tt7', 'name': 'Stop That Noise', 'releaseInfo': '1935'},
+              ], asked));
+    });
+  });
 }

@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
-import '../utils/display_title.dart';
 import '../utils/app_store.dart';
+import '../utils/title_search.dart';
+import 'search_title_groups.dart' show searchTitleParts;
 import 'storage_service.dart';
 
 /// A Stremio-protocol add-on the user turned on. Only its `subtitles`
@@ -61,6 +63,7 @@ class OnlineSubtitle {
     required this.lang,
     required this.addonName,
     this.fileName,
+    this.matched,
   });
 
   final String url;
@@ -69,6 +72,10 @@ class OnlineSubtitle {
   final String lang;
   final String addonName;
   final String? fileName;
+
+  /// What it was fetched for, for the log: the Cinemeta title and year the
+  /// name matched, or the title's own IMDb id. Null = the stream's own.
+  final String? matched;
 }
 
 /// Subtitle add-ons (Settings > Add-ons) and the lookups behind the
@@ -96,8 +103,8 @@ class AddonService {
     ),
   ];
 
-  /// IMDb ids already resolved, by channel id.
-  static final Map<String, String?> _imdbCache = {};
+  /// Name matches already made, by channel id (null = nothing found).
+  static final Map<String, _ImdbMatch?> _imdbCache = {};
 
   List<Addon> get addons {
     if (kAppStoreBinary || appStoreBuild) return const [];
@@ -151,48 +158,58 @@ class AddonService {
         channel.imdbId != null;
   }
 
-  static final _yearRe = RegExp(r'\((\d{4})\)');
   static final _episodeRe = RegExp(r'^S(\d+)E(\d+)');
 
-  /// The Stremio id for [channel]: "tt123" (movie) or "tt123:1:2" (episode).
-  Future<({String type, String id})?> _stremioId(Channel channel) async {
+  /// The Stremio id for [channel]: "tt123" (movie) or "tt123:1:2" (episode),
+  /// with what it was matched to. [sureOnly]: nothing for a title only
+  /// guessed by name ([_searchImdb]).
+  Future<({String type, String id, String matched})?> _stremioId(
+      Channel channel,
+      {required bool sureOnly}) async {
     final hub = channel.imdbId;
     if (hub != null) {
       // Media Hub: the id is known, no title search. Episodes are named
       // "S01E02 - Title" (ArchiveService.channelFor).
-      if (!channel.rawId.startsWith('arc_ep_')) return (type: 'movie', id: hub);
+      if (!channel.rawId.startsWith('arc_ep_')) {
+        return (type: 'movie', id: hub, matched: hub);
+      }
       final m = _episodeRe.firstMatch(channel.name);
       if (m == null) return null;
       return (
         type: 'series',
-        id: '$hub:${int.parse(m.group(1)!)}:${int.parse(m.group(2)!)}'
+        id: '$hub:${int.parse(m.group(1)!)}:${int.parse(m.group(2)!)}',
+        matched: hub
       );
     }
     final isEpisode = channel.rawId.startsWith('xt_ep_');
     final source = isEpisode ? channel.group : channel.name;
-    final year = _yearRe.firstMatch(source)?.group(1);
-    var title = cleanDisplayTitle(source)
+    final parts = searchTitleParts(source);
+    final title = parts.title
         .replaceFirst(RegExp(r'^(4K|UHD|HD|FHD)\s+', caseSensitive: false), '')
         .trim();
     if (title.isEmpty) return null;
     final type = isEpisode ? 'series' : 'movie';
-    final imdb = _imdbCache.containsKey(channel.id)
+    final match = _imdbCache.containsKey(channel.id)
         ? _imdbCache[channel.id]
-        : _imdbCache[channel.id] = await _searchImdb(type, title, year);
-    if (imdb == null) return null;
-    if (!isEpisode) return (type: type, id: imdb);
+        : _imdbCache[channel.id] = await _searchImdb(type, title, parts.year);
+    if (match == null || (sureOnly && !match.sure)) return null;
+    final imdb = match.id;
+    if (!isEpisode) return (type: type, id: imdb, matched: match.matched);
     final m = _episodeRe.firstMatch(channel.name);
     if (m == null) return null;
     return (
       type: type,
-      id: '$imdb:${int.parse(m.group(1)!)}:${int.parse(m.group(2)!)}'
+      id: '$imdb:${int.parse(m.group(1)!)}:${int.parse(m.group(2)!)}',
+      matched: match.matched
     );
   }
 
-  static String _norm(String s) =>
-      s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
-
-  Future<String?> _searchImdb(String type, String title, String? year) async {
+  /// Cinemeta's title for a provider name. Sure = the same name and, when
+  /// the provider's name has a year, at most one year off: only that is
+  /// fetched without the viewer asking (GitHub #47: "Stop That Noise" from
+  /// 1935 got the subtitles of "Stop! That! Train!"). Else the best guess:
+  /// the same name, or the first result.
+  Future<_ImdbMatch?> _searchImdb(String type, String title, int? year) async {
     try {
       final uri = Uri.parse('$_cinemeta/catalog/$type/top/search='
           '${Uri.encodeComponent(title)}.json');
@@ -201,29 +218,49 @@ class AddonService {
       final metas =
           ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['metas'] as List? ??
               const []);
-      final want = _norm(title);
+      final want = TitleSearch.key(title);
+      int? yearOf(Map m) => int.tryParse(RegExp(r'\d{4}')
+              .stringMatch('${m['releaseInfo'] ?? m['year'] ?? ''}') ??
+          '');
       Map? pick;
+      Map? sameName;
+      var off = 2;
       for (final m in metas.whereType<Map>()) {
-        final sameName = _norm('${m['name']}') == want;
-        final release = '${m['releaseInfo'] ?? m['year'] ?? ''}';
-        final sameYear = year == null || release.startsWith(year);
-        if (sameName && sameYear) {
+        if (want.isEmpty || TitleSearch.key('${m['name']}') != want) continue;
+        sameName ??= m;
+        final released = yearOf(m);
+        final distance = year == null
+            ? 0
+            : released == null
+                ? 2
+                : (released - year).abs();
+        // The closest year wins, the first of equals.
+        if (distance < off) {
           pick = m;
-          break;
+          off = distance;
         }
-        if (sameName) pick ??= m;
       }
-      pick ??= metas.whereType<Map>().firstOrNull;
+      final sure = pick != null;
+      pick ??= sameName ?? metas.whereType<Map>().firstOrNull;
       final id = pick?['id']?.toString();
-      return (id != null && id.startsWith('tt')) ? id : null;
+      if (id == null || !id.startsWith('tt')) return null;
+      final released = yearOf(pick!);
+      return (
+        id: id,
+        matched: '${pick['name']}${released == null ? '' : ' ($released)'}',
+        sure: sure
+      );
     } catch (_) {
       return null;
     }
   }
 
   /// Every enabled add-on's subtitles for [channel], the app language
-  /// first, then English, then the rest by language.
-  Future<List<OnlineSubtitle>> search(Channel channel) async {
+  /// first, then English, then the rest by language. [sureOnly] (anything
+  /// picked for the viewer): add-ons are only asked for a sure title; the
+  /// list the viewer picks from keeps the loose match.
+  Future<List<OnlineSubtitle>> search(Channel channel,
+      {bool sureOnly = false}) async {
     final supplied = [
       for (final s in channel.subtitles)
         OnlineSubtitle(
@@ -236,7 +273,7 @@ class AddonService {
     if (kAppStoreBinary || !supports(channel)) return supplied;
     final enabled = addons.where((a) => a.enabled).toList();
     if (enabled.isEmpty) return supplied;
-    final target = await _stremioId(channel);
+    final target = await _stremioId(channel, sureOnly: sureOnly);
     if (target == null) return supplied;
     final results = <OnlineSubtitle>[...supplied];
     await Future.wait(enabled.map((a) async {
@@ -257,6 +294,7 @@ class AddonService {
             lang: s['lang']?.toString() ?? 'und',
             addonName: a.name,
             fileName: s['subtitleFileName']?.toString(),
+            matched: target.matched,
           ));
         }
       } catch (_) {
@@ -289,13 +327,19 @@ class AddonService {
       code;
 
   /// The subtitle file's text (SRT or WebVTT).
-  static Future<String> download(OnlineSubtitle s) async {
+  static Future<String> download(OnlineSubtitle s,
+      {bool automatic = true}) async {
     final r = await http.get(Uri.parse(s.url)).timeout(_timeout);
     if (r.statusCode != 200) {
       throw http.ClientException('HTTP ${r.statusCode}', Uri.parse(s.url));
     }
     var text = utf8.decode(r.bodyBytes, allowMalformed: true);
     if (text.startsWith('﻿')) text = text.substring(1);
+    debugPrint('Subtitles: online ${s.lang} from ${s.addonName}, '
+        '${automatic ? 'automatic' : 'chosen'}, '
+        '${s.matched == null ? "the stream's own" : 'matched ${s.matched}'}');
     return text;
   }
 }
+
+typedef _ImdbMatch = ({String id, String matched, bool sure});

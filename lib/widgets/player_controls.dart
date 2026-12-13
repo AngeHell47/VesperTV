@@ -2883,10 +2883,12 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       languageName(lang).isEmpty ? lang : languageName(lang);
 
   Future<void> _applyOnline(
-      OnlineSubtitle chosen, ScaffoldMessengerState messenger) async {
+      OnlineSubtitle chosen, ScaffoldMessengerState messenger,
+      {bool automatic = false}) async {
     final storage = context.read<StorageService>();
     try {
-      final text = await AddonService.download(chosen);
+      final text =
+          await AddonService.download(chosen, automatic: automatic);
       await SubtitleTracks.useExternal(widget.controller, text);
       SubtitleTracks.externalLabel[_playerId] = _langLabel(chosen.lang);
       await storage.addOnlineSubtitleLang(chosen.lang);
@@ -2908,7 +2910,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
         duration: const Duration(seconds: 2),
         content: Text(tr('Looking for {language} subtitles…',
             {'language': _langLabel(lang)}))));
-    final results = await _addons.search(channel);
+    final results = await _addons.search(channel, sureOnly: true);
     if (!mounted) return;
     final match = results.where((s) => s.lang == lang).firstOrNull;
     if (match == null) {
@@ -2917,7 +2919,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
               {'language': _langLabel(lang)}))));
       return _searchOnline();
     }
-    await _applyOnline(match, messenger);
+    await _applyOnline(match, messenger, automatic: true);
   }
 
   @override
