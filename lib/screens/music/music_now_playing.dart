@@ -19,6 +19,7 @@ import '../../services/music/music_look.dart';
 import '../../services/music/music_lyrics.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
+import '../../utils/refined_finish.dart';
 import '../../widgets/top_notice_overlay.dart';
 import 'music_menus.dart';
 import 'music_page_screen.dart';
@@ -585,19 +586,21 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
           Text(song.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 30,
                   height: 1.15,
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  shadows: [Shadow(blurRadius: 12, color: Colors.black54)])),
+                  shadows: GlassBlur.shadows(
+                      const [Shadow(blurRadius: 12, color: Colors.black54)]))),
           Text(song.artistLine,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 18,
                   color: Colors.white70,
-                  shadows: [Shadow(blurRadius: 10, color: Colors.black54)])),
+                  shadows: GlassBlur.shadows(
+                      const [Shadow(blurRadius: 10, color: Colors.black54)]))),
         ],
       );
 
