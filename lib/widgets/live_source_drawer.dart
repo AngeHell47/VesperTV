@@ -8,8 +8,9 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../services/held_key_swallow.dart';
 import '../services/channel_copy_fallback.dart';
+import '../services/same_show.dart';
 import '../utils/refined_finish.dart';
-import 'gold_tag.dart';
+import 'player_panel_parts.dart';
 import 'tv_text_field_gate.dart';
 
 /// [showLiveSourceDrawer]'s answer for the "Add another source" row.
@@ -49,13 +50,28 @@ String? liveSourceQuality(Channel c) =>
 /// the other playlists. Returns the picked row's index, [liveSourceAdd]
 /// for the "Add another source" row ([canAdd]), null = closed.
 /// Same look and keys as Media Hub's source drawer.
+///
+/// [sameShow] adds a second tab, **Also on** (owner, 2026-12-12): the
+/// other channels showing what this one shows now ([SameShow.find]), looked
+/// up when the tab opens. Right on Sources opens it, Left goes back (Left
+/// on Sources closes, as before); a tap on a tab on touch. OK on one closes
+/// the drawer (the answer is null) and hands it to [onSameShow].
+///
+/// The left panel's look (owner on 1283: "use the same kind of menu texture
+/// as our left drawer. Especially on phone"): [PlayerPanel]'s width,
+/// see-through surface, underlined tabs, plain rows with the gold box and
+/// the keys line at the bottom.
 Future<int?> showLiveSourceDrawer(BuildContext context,
-        {required List<LiveSourceEntry> entries, bool canAdd = false}) =>
+        {required List<LiveSourceEntry> entries,
+        bool canAdd = false,
+        Future<SameShowResult> Function()? sameShow,
+        void Function(Channel channel)? onSameShow}) =>
     showGeneralDialog<int>(
       context: context,
       barrierDismissible: true,
       barrierLabel: tr('Close'),
-      barrierColor: Colors.black38,
+      // See-through over the video, as the left panel.
+      barrierColor: Colors.transparent,
       transitionDuration: const Duration(milliseconds: 220),
       transitionBuilder: (_, animation, __, child) => SlideTransition(
         position: Tween(begin: const Offset(1, 0), end: Offset.zero)
@@ -65,19 +81,27 @@ Future<int?> showLiveSourceDrawer(BuildContext context,
       pageBuilder: (_, __, ___) => Align(
         alignment: Alignment.centerRight,
         child: SizedBox(
-          width: MediaQuery.sizeOf(context).width >= 800
-              ? math.min(360, MediaQuery.sizeOf(context).width * 0.34)
-              : math.min(500, MediaQuery.sizeOf(context).width * 0.9),
+          width: PlayerPanel.widthOn(context),
           height: double.infinity,
-          child: _LiveSourceDrawer(entries: entries, canAdd: canAdd),
+          child: _LiveSourceDrawer(
+              entries: entries,
+              canAdd: canAdd,
+              sameShow: sameShow,
+              onSameShow: onSameShow),
         ),
       ),
     );
 
 class _LiveSourceDrawer extends StatefulWidget {
-  const _LiveSourceDrawer({required this.entries, required this.canAdd});
+  const _LiveSourceDrawer(
+      {required this.entries,
+      required this.canAdd,
+      this.sameShow,
+      this.onSameShow});
   final List<LiveSourceEntry> entries;
   final bool canAdd;
+  final Future<SameShowResult> Function()? sameShow;
+  final void Function(Channel channel)? onSameShow;
 
   int get rows => entries.length + (canAdd ? 1 : 0);
 
@@ -88,65 +112,70 @@ class _LiveSourceDrawer extends StatefulWidget {
 class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
   /// "Add another source": saved as a playlist editor fallback of the
   /// channel (owner, 2026-11-16: no trip to the editor).
-  Widget _addRow(bool focused) {
-    final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: () => _select(widget.entries.length),
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: EdgeInsets.all(_compact ? 8 : 12),
-        decoration: RefinedFinish.decorate(
-            context,
-            BoxDecoration(
-              color: focused
-                  ? scheme.primary.withValues(alpha: 0.2)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                  color: focused ? scheme.primary : Colors.white24,
-                  width: focused ? 2 : 1),
-            ),
-            focused: focused),
+  Widget _addRow(bool focused) => PlayerPanelRow(
+        selected: focused,
+        onTap: () => _select(widget.entries.length),
         child: Row(children: [
-          Icon(Icons.add, color: focused ? scheme.primary : Colors.white70),
-          const SizedBox(width: 10),
+          const SizedBox(
+              width: 36, child: Icon(Icons.add, color: Colors.white70)),
+          const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(tr('Add another source'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: _compact ? 14 : 16,
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                // Two lines at the theme's 1.43 left the focused row 1-2 px
-                // short.
-                Text(tr('Any channel, any playlist: tried first if this one fails'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: _compact ? 11 : 12,
-                        height: 1.2)),
-              ],
-            ),
+            child: PlayerPanelLines(tr('Add another source'),
+                tr('Any channel, any playlist: tried first if this one fails')),
           ),
         ]),
-      ),
-    );
-  }
+      );
 
   final _focus = FocusNode(debugLabel: 'live-source-drawer');
   final _scroll = ScrollController();
   late int _index = math.max(0, widget.entries.indexWhere((e) => e.current));
   bool _closing = false;
 
-  bool get _compact => MediaQuery.sizeOf(context).width >= 800;
+  /// The Also on tab is on screen.
+  bool _same = false;
+  Future<SameShowResult>? _sameAsked;
+  SameShowResult? _sameFound;
+  int _sameIndex = 0;
+
+  /// Also on rows shown: [SameShow.max] more with each Load more.
+  int _sameShown = SameShow.max;
+
+  int get _sameRows {
+    final found = _sameFound?.entries.length ?? 0;
+    final shown = math.min(found, _sameShown);
+    return shown + (found > shown ? 1 : 0);
+  }
+
+  void _openSame(bool on) {
+    if (on == _same || (on && widget.sameShow == null)) return;
+    setState(() => _same = on);
+    if (on && _sameAsked == null) {
+      // Asked once, when the tab first opens (never on a zap).
+      final asked = _sameAsked = widget.sameShow!();
+      unawaited(asked.then((found) {
+        if (mounted) setState(() => _sameFound = found);
+      }, onError: (Object _) {
+        if (mounted) setState(() => _sameFound = SameShowResult.none);
+      }));
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+  }
+
+  void _pickSame(int index) {
+    final found = _sameFound?.entries ?? const <SameShowEntry>[];
+    final shown = math.min(found.length, _sameShown);
+    if (index == shown && found.length > shown) {
+      setState(() => _sameShown += SameShow.max);
+      return;
+    }
+    if (index >= shown) return;
+    final channel = found[index].channel;
+    _dismiss();
+    widget.onSameShow?.call(channel);
+  }
+
   double get _rowHeight =>
-      (_compact ? 84 : 104) *
+      PlayerPanel.rowHeight *
       math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
 
   @override
@@ -175,7 +204,7 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
   void _reveal() {
     if (!mounted || !_scroll.hasClients) return;
     final position = _scroll.position;
-    final top = _index * _rowHeight;
+    final top = (_same ? _sameIndex : _index) * _rowHeight;
     final bottom = top + _rowHeight;
     final target = top < position.pixels
         ? top
@@ -197,7 +226,37 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.handled;
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowLeft ||
+    // The tabs: Right = Also on, Left there = back to Sources.
+    if (widget.sameShow != null && event is KeyDownEvent) {
+      if (!_same && key == LogicalKeyboardKey.arrowRight) {
+        _openSame(true);
+        return KeyEventResult.handled;
+      }
+      if (_same && key == LogicalKeyboardKey.arrowLeft) {
+        _openSame(false);
+        return KeyEventResult.handled;
+      }
+    }
+    if (_same &&
+        (key == LogicalKeyboardKey.arrowDown ||
+            key == LogicalKeyboardKey.arrowUp)) {
+      if (_sameRows > 0) {
+        setState(() => _sameIndex =
+            (_sameIndex + (key == LogicalKeyboardKey.arrowDown ? 1 : -1))
+                .clamp(0, _sameRows - 1));
+        _reveal();
+      }
+      return KeyEventResult.handled;
+    }
+    if (_same &&
+        event is KeyDownEvent &&
+        (key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
+      _pickSame(_sameIndex);
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.arrowLeft && !_same) ||
         key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.goBack) {
       if (event is KeyDownEvent) {
@@ -228,122 +287,147 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final entries = widget.entries;
+    final tabs = widget.sameShow != null;
     return Material(
       key: const ValueKey('live-source-drawer'),
-      color: RefinedFinish.surface(context, const Color(0xF011131A)),
+      color: PlayerPanel.surface(context),
       child: SafeArea(
+        left: false,
         child: Focus(
           focusNode: _focus,
           onKeyEvent: _onKey,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
-              child: Row(children: [
-                Expanded(
-                  child: Text(tr('Stream sources'),
-                      style: TextStyle(
-                          fontSize: _compact ? 18 : 22,
-                          fontWeight: FontWeight.bold)),
-                ),
-                ExcludeFocus(
-                  child: IconButton(
-                      tooltip: tr('Close'),
-                      onPressed: _dismiss,
-                      icon: const Icon(Icons.close)),
-                ),
-              ]),
+            PlayerPanelTabs(
+              key: const ValueKey('live-source-tabs'),
+              labels: [
+                tabs ? tr('Sources') : tr('Stream sources'),
+                if (tabs) tr('Also on'),
+              ],
+              selected: _same ? 1 : 0,
+              onTap: (i) => _openSame(i == 1),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              child: Text(tr('Up/Down: browse · OK: switch · Back: close'),
-                  style: TextStyle(
-                      color: Colors.white70, fontSize: _compact ? 10 : 12)),
-            ),
-            if (entries.length < 2)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                child: Text(tr('No other source for this channel.'),
-                    style: const TextStyle(color: Colors.white70)),
-              ),
-            Expanded(
-              child: ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemExtent: _rowHeight,
-                  itemCount: widget.rows,
-                  itemBuilder: (_, i) {
-                    if (i == entries.length) return _addRow(i == _index);
-                    final e = entries[i];
-                    final focused = i == _index;
-                    final quality = e.quality ?? liveSourceQuality(e.channel);
-                    return GestureDetector(
-                      onTap: () => _select(i),
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 5),
-                        padding: EdgeInsets.all(_compact ? 8 : 12),
-                        decoration: RefinedFinish.decorate(
-                            context,
-                            BoxDecoration(
-                              color: focused
-                                  ? scheme.primary.withValues(alpha: 0.2)
-                                  : Colors.white.withValues(alpha: 0.04),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                  color: focused
-                                      ? scheme.primary
-                                      : e.current
-                                          ? Colors.amber
-                                          : Colors.white24,
-                                  width: focused
-                                      ? 2
-                                      : e.current
-                                          ? 1.2
-                                          : 1),
-                            ),
-                            focused: focused),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(children: [
-                              Expanded(
-                                child: Text(e.channel.sourceName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: _compact ? 14 : 16,
-                                        fontWeight: FontWeight.bold)),
-                              ),
-                              if (e.current)
-                                GoldTag(
-                                    label: tr('Current stream'),
-                                    compact: true,
-                                    margin: const EdgeInsets.only(left: 6)),
-                            ]),
-                            SizedBox(height: _compact ? 4 : 6),
-                            Text(
-                              [
-                                if (e.playlist.isNotEmpty) e.playlist,
-                                if (quality != null) quality,
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: _compact ? 12 : 13),
-                            ),
+            if (_same)
+              Expanded(child: _sameList())
+            else ...[
+              if (entries.length < 2)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                  child: Text(tr('No other source for this channel.'),
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 14)),
+                ),
+              Expanded(
+                child: ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    itemExtent: _rowHeight,
+                    itemCount: widget.rows,
+                    itemBuilder: (_, i) {
+                      if (i == entries.length) return _addRow(i == _index);
+                      final e = entries[i];
+                      final quality = e.quality ?? liveSourceQuality(e.channel);
+                      return PlayerPanelRow(
+                        selected: i == _index,
+                        onTap: () => _select(i),
+                        child: Row(children: [
+                          PlayerPanelLogo(e.channel),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: PlayerPanelLines(
+                                e.channel.sourceName,
+                                [
+                                  if (e.playlist.isNotEmpty) e.playlist,
+                                  if (quality != null) quality,
+                                ].join(' · ')),
+                          ),
+                          if (e.current) ...[
+                            const SizedBox(width: 6),
+                            PlayerPanelTag(tr('Current stream')),
                           ],
-                        ),
-                      ),
-                    );
-                  }),
-            ),
+                        ]),
+                      );
+                    }),
+              ),
+            ],
+            PlayerPanelHint(_same
+                ? tr('Up/Down: browse · OK: watch · Left: sources')
+                : tr('Up/Down: browse · OK: switch · Back: close')),
           ]),
         ),
       ),
+    );
+  }
+
+  Widget _sameList() {
+    final found = _sameFound;
+    if (found == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (found.entries.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+        child: Text(tr('No other channel shows this now.'),
+            style: const TextStyle(color: Colors.white70, fontSize: 14)),
+      );
+    }
+    final shown = math.min(found.entries.length, _sameShown);
+    final now = DateTime.now();
+    return ListView.builder(
+      key: const ValueKey('live-source-same-show'),
+      controller: _scroll,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      itemExtent: _rowHeight,
+      itemCount: _sameRows,
+      itemBuilder: (_, i) {
+        final focused = i == _sameIndex;
+        if (i == shown) {
+          return PlayerPanelRow(
+            selected: focused,
+            onTap: () => _pickSame(i),
+            child: Center(
+              child: Text(
+                  tr('Load more ({n} more)',
+                      {'n': '${found.entries.length - shown}'}),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600)),
+            ),
+          );
+        }
+        final e = found.entries[i];
+        final left = e.programme?.stop.difference(now);
+        final quality = e.quality ?? liveSourceQuality(e.channel);
+        return PlayerPanelRow(
+          selected: focused,
+          onTap: () => _pickSame(i),
+          child: Row(children: [
+            PlayerPanelLogo(e.channel),
+            const SizedBox(width: 12),
+            Expanded(
+              child: PlayerPanelLines(
+                  e.channel.name,
+                  [
+                    if (left != null && left > Duration.zero)
+                      tr('{minutes} min left',
+                          {'minutes': '${(left.inSeconds / 60).ceil()}'}),
+                    if (e.playlist.isNotEmpty) e.playlist,
+                    if (quality != null) quality,
+                  ].join(' · ')),
+            ),
+            if (e.real4k) ...[
+              const SizedBox(width: 6),
+              const PlayerPanelTag('4K'),
+            ],
+            if (e.sameEpisode) ...[
+              const SizedBox(width: 6),
+              PlayerPanelTag(tr('Same episode')),
+            ],
+          ]),
+        );
+      },
     );
   }
 }

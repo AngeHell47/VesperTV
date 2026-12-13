@@ -6074,6 +6074,17 @@ const Map<String, String> kEl = {
   "Artists: {n}":
       "Καλλιτέχνες: {n}",
   "{range} (shown as SDR)": "{range} (εμφανίζεται ως SDR)",
+  // Stream sources: Same show (2026-12-12).
+  "Also on":
+      "Επίσης σε",
+  "Up/Down: browse · OK: watch · Left: sources":
+      "Πάνω/Κάτω: περιήγηση · OK: παρακολούθηση · Αριστερά: πηγές",
+  "No other channel shows this now.":
+      "Κανένα άλλο κανάλι δεν το δείχνει τώρα.",
+  "Load more ({n} more)":
+      "Περισσότερα ({n} ακόμη)",
+  "Same episode":
+      "Ίδιο επεισόδιο",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

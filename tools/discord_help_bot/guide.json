@@ -752,6 +752,14 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "35d5a0e4451c19b1",
+    "category": "Full screen",
+    "title": "The same show on other channels",
+    "answer": "The Sources drawer has two tabs: Sources (this channel's own copies, as before) and Also on . → on Sources opens Also on, ← goes back ( ← on Sources still closes the drawer); on a phone, tap the tab. Also on lists the other channels showing what this one shows now, as the TV guide names it: the same title, whatever a channel adds to it (New, Live, the season and episode, the episode's name), with Same episode when both name the same one. During a game Sports Trak knows, it lists the game's channels, as the side panel's This game does. Both tabs look like the player's left drawer: see-through over the picture, the tabs underlined, the row picked in a gold box. Each row: the channel, its playlist (with 2 or more), the minutes left, its quality when known. OK switches to that channel. This channel's own copies stay in Sources; hidden, locked and Kids-blocked channels never show; guide fillers (No information, To Be Announced, Paid Programming, News) never match. 60 rows, then Load more.",
+    "controls": "Options row > Sources > → Also on LIVE",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "bff8c6e4dc1ce808",
     "category": "Full screen",
     "title": "Dispatcharr",

@@ -6098,6 +6098,17 @@ const Map<String, String> kEs = {
   "Artists: {n}":
       "Artistas: {n}",
   "{range} (shown as SDR)": "{range} (mostrado en SDR)",
+  // Stream sources: Same show (2026-12-12).
+  "Also on":
+      "También en",
+  "Up/Down: browse · OK: watch · Left: sources":
+      "Arriba/Abajo: explorar · OK: ver · Izquierda: fuentes",
+  "No other channel shows this now.":
+      "Ningún otro canal lo emite ahora.",
+  "Load more ({n} more)":
+      "Cargar más ({n} más)",
+  "Same episode":
+      "Mismo episodio",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

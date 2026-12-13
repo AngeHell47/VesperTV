@@ -1,7 +1,6 @@
 import '../utils/refined_finish.dart';
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +25,7 @@ import '../screens/sports_screen.dart' show pickChannelForGame;
 import 'hidden_channel_tag.dart';
 import 'hold_to_activate.dart';
 import 'sports_widgets.dart';
+import 'player_panel_parts.dart';
 
 /// Left on the remote in the fullscreen live player: a see-through panel
 /// over the left of the picture with up to five tabs — This game (the
@@ -66,7 +66,7 @@ class PlayerSidePanel extends StatefulWidget {
   /// game, and it isn't the tab a later Left reopens on.
   final bool startOnFavourites;
 
-  static const double width = 400;
+  static const double width = PlayerPanel.width;
 
   @override
   State<PlayerSidePanel> createState() => _PlayerSidePanelState();
@@ -646,55 +646,18 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       focusNode: _focus,
       onKeyEvent: _onKey,
       child: Material(
-        color: RefinedFinish.surface(
-            context, Colors.black.withValues(alpha: 0.62)),
+        color: PlayerPanel.surface(context),
         child: SafeArea(
           right: false,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-                child: Row(
-                  children: [
-                    for (final t in _tabs)
-                      Expanded(
-                        child: InkWell(
-                          canRequestFocus: false,
-                          onTap: () => _switchTab(t),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 8, horizontal: 2),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(
-                                  color: t == shown ? accent : Colors.white24,
-                                  width: t == shown ? 3 : 1,
-                                ),
-                              ),
-                            ),
-                            // Up to five tabs share the width three had
-                            // (the stats open to the panel's right): a long
-                            // label shrinks instead of being cut.
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _label(t),
-                                maxLines: 1,
-                                style: TextStyle(
-                                  color: t == shown ? accent : Colors.white70,
-                                  fontSize: 14,
-                                  fontWeight: t == shown
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+              // Up to five tabs share the width three had (the stats open to
+              // the panel's right): a long label shrinks instead of being cut.
+              PlayerPanelTabs(
+                labels: [for (final t in _tabs) _label(t)],
+                selected: _tabs.indexOf(shown),
+                onTap: (i) => _switchTab(_tabs[i]),
               ),
               Expanded(child: _buildList(accent, epg)),
               if (_message != null)
@@ -704,16 +667,10 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
                       style: const TextStyle(
                           color: Colors.orangeAccent, fontSize: 13)),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Text(
-                  _channelTab
-                      ? tr('◀ ▶ tabs  ·  OK to watch  ·  Back to close')
-                      : tr(
-                          '◀ ▶ tabs  ·  OK to watch  ·  Hold OK for stats  ·  Back to close'),
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
-                ),
-              ),
+              PlayerPanelHint(_channelTab
+                  ? tr('◀ ▶ tabs  ·  OK to watch  ·  Back to close')
+                  : tr(
+                      '◀ ▶ tabs  ·  OK to watch  ·  Hold OK for stats  ·  Back to close')),
             ],
           ),
         ),
@@ -730,19 +687,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         ),
       );
 
-  Widget _channelLogo(Channel c) => SizedBox(
-        width: 36,
-        height: 36,
-        child: (c.logoUrl != null && c.logoUrl!.isNotEmpty)
-            ? CachedNetworkImage(
-                imageUrl: c.logoUrl!,
-                fit: BoxFit.contain,
-                // A small logo: decoded small, not at the file's size (CLAUDE.md §10 (6)).
-                memCacheWidth: 160,
-                errorWidget: (_, __, ___) =>
-                    const Icon(Icons.tv, color: Colors.white54))
-            : const Icon(Icons.tv, color: Colors.white54),
-      );
+  Widget _channelLogo(Channel c) => PlayerPanelLogo(c);
 
   Widget _buildList(Color accent, EpgService epg) {
     final tab = _shown;
@@ -881,16 +826,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         ],
       );
 
-  Widget _watchingTag(Color accent) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          border: Border.all(color: accent),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(tr('Watching').toUpperCase(),
-            style: TextStyle(
-                color: accent, fontSize: 10, fontWeight: FontWeight.w800)),
-      );
+  Widget _watchingTag(Color accent) => PlayerPanelTag(tr('Watching'));
 
   Widget _list(int count, Color accent, Widget Function(int i) row) =>
       ListView.builder(
@@ -901,33 +837,19 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
         itemBuilder: (context, i) {
           final tab = _shown;
           final selected = i == _index[tab];
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: InkWell(
-              canRequestFocus: false,
-              onTap: () {
-                _select(tab, i);
-                unawaited(_activate());
-              },
-              onLongPress: _channelTab
-                  ? null
-                  : () {
-                      _select(tab, i);
-                      unawaited(_openStats());
-                    },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? Color.lerp(Colors.black, accent, 0.25)
-                      : Colors.transparent,
-                  border: Border.all(
-                      color: selected ? accent : Colors.transparent, width: 2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: row(i),
-              ),
-            ),
+          return PlayerPanelRow(
+            selected: selected,
+            onTap: () {
+              _select(tab, i);
+              unawaited(_activate());
+            },
+            onLongPress: _channelTab
+                ? null
+                : () {
+                    _select(tab, i);
+                    unawaited(_openStats());
+                  },
+            child: row(i),
           );
         },
       );
@@ -935,25 +857,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   /// [topSpans]: styled pieces of the first line (a game's coloured
   /// scores) in place of plain [top].
   Widget _twoLines(String top, String bottom, {List<InlineSpan>? topSpans}) =>
-      Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-              TextSpan(text: topSpans == null ? top : null, children: topSpans),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600)),
-          if (bottom.isNotEmpty)
-            Text(bottom,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white60, fontSize: 12)),
-        ],
-      );
+      PlayerPanelLines(top, bottom, topSpans: topSpans);
 
   /// [withChannel]: the second line names the game's best channel (not in
   /// This game's header, its sources are listed under it).
