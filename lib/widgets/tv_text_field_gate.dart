@@ -61,10 +61,16 @@ class TvTextFieldGate extends StatefulWidget {
     super.key,
     required this.focusNode,
     required this.builder,
+    this.onTypingEnded,
   });
 
   final FocusNode focusNode;
   final Widget Function(BuildContext context, bool readOnly) builder;
+
+  /// TV: the keyboard closed (its action key, Back, or Down after a Back it
+  /// never told the app about) with the remote still on the field, for a
+  /// page that moves on to its results. Not when focus went elsewhere.
+  final VoidCallback? onTypingEnded;
 
   static final _editors = <FocusNode, _TvTextFieldGateState>{};
 
@@ -296,7 +302,11 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     _log('typing ended: ${direction.name}');
     _keyboardShown = false;
     _rehide?.cancel();
+    final toResults = widget.onTypingEnded != null;
+    // Another arrow moves on by itself; Down is the page's to answer.
+    _endedByArrow = direction != TraversalDirection.down;
     setState(() => _typing = false);
+    if (toResults && !_endedByArrow) return;
     _move(direction);
   }
 
@@ -604,9 +614,26 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
         }
       });
 
+  /// Whether the last build was typing, for [TvTextFieldGate.onTypingEnded].
+  bool _wasTyping = false;
+  bool _endedByArrow = false;
+
+  void _tellTypingEnded() {
+    final byArrow = _endedByArrow;
+    _endedByArrow = false;
+    if (byArrow || widget.onTypingEnded == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_typing && _canRecover && widget.focusNode.hasPrimaryFocus) {
+        widget.onTypingEnded?.call();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     // Every way typing ends comes through here (a setState).
+    if (_wasTyping && !_typing) _tellTypingEnded();
+    _wasTyping = _typing;
     if (!_typing && _own != null) _ownGone();
     if (!_typing) _ownDirect = false;
     if (!context.read<AppPreferences>().isTelevision) {

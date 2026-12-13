@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +25,7 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
+import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -59,7 +62,27 @@ final _show = XtreamSeries(
     seriesId: 7, playlistId: 'p', name: 'Action show', categoryId: '3');
 
 class _Playlist extends PlaylistManager {
-  _Playlist(StorageService storage) : super(storage, CatalogDatabase());
+  _Playlist(StorageService storage, {this.moreGroups = 0})
+      : super(storage, CatalogDatabase());
+
+  /// The catalog's search, answering when the test says so (null = the M3U
+  /// list, at once).
+  static Completer<List<Object>> Function()? search;
+
+  @override
+  bool get hasCatalogDb => search != null;
+  @override
+  Future<List<Channel>> searchVisibleVod(String query, List<String> playlistIds,
+          {int limit = 200}) async =>
+      (await search!().future).cast();
+  @override
+  Future<List<XtreamSeries>> searchVisibleSeries(
+          String query, List<String> playlistIds,
+          {int limit = 200}) async =>
+      (await search!().future).cast();
+
+  /// Movie categories after Action: a column long enough to scroll.
+  final int moreGroups;
 
   @override
   List<Channel> get channels => [_live];
@@ -69,7 +92,9 @@ class _Playlist extends PlaylistManager {
       ];
   @override
   List<M3uGroup> get vodGroups => [
-        M3uGroup(title: 'Action', playlistId: 'p', channels: [_movie])
+        M3uGroup(title: 'Action', playlistId: 'p', channels: [_movie]),
+        for (var i = 1; i <= moreGroups; i++)
+          M3uGroup(title: 'G$i', playlistId: 'p', channels: [_movie]),
       ];
   @override
   List<M3uGroup> get seriesGroups =>
@@ -109,6 +134,17 @@ class _Platform extends VideoPlayerPlatform {
   Future<void> dispose(int id) async {}
 }
 
+/// The middle of the group row labelled [label] (the whole row, not its
+/// text).
+double _rowCentre(WidgetTester tester, String label) => tester
+    .getRect(find
+        .ancestor(
+            of: find.text(label),
+            matching: find.byType(CompositedTransformTarget))
+        .first)
+    .center
+    .dy;
+
 void main() {
   setUp(() {
     final previous = VideoPlayerPlatform.instance;
@@ -125,7 +161,11 @@ void main() {
 
   group('the magnifier over the groups (TV home)', () {
     Future<void> pumpHome(WidgetTester tester,
-        {required bool pill, Size size = const Size(1280, 720)}) async {
+        {required bool pill,
+        Size size = const Size(1280, 720),
+        String uiSize = 'normal',
+        bool whatsNew = true,
+        int moreGroups = 0}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -139,7 +179,9 @@ void main() {
       prefs.guideViewMode = 'list';
       prefs.guideFullVideo = false;
       prefs.setMainTabs(pill ? 'pill' : 'column');
-      final playlist = _Playlist(storage);
+      prefs.setUiSize(uiSize);
+      prefs.hideWhatsNew = !whatsNew;
+      final playlist = _Playlist(storage, moreGroups: moreGroups);
       final playback = PlaybackService(storage, playlist);
       final epg = EpgService(storage);
       final viewers = ViewerProfileService(storage, playlist, playback);
@@ -181,8 +223,18 @@ void main() {
       return FocusScope.of(primary.context!).debugLabel ?? '';
     }
 
-    /// On the Movies tab, the remote on its first group (What's New).
-    Future<void> onMovies(WidgetTester tester) async {
+    bool onRow(WidgetTester tester, String label) =>
+        Focus.of(tester.element(find.text(label))).hasFocus;
+
+    Future<void> onGroup(WidgetTester tester, String label) async {
+      Focus.of(tester.element(find.text(label))).requestFocus();
+      await tester.pumpAndSettle();
+    }
+
+    /// On the Movies tab, the remote on its first group (What's New, else
+    /// Favourites).
+    Future<void> onMovies(WidgetTester tester,
+        {String first = "What's New"}) async {
       // As a viewer picks it: the pill's On Demand > Movies, or the column's
       // Movies.
       if (find.text('On Demand').evaluate().isNotEmpty) {
@@ -191,33 +243,118 @@ void main() {
       }
       await tester.tap(find.text('Movies').last);
       await tester.pumpAndSettle();
-      Focus.of(tester.element(find.text("What's New"))).requestFocus();
+      Focus.of(tester.element(find.text(first))).requestFocus();
       await tester.pumpAndSettle();
     }
 
+    // Owner, 2026-12-13, with a photo: "it takes a Up arrow to reach ... I
+    // would like it up with the first group ... and have a right arrow get
+    // into it. Only if you're on that first group. Down from the search
+    // (without a OK) moves into the current window".
     for (final pill in [true, false]) {
+      final layout = pill ? 'top pill' : 'left column';
       testWidgets(
-          '${pill ? 'top pill' : 'left column'}: Up from the first group = '
-          'the magnifier, Down back, Up again ${pill ? '= the pill' : 'stays'}',
-          (tester) async {
+          '$layout: Right on the first group = the magnifier; Left / Back = '
+          'the group again', (tester) async {
         await pumpHome(tester, pill: pill);
         await onMovies(tester);
         expect(find.byKey(const ValueKey('tv-tab-search')), findsOneWidget);
-        await key(tester, LogicalKeyboardKey.arrowUp);
+        await key(tester, LogicalKeyboardKey.arrowRight);
         expect(focused(), 'tv-tab-search');
-        await key(tester, LogicalKeyboardKey.arrowDown);
-        expect(
-            Focus.of(tester.element(find.text("What's New"))).hasFocus, isTrue);
-        await key(tester, LogicalKeyboardKey.arrowUp);
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+        expect(onRow(tester, "What's New"), isTrue);
+        await key(tester, LogicalKeyboardKey.arrowRight);
         expect(focused(), 'tv-tab-search');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(onRow(tester, "What's New"), isTrue);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+          '$layout: Down or Right on the magnifier = the current window, '
+          'where Right from a group lands', (tester) async {
+        await pumpHome(tester, pill: pill);
+        await onMovies(tester);
+        // Where Right from another group lands.
+        Focus.of(tester.element(find.text('Favourites'))).requestFocus();
+        await tester.pumpAndSettle();
+        await key(tester, LogicalKeyboardKey.arrowRight);
+        expect(scope(), 'tv-col2', reason: 'other groups: straight in');
+        expect(focused(), isNot('tv-tab-search'));
+        final window = FocusManager.instance.primaryFocus;
+        for (final k in [
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowRight
+        ]) {
+          // Back to the groups, up to the first one.
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(scope(), 'tv-col1');
+          await onGroup(tester, 'Favourites');
+          await key(tester, LogicalKeyboardKey.arrowUp);
+          expect(onRow(tester, "What's New"), isTrue);
+          await key(tester, LogicalKeyboardKey.arrowRight);
+          expect(focused(), 'tv-tab-search');
+          await key(tester, k);
+          expect(scope(), 'tv-col2', reason: k.keyLabel);
+          expect(FocusManager.instance.primaryFocus, window,
+              reason: k.keyLabel);
+        }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+          '$layout: Up from the first group or the magnifier never goes to '
+          'the magnifier${pill ? ', it goes to the pill' : ''}',
+          (tester) async {
+        await pumpHome(tester, pill: pill);
+        await onMovies(tester);
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        expect(focused(), isNot('tv-tab-search'));
+        if (pill) {
+          expect(scope(), 'tv-tabs', reason: 'the top pill');
+        }
+        final above = FocusManager.instance.primaryFocus;
+        await onGroup(tester, "What's New");
+        await key(tester, LogicalKeyboardKey.arrowRight);
         await key(tester, LogicalKeyboardKey.arrowUp);
         if (pill) {
-          expect(scope(), 'tv-tabs', reason: 'Up again = the top pill');
+          expect(scope(), 'tv-tabs');
+          expect(FocusManager.instance.primaryFocus, above);
         } else {
           expect(focused(), 'tv-tab-search', reason: 'nothing above');
         }
         expect(tester.takeException(), isNull);
       });
+
+      testWidgets(
+          '$layout, What\'s New off: the magnifier belongs to Favourites',
+          (tester) async {
+        await pumpHome(tester, pill: pill, whatsNew: false);
+        await onMovies(tester, first: 'Favourites');
+        final button =
+            tester.getRect(find.byKey(const ValueKey('tv-tab-search')));
+        expect(button.center.dy,
+            moreOrLessEquals(_rowCentre(tester, 'Favourites'), epsilon: 1));
+        await key(tester, LogicalKeyboardKey.arrowRight);
+        expect(focused(), 'tv-tab-search');
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+        expect(onRow(tester, 'Favourites'), isTrue);
+        expect(tester.takeException(), isNull);
+      });
+
+      for (final uiSize in ['normal', 'large', 'compact']) {
+        testWidgets('$layout, $uiSize: level with the first group row',
+            (tester) async {
+          await pumpHome(tester, pill: pill, uiSize: uiSize);
+          await onMovies(tester);
+          final button =
+              tester.getRect(find.byKey(const ValueKey('tv-tab-search')));
+          expect(button.center.dy,
+              moreOrLessEquals(_rowCentre(tester, "What's New"), epsilon: 1));
+        });
+      }
     }
 
     // Owner on 1284: "It's not very clean. Can it be floating", then on
@@ -268,7 +405,7 @@ void main() {
         'titles in place; Down / Up; Back ends it', (tester) async {
       await pumpHome(tester, pill: true);
       await onMovies(tester);
-      await key(tester, LogicalKeyboardKey.arrowUp);
+      await key(tester, LogicalKeyboardKey.arrowRight);
       await key(tester, LogicalKeyboardKey.select);
       // No page opened: the field sits in the section, focused, no keyboard
       // until OK (a TV).
@@ -288,6 +425,18 @@ void main() {
       expect(find.text('Action live'), findsNothing,
           reason: 'live channels out');
       expect(find.text('Action show'), findsNothing, reason: 'shows out');
+      // The magnifier with the search open: Down = the field.
+      TvTextFieldGate.stopEditing(FocusManager.instance.primaryFocus!);
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(scope(), 'tv-col1');
+      Focus.of(tester.element(find.text("What's New"))).requestFocus();
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focused(), 'tv-tab-search');
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(), 'tv-tab-search-field');
       // The keyboard closed: Down = the results, Up = the field.
       TvTextFieldGate.stopEditing(FocusManager.instance.primaryFocus!);
       await tester.pumpAndSettle();
@@ -305,6 +454,287 @@ void main() {
       expect(focused(), 'tv-tab-search');
       expect(tester.takeException(), isNull);
     });
+
+    // Owner on 1291: "Hitting Search on the keyboard brought the focus to the
+    // top pill instead of down in the results".
+    final titles = [
+      for (var i = 1; i <= 12; i++)
+        Channel(
+            id: 'p::xt_vod_${100 + i}',
+            rawId: 'xt_vod_${100 + i}',
+            playlistId: 'p',
+            name: 'Found $i',
+            group: 'Action',
+            onDemand: true,
+            url: 'http://host/movie/u/pw/${100 + i}.mkv')
+    ];
+    final shows = [
+      for (var i = 1; i <= 12; i++)
+        XtreamSeries(
+            seriesId: 100 + i,
+            playlistId: 'p',
+            name: 'Found $i',
+            categoryId: '3')
+    ];
+    String? onCard() => FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<PosterCard>()
+        ?.title;
+    Finder input() => find.descendant(
+        of: find.byKey(const ValueKey('tv-tab-search-field')),
+        matching: find.byType(TextField));
+
+    for (final pill in [true, false]) {
+      for (final movies in [true, false]) {
+        final where = '${pill ? 'top pill' : 'left column'}, '
+            '${movies ? 'Movies' : 'TV Shows'}';
+
+        /// The search open with the keyboard up and [text] typed; each ask's
+        /// answer in the list returned.
+        Future<List<Completer<List<Object>>>> typing(
+            WidgetTester tester, String text) async {
+          final asked = <Completer<List<Object>>>[];
+          _Playlist.search = () {
+            asked.add(Completer());
+            return asked.last;
+          };
+          addTearDown(() => _Playlist.search = null);
+          await pumpHome(tester, pill: pill);
+          if (pill) {
+            await tester.tap(find.text('On Demand'));
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(find
+              .text(movies
+                  ? 'Movies'
+                  : pill
+                      ? 'Series'
+                      : 'TV Shows')
+              .last);
+          await tester.pumpAndSettle();
+          Focus.of(tester.element(find.text("What's New"))).requestFocus();
+          await tester.pumpAndSettle();
+          await key(tester, LogicalKeyboardKey.arrowRight);
+          await key(tester, LogicalKeyboardKey.select);
+          await key(tester, LogicalKeyboardKey.select);
+          expect(TvTextFieldGate.isEditing(FocusManager.instance.primaryFocus),
+              isTrue);
+          await tester.enterText(input(), text);
+          return asked;
+        }
+
+        List<Object> found([int n = 12]) =>
+            (movies ? titles as List<Object> : shows).take(n).toList();
+
+        for (final action in [
+          TextInputAction.search,
+          TextInputAction.done,
+          TextInputAction.next
+        ]) {
+          testWidgets(
+              '$where: the keyboard\'s ${action.name} before the answer = the '
+              'field, then the first result', (tester) async {
+            final asked = await typing(tester, 'found');
+            await tester.testTextInput.receiveAction(action);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(focused(), 'tv-tab-search-field', reason: 'searching');
+            expect(asked, hasLength(1));
+            asked.single.complete(found());
+            await tester.pumpAndSettle();
+            expect(onCard(), 'Found 1');
+            // The wait for a pause doesn't ask again and take it away.
+            await tester.pump(const Duration(seconds: 3));
+            await tester.pumpAndSettle();
+            expect(asked, hasLength(1));
+            expect(onCard(), 'Found 1');
+            expect(tester.takeException(), isNull);
+          });
+        }
+
+        testWidgets(
+            '$where: Search with the results there; along the row and a second '
+            'search; nothing found stays', (tester) async {
+          final asked = await typing(tester, 'found');
+          await tester.pump(const Duration(milliseconds: 1600));
+          asked.single.complete(found());
+          await tester.pumpAndSettle();
+          expect(focused(), 'tv-tab-search-field');
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pumpAndSettle();
+          expect(onCard(), 'Found 1');
+
+          // Walked along the row, then the same words again: the first card
+          // is on screen.
+          for (var i = 0; i < 11; i++) {
+            await key(tester, LogicalKeyboardKey.arrowRight);
+          }
+          expect(onCard(), 'Found 12');
+          await key(tester, LogicalKeyboardKey.arrowUp);
+          expect(focused(), 'tv-tab-search-field');
+          await key(tester, LogicalKeyboardKey.select);
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pumpAndSettle();
+          expect(onCard(), 'Found 1');
+          expect(
+              tester
+                  .getRect(find.byWidgetPredicate(
+                      (w) => w is PosterCard && w.title == 'Found 1'))
+                  .left,
+              greaterThanOrEqualTo(0));
+          expect(asked, hasLength(1));
+
+          // Other words.
+          await key(tester, LogicalKeyboardKey.arrowUp);
+          await key(tester, LogicalKeyboardKey.select);
+          await tester.enterText(input(), 'other');
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pump(const Duration(milliseconds: 100));
+          asked.last.complete(found().reversed.take(3).toList());
+          await tester.pumpAndSettle();
+          expect(onCard(), 'Found 12');
+
+          // Nothing found: the field keeps the remote, and stays usable.
+          await key(tester, LogicalKeyboardKey.arrowUp);
+          await key(tester, LogicalKeyboardKey.select);
+          await tester.enterText(input(), 'nothing');
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pump(const Duration(milliseconds: 100));
+          asked.last.complete([]);
+          await tester.pumpAndSettle();
+          expect(focused(), 'tv-tab-search-field');
+          await key(tester, LogicalKeyboardKey.arrowDown);
+          expect(focused(), 'tv-tab-search-field');
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets(
+            '$where: the viewer moved to the groups while it searched: left '
+            'alone', (tester) async {
+          final asked = await typing(tester, 'found');
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pump(const Duration(milliseconds: 100));
+          await key(tester, LogicalKeyboardKey.arrowLeft);
+          expect(scope(), 'tv-col1');
+          asked.single.complete(found());
+          await tester.pumpAndSettle();
+          expect(scope(), 'tv-col1');
+        });
+      }
+    }
+
+    for (final own in [false, true]) {
+      testWidgets(
+          "${own ? "VesperTV's keyboard" : 'the TV keyboard'} closed by Back = "
+          'the first result', (tester) async {
+        await pumpHome(tester, pill: true);
+        if (own) {
+          Provider.of<AppPreferences>(tester.element(find.byType(TvHomeScreen)),
+                  listen: false)
+              .setTvKeyboard(true);
+        }
+        await onMovies(tester);
+        await key(tester, LogicalKeyboardKey.arrowRight);
+        await key(tester, LogicalKeyboardKey.select);
+        Future<void> opened() async {
+          await key(tester, LogicalKeyboardKey.select);
+          expect(VesperKeyboard.isOpen, own);
+          if (!own) {
+            tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+            await tester.pumpAndSettle();
+          }
+        }
+
+        Future<void> back() async {
+          if (own) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          } else {
+            tester.view.resetViewInsets();
+          }
+          await tester.pumpAndSettle();
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> type(String text) async {
+          if (own) {
+            VesperKeyboard.current!.debugFocus('a');
+            await key(tester, LogicalKeyboardKey.select);
+          } else {
+            await tester.enterText(input(), text);
+          }
+        }
+
+        // Nothing typed: Back only closes the keyboard.
+        await opened();
+        await back();
+        expect(focused(), 'tv-tab-search-field');
+        // Back before the pause: searched now.
+        await opened();
+        await type('action');
+        await back();
+        expect(onCard(), 'Action movie');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets(
+        'Gboard closed on Back without telling the app: Down = the first '
+        'result, not the second row', (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => false;
+      addTearDown(() => TvTextFieldGate.debugKeyboardShown = null);
+      final many = [
+        ...titles,
+        for (var i = 13; i <= 20; i++)
+          Channel(
+              id: 'p::xt_vod_${100 + i}',
+              rawId: 'xt_vod_${100 + i}',
+              playlistId: 'p',
+              name: 'Found $i',
+              group: 'Action',
+              onDemand: true,
+              url: 'http://host/movie/u/pw/${100 + i}.mkv')
+      ];
+      _Playlist.search = () => Completer()..complete(many);
+      addTearDown(() => _Playlist.search = null);
+      await pumpHome(tester, pill: true);
+      await onMovies(tester);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.select);
+      await key(tester, LogicalKeyboardKey.select);
+      await tester.enterText(input(), 'found');
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(onCard(), 'Found 1');
+    });
+
+    for (final pill in [true, false]) {
+      testWidgets(
+          '${pill ? 'top pill' : 'left column'}: Back from the search with the '
+          'groups scrolled far down = a magnifier on screen', (tester) async {
+        await pumpHome(tester, pill: pill, moreGroups: 60);
+        await onMovies(tester);
+        await key(tester, LogicalKeyboardKey.arrowRight);
+        await key(tester, LogicalKeyboardKey.select);
+        expect(focused(), 'tv-tab-search-field');
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+        expect(scope(), 'tv-col1');
+        await onGroup(tester, "What's New");
+        for (var i = 0; i < 35; i++) {
+          await key(tester, LogicalKeyboardKey.arrowDown);
+        }
+        expect(find.text("What's New"), findsNothing,
+            reason: 'the first row has left the list');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(focused(), 'tv-tab-search');
+        expect(find.byKey(const ValueKey('tv-tab-search')).hitTestable(),
+            findsOneWidget);
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+        expect(onRow(tester, "What's New"), isTrue);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets(
         'TV Shows: its own titles; no match says so; a group picked '
@@ -352,10 +782,9 @@ void main() {
           'action');
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
-      // The remote: the keyboard closed, Down to the result, OK.
+      // The remote: the keyboard closed = the result, OK.
       TvTextFieldGate.stopEditing(FocusManager.instance.primaryFocus!);
       await tester.pumpAndSettle();
-      await key(tester, LogicalKeyboardKey.arrowDown);
       expect(
           FocusManager.instance.primaryFocus!.context!
               .findAncestorWidgetOfExactType<PosterCard>()

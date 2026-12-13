@@ -2,6 +2,7 @@ import '../utils/poster_look.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/tv_text_field_gate.dart';
+import '../widgets/vesper_keyboard.dart';
 import 'music/music_screen.dart';
 import '../services/held_key_swallow.dart';
 import '../services/music/music_catalog.dart';
@@ -539,6 +540,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         asked.requestFocus();
         return;
       }
+      // The section's search: its field, never the tabs (owner on 1291: the
+      // keyboard's Search key "brought the focus to the top pill"). Not on
+      // a touch screen, where a focused field brings its keyboard up.
+      if (_tabSearchOpen && _tabSearchRemote && _focusDepth == 2) {
+        if (_focusNodeBuilt(_tabSearchFieldNode)) {
+          debugPrint('TabSearch: nothing focused = the field');
+          _tabSearchFieldNode.requestFocus();
+          return;
+        }
+      }
       debugPrint('GuideFocus: recovery (nothing focused, depth $_focusDepth)');
       if (_focusDepth == 1 && _focusNodeBuilt(_firstGroupRowFocusNode)) {
         _firstGroupRowFocusNode.requestFocus();
@@ -591,6 +602,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   late final String _initialTab;
   bool _startupSportsCovered = false;
+
+  /// The groups column's first row (What's New, else Favourites): the
+  /// magnifier tab hangs on it ([_tabSearchTab]), centred on it at any
+  /// Interface size. The other link is the Favourites row's while it isn't
+  /// first.
+  final _firstGroupLink = LayerLink();
+  final _secondGroupLink = LayerLink();
 
   /// The groups column's own top row — whichever of Favourites/"All"/
   /// "What's New" renders first for the currently active tab (only one of
@@ -3638,6 +3656,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [_scrollToBrowseGroup], so this only needs to cover the plain "just
   /// move right" case.
   void _enterBrowseColumn() {
+    // The section's search replaces the slideshow and rows: its field.
+    if (_tabSearchOpen && _focusNodeBuilt(_tabSearchFieldNode)) {
+      _tabSearchFieldNode.requestFocus();
+      return;
+    }
     // The carousel replaces the poster rows entirely while it's up, so
     // none of the per-group first-poster nodes below exist to focus — its
     // Play button is the deliberate landing spot instead (see
@@ -4075,6 +4098,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     if (_selection.value != null) {
       _endSelection();
+      return;
+    }
+    // The magnifier: Back = the first group, beside it (phones keep theirs).
+    if (!_compact && _tabSearchFocusNode.hasFocus) {
+      _focusFirstGroupRow();
       return;
     }
     // The section's search: the first Back ends it, the remote back on the
@@ -6266,6 +6294,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       if (_compact) _phonePage = 2;
     });
     final tv = context.read<AppPreferences>().isTelevision || isAppleTv;
+    _tabSearchLanding = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_tabSearchOpen) return;
       _tabSearchFieldNode.requestFocus();
@@ -6279,6 +6308,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (!_tabSearchOpen) return;
     _tabSearchWait.cancel();
     _tabSearchRun++;
+    _tabSearchLanding = false;
     _tabSearchText.clear();
     setState(() {
       _tabSearchOpen = false;
@@ -6288,6 +6318,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       if (refocus && _compact) _phonePage = 1;
     });
     if (!refocus) return;
+    // The magnifier hangs on the first row: a list scrolled far down has
+    // dropped that row, and the remote would sit on an unseen button.
+    if (!_compact) _scrollGroupsTo(0);
     // From the results the groups column is folded (no magnifier): its
     // first row first, which opens it, then the magnifier.
     void land(int tries) {
@@ -6307,8 +6340,117 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) => land(3));
   }
 
-  void _tabSearchTyped(String text) =>
-      _tabSearchWait.schedule(() => unawaited(_runTabSearch(text)));
+  void _tabSearchTyped(String text) {
+    _tabSearchLanding = false;
+    _tabSearchWait.schedule(() => unawaited(_runTabSearch(text)));
+  }
+
+  /// A remote or a computer's keyboard, not a touch screen.
+  bool get _tabSearchRemote =>
+      !_compact &&
+      (context.read<AppPreferences>().isTelevision ||
+          isAppleTv ||
+          isDesktopTarget);
+
+  /// The keyboard closed with the remote on the field: it goes to the first
+  /// result, as soon as there is one ([_landOnTabResults]).
+  bool _tabSearchLanding = false;
+
+  /// The keyboard's action key. Its own field keeps focus (no
+  /// `onEditingComplete` = Flutter drops it, and the focus recovery raced
+  /// the gate for it: the top pill could win).
+  void _tabSearchEntered() {
+    _tabSearchText.clearComposing();
+    if (!_tabSearchRemote) {
+      _tabSearchFieldNode.unfocus();
+      return;
+    }
+    if (context.read<AppPreferences>().isTelevision || isAppleTv) {
+      // The gate then says typing ended: [_tabSearchClosed].
+      TvTextFieldGate.stopEditing(_tabSearchFieldNode);
+    } else {
+      _tabSearchClosed();
+    }
+  }
+
+  void _tabSearchSubmitted(String text) {
+    // The same words, already answered or being asked.
+    if (text.trim() == _tabQuery) {
+      _tabSearchWait.cancel();
+      return;
+    }
+    unawaited(_runTabSearch(text));
+  }
+
+  /// The keyboard closed: on to the results. Words still waiting for a
+  /// pause are searched now.
+  void _tabSearchClosed() {
+    if (!mounted || !_tabSearchOpen || !_tabSearchRemote) return;
+    _tabSearchLanding = true;
+    if (_tabSearchText.text.trim() != _tabQuery) {
+      unawaited(_runTabSearch(_tabSearchText.text));
+    } else {
+      _landOnTabResults();
+    }
+  }
+
+  /// The first result takes the remote, unless the viewer moved on or types
+  /// again. Nothing found (or nothing asked) = it stays on the field;
+  /// still searching = [_runTabSearch] calls this when it's done.
+  void _landOnTabResults({int tries = 6, bool typing = false}) {
+    if (!_tabSearchLanding) return;
+    if (!mounted ||
+        !_tabSearchOpen ||
+        _tabQuery.isEmpty ||
+        (_tabResults?.isEmpty ?? false) ||
+        (!typing && TvTextFieldGate.isEditing(_tabSearchFieldNode))) {
+      _tabSearchLanding = false;
+      return;
+    }
+    if (_tabResults == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_tabSearchLanding) return;
+      final now = FocusManager.instance.primaryFocus;
+      if (_tabResults == null) return;
+      // VesperTV's keyboard leaves its route up a moment after Back.
+      final route = ModalRoute.of(context);
+      if (!(route == null ||
+              route.isCurrent ||
+              VesperKeyboard.guards(route)) ||
+          (now != null &&
+              now is! FocusScopeNode &&
+              !identical(now, _tabSearchFieldNode))) {
+        _tabSearchLanding = false;
+        return;
+      }
+      if (_focusFirstTabResult()) {
+        _tabSearchLanding = false;
+        debugPrint('TabSearch: keyboard closed = the first result');
+      } else if (tries > 0) {
+        _landOnTabResults(tries: tries - 1, typing: typing);
+      } else {
+        _tabSearchLanding = false;
+        debugPrint('TabSearch: first result not built, stays on the field');
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  /// The first result, its row brought back to its start when the viewer
+  /// had walked along it. False = not built (yet).
+  bool _focusFirstTabResult() {
+    final title = _tabResultsRowTitle(0);
+    final first = _firstPosterFocusNodeForGroup('', title);
+    // Also when the card is built: past the edge it would have the remote
+    // unseen.
+    final moved = _rowBackToStart(_keyForGroup('', title));
+    if (_focusNodeBuilt(first)) {
+      first.requestFocus();
+      return true;
+    }
+    if (!moved) _scrollBrowseToTop();
+    return false;
+  }
 
   /// The tab's titles for [text], as Search finds them: the catalog's
   /// search through the viewer's filters (`searchVisibleVod` /
@@ -6355,6 +6497,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     debugPrint('TabSearch: $tab "${q.length} letters" ${found.length} found');
     setState(() => _tabResults = found);
+    _landOnTabResults();
   }
 
   /// The magnifier floating over the groups column's top-right corner: the
@@ -6442,11 +6585,33 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     ]);
   }
 
-  /// Up in the Movies / TV Shows groups: from the first row, the
-  /// magnifier; else the row above, or the top pill.
+  /// Right in the Movies / TV Shows groups: from the first row, the
+  /// magnifier beside it (owner, 2026-12-13); from any other, the content.
+  void _groupsRight() {
+    final scrolled = _groupsScroll.hasClients &&
+        _groupsScroll.positions.length == 1 &&
+        _groupsScroll.offset > 8;
+    if (!_compact &&
+        _tabSearchHere &&
+        !scrolled &&
+        identical(
+            FocusManager.instance.primaryFocus, _firstGroupRowFocusNode) &&
+        _focusNodeBuilt(_tabSearchFocusNode)) {
+      debugPrint('TabSearch: Right on the first group = the magnifier');
+      _tabSearchFocusNode.requestFocus();
+      return;
+    }
+    _enterBrowseColumn();
+  }
+
+  /// Up in the Movies / TV Shows groups: the row above, or the top pill.
+  /// Phones: from the first row, the magnifier floating over it.
   void _groupsUp() {
     final node = FocusManager.instance.primaryFocus;
-    if (_tabSearchHere && node != null && _isTopGroupRow(node)) {
+    if (_compact &&
+        _tabSearchHere &&
+        node != null &&
+        _isTopGroupRow(node)) {
       if (_focusNodeBuilt(_tabSearchFocusNode)) {
         debugPrint('TabSearch: Up from the top group = the magnifier');
         _tabSearchFocusNode.requestFocus();
@@ -6483,8 +6648,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// bit"; floating inside the column it sat on What's New and the remote
   /// couldn't reach it). Drawn by the content area, so no row is covered;
   /// its focus belongs to the groups column (`parentNode`), so having it
-  /// keeps the column open. Up = the pill, Down = the top group, Right =
-  /// the content, OK / a tap = the search.
+  /// keeps the column open. Centred on the first group row, which Right
+  /// reaches it from ([_groupsRight]). Down / Right = the content, as Right
+  /// from a group; Left (and Back, [_handleBack]) = the first group; Up =
+  /// the pill; OK / a tap = the search.
   Widget _tabSearchTab() {
     final label =
         _tab == 'Movies' ? tr('Search Movies') : tr('Search TV Shows');
@@ -6509,8 +6676,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onKeyEvent: (node, event) {
               if (event is KeyUpEvent) return KeyEventResult.ignored;
               final key = event.logicalKey;
-              if (key == LogicalKeyboardKey.arrowDown) {
-                if (event is KeyDownEvent) _firstGroupRowFocusNode.requestFocus();
+              // A held key stops here: only its first press moves.
+              if (key == LogicalKeyboardKey.arrowDown ||
+                  key == LogicalKeyboardKey.arrowRight) {
+                if (event is KeyDownEvent) _enterBrowseColumn();
+                return KeyEventResult.handled;
+              }
+              if (key == LogicalKeyboardKey.arrowLeft) {
+                if (event is KeyDownEvent) _focusFirstGroupRow();
                 return KeyEventResult.handled;
               }
               if (key == LogicalKeyboardKey.arrowUp) {
@@ -6586,16 +6759,32 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             canRequestFocus: false,
             skipTraversal: true,
             onKeyEvent: (_, event) {
-              if (event is KeyUpEvent ||
-                  !_tabSearchFieldNode.hasFocus ||
-                  TvTextFieldGate.isEditing(_tabSearchFieldNode)) {
+              if (event is KeyUpEvent || !_tabSearchFieldNode.hasFocus) {
                 return KeyEventResult.ignored;
               }
               final key = event.logicalKey;
+              if (TvTextFieldGate.isEditing(_tabSearchFieldNode)) {
+                // An arrow here while typing: the TV keyboard closed on
+                // Back without telling the app (the gate asks Android).
+                // Never the rows' own moves: Down took the second row.
+                if (key == LogicalKeyboardKey.arrowDown) {
+                  if (event is KeyDownEvent) {
+                    _tabSearchLanding = true;
+                    _landOnTabResults(typing: true);
+                  }
+                  return KeyEventResult.handled;
+                }
+                return key == LogicalKeyboardKey.arrowUp
+                    ? KeyEventResult.handled
+                    : KeyEventResult.ignored;
+              }
+              // The viewer moves on by themselves.
+              _tabSearchLanding = false;
               if (key == LogicalKeyboardKey.arrowDown) {
-                final first = _firstPosterFocusNodeForGroup(
-                    '', _tabResultsRowTitle(0));
-                if (_focusNodeBuilt(first)) first.requestFocus();
+                if (event is KeyDownEvent) {
+                  _tabSearchLanding = true;
+                  _landOnTabResults();
+                }
                 return KeyEventResult.handled;
               }
               if (key == LogicalKeyboardKey.arrowUp) {
@@ -6609,6 +6798,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             },
             child: TvTextFieldGate(
               focusNode: _tabSearchFieldNode,
+              onTypingEnded: _tabSearchClosed,
               builder: (context, readOnly) => TextField(
                 controller: _tabSearchText,
                 focusNode: _tabSearchFieldNode,
@@ -6631,7 +6821,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                           width: 2)),
                 ),
                 onChanged: _tabSearchTyped,
-                onSubmitted: (q) => unawaited(_runTabSearch(q)),
+                onEditingComplete: _tabSearchEntered,
+                onSubmitted: _tabSearchSubmitted,
               ),
             ),
           ),
@@ -7544,10 +7735,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                               const SingleActivator(
                                                       LogicalKeyboardKey
                                                           .arrowRight):
-                                                  _enterBrowseColumn,
-                                              // Up at the top = the
-                                              // magnifier (Movies / TV
-                                              // Shows), then the pill.
+                                                  _groupsRight,
+                                              // Up at the top = the pill
+                                              // (phones: the magnifier).
                                               const SingleActivator(
                                                   LogicalKeyboardKey
                                                       .arrowUp): _groupsUp,
@@ -7944,7 +8134,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 _tabSearchHere &&
                 !_compact &&
                 (_focusDepth <= 1 || _tabSearchFocusNode.hasFocus))
-              Positioned(left: 0, top: 6, child: _tabSearchTab()),
+              Positioned(
+                left: 0,
+                top: 0,
+                // Past the column's divider, at the first row's middle.
+                child: CompositedTransformFollower(
+                  link: _firstGroupLink,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.centerRight,
+                  followerAnchor: Alignment.centerLeft,
+                  offset: const Offset(1, 0),
+                  child: _tabSearchTab(),
+                ),
+              ),
           ]),
         ),
       );
@@ -9474,36 +9676,42 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // column's own "Favourites" entry — not a category, a view.
         // Settings > Appearance > Tabs can hide it.
         if (whatsNew)
-          _SelectableRow(
-            icon: Icons.new_releases,
-            label: tr("What's New"),
-            selected: _showWhatsNew,
-            collapsed: collapsed,
-            fontSize: _groupFontSize,
-            focusNode: _firstGroupRowFocusNode,
-            onTap: () => setState(() {
-              _endTabSearch();
-              if (!_showWhatsNew) _whatsNewArt.value = null;
-              _showWhatsNew = true;
-              _showFavorites = false;
-              _showHistory = false;
-              if (_compact) _phonePage = 2;
-            }),
+          CompositedTransformTarget(
+            link: _firstGroupLink,
+            child: _SelectableRow(
+              icon: Icons.new_releases,
+              label: tr("What's New"),
+              selected: _showWhatsNew,
+              collapsed: collapsed,
+              fontSize: _groupFontSize,
+              focusNode: _firstGroupRowFocusNode,
+              onTap: () => setState(() {
+                _endTabSearch();
+                if (!_showWhatsNew) _whatsNewArt.value = null;
+                _showWhatsNew = true;
+                _showFavorites = false;
+                _showHistory = false;
+                if (_compact) _phonePage = 2;
+              }),
+            ),
           ),
         // Hold Select = clear this tab's Favourites (after a confirm).
-        HoldToActivate(
-          onTap: showFavorites,
-          onHold: _confirmClearFavorites,
-          child: _SelectableRow(
-            icon: Icons.star,
-            label: tr('Favourites'),
-            selected: _showFavorites,
-            collapsed: collapsed,
-            fontSize: _groupFontSize,
-            // The top row when What's New is hidden.
-            focusNode: whatsNew ? null : _firstGroupRowFocusNode,
+        CompositedTransformTarget(
+          link: whatsNew ? _secondGroupLink : _firstGroupLink,
+          child: HoldToActivate(
             onTap: showFavorites,
-            onLongPress: _confirmClearFavorites,
+            onHold: _confirmClearFavorites,
+            child: _SelectableRow(
+              icon: Icons.star,
+              label: tr('Favourites'),
+              selected: _showFavorites,
+              collapsed: collapsed,
+              fontSize: _groupFontSize,
+              // The top row when What's New is hidden.
+              focusNode: whatsNew ? null : _firstGroupRowFocusNode,
+              onTap: showFavorites,
+              onLongPress: _confirmClearFavorites,
+            ),
           ),
         ),
         // The titles watched, newest first (owner, 2026-12-11; Settings >

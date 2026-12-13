@@ -385,6 +385,9 @@ void main() {
     _firstGroupRow(tester).requestFocus();
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.select);
+    // Right on the first group = the magnifier beside it, Right again = Play.
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(label(), 'tv-tab-search');
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(label(), 'whats-new-play-movies');
 
@@ -410,6 +413,7 @@ void main() {
     _firstGroupRow(tester).requestFocus();
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.select);
+    await key(tester, LogicalKeyboardKey.arrowRight);
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(label(), 'whats-new-play-movies');
     await key(tester, LogicalKeyboardKey.arrowLeft);
