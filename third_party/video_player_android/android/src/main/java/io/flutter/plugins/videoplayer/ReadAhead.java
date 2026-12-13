@@ -20,6 +20,15 @@
 // speed). A connection that brings no gain is dropped again. Same owner, the same evening: a
 // 94.5 GB / 80 Mbit/s file got 41-65 Mbit/s on one connection.
 //
+// The brake (2026-12-13, a fake one-connection provider on the owner's Homatics): a panel that
+// closes the older connection when a new one opens got 107 connections in 15 s from build 1293,
+// one that refuses the second (HTTP 403) got 517 refusals and an 88 s freeze. Now the first sign
+// of trouble (any connection failing or ending early: a refusal, a cut, a timeout) means ONE
+// connection for the rest of this film, restarts included; retries then go one at a time with
+// the usual waits; and at most 6 unplanned new connections a minute (retries, restarts after a
+// failure, an added connection). A viewer's seek and a healthy connection moving on to its next
+// piece are not counted: with 8 MB pieces a source that allows 3 (debrid) hops every second.
+//
 // Only switched on from Dart (StatsBridge "setReadAhead") for a movie / episode whose average
 // bitrate is high; never for live. The memory is freed when the player stops.
 package io.flutter.plugins.videoplayer;
@@ -35,14 +44,17 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.HttpDataSource;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -67,6 +79,13 @@ final class ReadAhead {
     /** After a connection brought no gain, no new try for this long. */
     long noGainPauseMs = 5 * 60_000;
     long[] retryDelaysMs = {1000, 2000, 4000, 8000, 8000, 8000};
+    /** The brake: one of ours cut this soon after another opened = the provider punishes it. */
+    long cutWindowMs = 2_000;
+    /** The brake: at most this many counted new connections in [opensWindowMs]. */
+    int maxOpensPerWindow = 6;
+    long opensWindowMs = 60_000;
+    /** With one connection, how long a new one waits for the closing ones. */
+    long closeWaitMs = 2_000;
   }
 
   /** {@link #read}: the read-ahead was switched off, read the source directly. */
@@ -126,6 +145,18 @@ final class ReadAhead {
   private long noGainUntilMs;
   private int starts;
   @Nullable private String note;
+  /** The brake: one connection for the rest of this film (refused, cut, or too many opens). */
+  private boolean oneOnly;
+  /** Connections closing (closeLater): with one connection, a new one waits for them. */
+  private final AtomicInteger closing = new AtomicInteger();
+  /** The latest open: when, by which worker, in which generation (a cut soon after = punished). */
+  private long lastOpenMs = -1;
+  private int lastOpenIndex = -1;
+  private int lastOpenGen = -1;
+  /** Counted opens of this film in the last [opensWindowMs]. */
+  private final ArrayDeque<Long> openTimes = new ArrayDeque<>();
+  /** The generation whose first open (worker 1) is free: a viewer's seek, or the brake's own. */
+  private int freeOpenGen = -1;
 
   ReadAhead(@NonNull DataSource.Factory upstreamFactory, @Nullable Uri fileUri) {
     this(upstreamFactory, fileUri, new Tuning());
@@ -157,6 +188,8 @@ final class ReadAhead {
       running = false;
       failure = null;
       wanted = 1;
+      oneOnly = false;
+      openTimes.clear();
       Log.i(TAG, "on, " + t.windowBytes / (1 << 20) + " MB in memory");
       return null;
     } finally {
@@ -226,7 +259,10 @@ final class ReadAhead {
           && (length == C.LENGTH_UNSET || p <= length);
       if (!covered) {
         if (spec.length != C.LENGTH_UNSET) return false;
+        // The viewer's seek opens for free; a restart after a failure counts (the brake).
+        boolean seek = failure == null;
         restartLocked(spec, p, null);
+        if (seek) freeOpenGen = generation;
       }
       readPos = p;
       changed.signalAll();
@@ -247,6 +283,7 @@ final class ReadAhead {
       if (!armed || fileUri == null || !fileUri.equals(spec.uri)) return false;
       if (total != C.LENGTH_UNSET) length = total;
       restartLocked(spec, spec.position, connection);
+      freeOpenGen = generation;
       readPos = spec.position;
       return true;
     } finally {
@@ -352,6 +389,16 @@ final class ReadAhead {
     }
   }
 
+  /** The brake took over: one connection for the rest of this film. */
+  boolean oneConnectionOnly() {
+    lock.lock();
+    try {
+      return oneOnly;
+    } finally {
+      lock.unlock();
+    }
+  }
+
   /** The last news ("45 Mbit/s, the file needs 80: adding connection 2", "HTTP 503, retry 1"). */
   @Nullable
   String note() {
@@ -387,6 +434,49 @@ final class ReadAhead {
       startWorkerLocked(gen, i, i == 0 ? adopted : null, position);
     }
     if (adopted != null && wanted == 0) closeLater(adopted);
+  }
+
+  /**
+   * The brake: one connection for the rest of this film, now. Everything downloaded in order is
+   * kept; the pieces other connections had claimed are fetched again by the one left, which opens
+   * after the others closed (free: not counted).
+   */
+  private void collapseLocked(@NonNull String reason) {
+    oneOnly = true;
+    noteLocked("one connection for this film: " + reason);
+    long keep = availableEndLocked();
+    stopWorkersLocked();
+    segments.clear();
+    fetchPos = nextClaim = maxClaimEnd = keep;
+    failure = null;
+    running = true;
+    wanted = 1;
+    stepFrom = -1;
+    freeOpenGen = generation;
+    startWorkerLocked(generation, 0, null, keep);
+    changed.signalAll();
+  }
+
+  private static long nowMs() {
+    return System.nanoTime() / 1_000_000;
+  }
+
+  /**
+   * What went wrong, for the log line (no address): "HTTP 403 on connection 2", "connection 1
+   * ended (ProtocolException) 0.0 s after connection 2 opened", "connection 1 failed (...)".
+   */
+  @NonNull
+  private String troubleLocked(@NonNull IOException e, int index, int gen) {
+    if (e instanceof HttpDataSource.InvalidResponseCodeException) {
+      return reasonOf(e) + " on connection " + (index + 1);
+    }
+    long since = nowMs() - lastOpenMs;
+    if (lastOpenGen == gen && lastOpenIndex != index && lastOpenMs >= 0
+        && since < t.cutWindowMs) {
+      return String.format(Locale.US, "connection %d ended (%s) %.1f s after connection %d opened",
+          index + 1, reasonOf(e), since / 1000.0, lastOpenIndex + 1);
+    }
+    return "connection " + (index + 1) + " failed (" + reasonOf(e) + ")";
   }
 
   private void startWorkerLocked(int gen, int index, @Nullable DataSource adopted, long at) {
@@ -427,10 +517,70 @@ final class ReadAhead {
   }
 
   /** Ends a read blocked on the network (that worker exits on its next check). */
-  private static void closeLater(@NonNull DataSource connection) {
-    Thread closer = new Thread(() -> closeQuietly(connection), "VesperReadAheadClose");
+  private void closeLater(@NonNull DataSource connection) {
+    closing.incrementAndGet();
+    Thread closer = new Thread(() -> {
+      try {
+        closeQuietly(connection);
+      } finally {
+        closing.decrementAndGet();
+      }
+    }, "VesperReadAheadClose");
     closer.setDaemon(true);
     closer.start();
+  }
+
+  /**
+   * Before a worker opens: with one connection the closing ones go first (or the provider sees
+   * two), and a counted open waits for room under the limit (the brake's safety net). False = this
+   * worker is done (stopped, or the brake took over).
+   */
+  private boolean beforeOpen(int gen, int index, boolean counted) throws InterruptedException {
+    boolean one;
+    lock.lock();
+    try {
+      one = oneOnly || t.maxConnections <= 1 || wanted <= 1;
+    } finally {
+      lock.unlock();
+    }
+    if (one) {
+      long until = System.nanoTime() + t.closeWaitMs * 1_000_000L;
+      while (closing.get() > 0 && System.nanoTime() < until) Thread.sleep(20);
+    }
+    lock.lock();
+    try {
+      while (true) {
+        if (gen != generation || template == null) return false;
+        long now = nowMs();
+        if (!counted) break;
+        while (!openTimes.isEmpty() && now - openTimes.peekFirst() >= t.opensWindowMs) {
+          openTimes.pollFirst();
+        }
+        if (openTimes.size() < t.maxOpensPerWindow) {
+          openTimes.addLast(now);
+          break;
+        }
+        if (wanted > 1) {
+          collapseLocked(String.format(Locale.US, "%d new connections in %d s",
+              openTimes.size() + 1, t.opensWindowMs / 1000));
+          return false;
+        }
+        if (!oneOnly) {
+          oneOnly = true;
+          noteLocked(String.format(Locale.US,
+              "one connection for this film: %d new connections in %d s, waiting before the next",
+              openTimes.size() + 1, t.opensWindowMs / 1000));
+        }
+        changed.await(Math.max(20, openTimes.peekFirst() + t.opensWindowMs - now),
+            TimeUnit.MILLISECONDS);
+      }
+      lastOpenMs = nowMs();
+      lastOpenIndex = index;
+      lastOpenGen = gen;
+      return true;
+    } finally {
+      lock.unlock();
+    }
   }
 
   private void workerLoop(int gen, int index, @Nullable DataSource adopted, long adoptedAt) {
@@ -439,6 +589,15 @@ final class ReadAhead {
     long connPos = adopted == null ? -1 : adoptedAt;
     Segment seg = null;
     int failures = 0;
+    // The first open of worker 1 after a seek is free; an added connection's counts; later
+    // ones count only after an error (a healthy connection moving on to its next piece doesn't).
+    boolean countNext;
+    lock.lock();
+    try {
+      countNext = !(index == 0 && freeOpenGen == gen);
+    } finally {
+      lock.unlock();
+    }
     try {
       while (true) {
         try {
@@ -449,6 +608,8 @@ final class ReadAhead {
           long want = seg.start + seg.filled;
           if (conn == null || connPos != want) {
             if (conn != null) forget(conn);
+            if (!beforeOpen(gen, index, countNext)) return;
+            countNext = false;
             DataSource fresh = upstreamFactory.createDataSource();
             DataSpec spec;
             lock.lock();
@@ -486,6 +647,11 @@ final class ReadAhead {
             try {
               if (gen != generation) return;
               if (r == C.RESULT_END_OF_INPUT) {
+                // The file's length is known: ending before it is a cut, not the end of the film
+                // (it would end the film there).
+                if (length != C.LENGTH_UNSET && at < length) {
+                  throw new EOFException("ended at " + at + " of " + length);
+                }
                 endOfFileLocked(seg, at);
                 changed.signalAll();
                 break;
@@ -514,6 +680,17 @@ final class ReadAhead {
               openConnections.remove(conn);
               closeLater(conn);
               conn = null;
+            }
+            countNext = true;
+            // The brake: the first sign of trouble = one connection for the rest of this film.
+            String why = troubleLocked(e, index, gen);
+            if (wanted > 1) {
+              collapseLocked(why);
+              return;
+            }
+            if (!oneOnly) {
+              oneOnly = true;
+              Log.i(TAG, "one connection for this film: " + why);
             }
             boolean gone = isGone(e);
             if (gone || failures >= t.retryDelaysMs.length) {
@@ -622,7 +799,7 @@ final class ReadAhead {
       stepFrom = -1;
       return;
     }
-    if (neededMbps > 0 && mbps < neededMbps * 1.05 && wanted < t.maxConnections
+    if (!oneOnly && neededMbps > 0 && mbps < neededMbps * 1.05 && wanted < t.maxConnections
         && length != C.LENGTH_UNSET && now >= noGainUntilMs
         && availableEndLocked() - readPos < t.windowBytes / 2) {
       stepFrom = wanted;
