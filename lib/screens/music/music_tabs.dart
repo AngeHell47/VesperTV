@@ -12,6 +12,7 @@ import '../../services/music/music_home.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
+import '../../services/music/music_taste.dart';
 import '../../services/music/spotify_library_import.dart';
 import '../../services/music/ytm_account.dart';
 import '../../services/music/music_catalog.dart';
@@ -374,6 +375,12 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
     return null;
   }
 
+  /// Home's chips switch (My genres / Moods & genres), kept with the picks.
+  Future<void> _showMoodChips(bool moods) async {
+    await MusicLibrary.instance?.setMoodChips(moods);
+    if (mounted) setState(() {});
+  }
+
   @override
   List<(String, Widget)> buildRows(BuildContext context) {
     final data = _data;
@@ -382,7 +389,13 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
     const header =
         ('header', _MusicPhoneHeader(key: ValueKey('music-phone-header')));
     if (data == null) return [if (phone) header];
-    final moods = data.moods.take(14).toList();
+    // With genres picked in Personalize: My genres | Moods & genres switch
+    // chips lead the row, the list follows ([musicChipItems]).
+    final taste = MusicLibrary.instance?.taste ?? MusicTaste.empty;
+    final switches = taste.genres.isEmpty
+        ? const <String>[]
+        : [tr('My genres'), tr('Moods & genres')];
+    final moods = musicChipItems(taste, data.moods);
     return [
       // Phones: V-Musik's name and the account button (Square's top row).
       if (phone) header,
@@ -409,15 +422,22 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
             ),
           )
         ),
-      if (moods.isNotEmpty)
+      if (moods.isNotEmpty || switches.isNotEmpty)
         (
           'moods',
           MusicChips(
             key: const ValueKey('music-moods'),
             handle: rows.row('moods'),
             tv: widget.tv,
-            labels: [for (final m in moods) m.title],
-            onTap: (i) => unawaited(openMusicPage(context, moods[i])),
+            labels: [...switches, for (final m in moods) m.title],
+            selected: switches.isEmpty ? null : (taste.moodChips ? 1 : 0),
+            onTap: (i) {
+              if (i < switches.length) {
+                unawaited(_showMoodChips(i == 1));
+                return;
+              }
+              unawaited(openMusicPage(context, moods[i - switches.length]));
+            },
           )
         ),
       if (data.tastePrompt) _tastePrompt(),
@@ -529,6 +549,17 @@ class _MusicExploreTabState extends _RowsTabState<MusicExploreTab> {
   List<(String, Widget)> buildRows(BuildContext context) =>
       [for (final (i, s) in _shelves.indexed) shelf(s, 'new', i)];
 }
+
+/// Home's chips (owner, 2026-12-12: "the top pills should now show the
+/// genre I chose", "the option to toggle the Mood option or my genre"):
+/// with genres picked in Personalize, the picks in their order (My genres)
+/// or the service's Moods & genres ([MusicTaste.moodChips]); without
+/// picks, the moods. [max] at most.
+List<MusicCollection> musicChipItems(
+        MusicTaste taste, List<MusicCollection> moods, {int max = 14}) =>
+    (taste.genres.isNotEmpty && !taste.moodChips ? taste.genres : moods)
+        .take(max)
+        .toList();
 
 // --- Radio ------------------------------------------------------------------------
 

@@ -114,7 +114,11 @@ class MusicTile extends StatefulWidget {
     this.radius = MusicStyle.corner,
     this.onFocus,
     this.padding = EdgeInsets.zero,
+    this.plainFocus = false,
   });
+
+  /// No gold ring: the [builder] shows focus itself (Now playing's TV band).
+  final bool plainFocus;
 
   final Widget Function(BuildContext context, bool focused) builder;
   final VoidCallback onTap;
@@ -166,8 +170,11 @@ class _MusicTileState extends State<MusicTile> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(widget.radius),
                 border: Border.all(
-                    color: _focused ? accent : Colors.transparent, width: 2.5),
-                color: _focused
+                    color: _focused && !widget.plainFocus
+                        ? accent
+                        : Colors.transparent,
+                    width: 2.5),
+                color: _focused && !widget.plainFocus
                     ? accent.withValues(alpha: 0.12)
                     : Colors.transparent,
               ),

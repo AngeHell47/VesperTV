@@ -6074,6 +6074,9 @@ const Map<String, String> kEl = {
   "Artists: {n}":
       "Καλλιτέχνες: {n}",
   "{range} (shown as SDR)": "{range} (εμφανίζεται ως SDR)",
+  // V-Musik Home chips switch (2026-12-12).
+  "My genres":
+      "Τα είδη μου",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -213,17 +213,17 @@ void main() {
     expect(844 - pill.bottom, lessThan(40));
   });
 
-  testWidgets('TV: the controls row is still in the page, no overlay',
+  testWidgets('TV: the controls in the band under the cover, no overlay',
       (tester) async {
     await setUpApp(tv: true);
     await show(tester, const Size(1920, 1080));
-    expect(find.byType(AnimatedOpacity), findsNothing);
     for (final label in ['Shuffle', 'Previous', 'Pause', 'Next', 'Repeat']) {
       expect(button(label), findsOneWidget, reason: label);
     }
-    // The wide page: the row is to the right of the cover, never over it.
+    // TV's band (owner, 2026-12-12): along the bottom, never over the cover.
     final cover = rectOf(tester, find.byType(MusicArt));
-    expect(cover.contains(rectOf(tester, button('Pause')).center), isFalse);
+    expect(rectOf(tester, button('Pause')).top,
+        greaterThanOrEqualTo(cover.bottom));
   });
 
   testWidgets('a landscape tablet keeps the old controls', (tester) async {
@@ -289,14 +289,16 @@ void main() {
     });
   }
 
-  testWidgets('a 960x540 TV keeps its gaps', (tester) async {
+  testWidgets("a 960x540 TV: the panels at the band's right end",
+      (tester) async {
     await setUpApp(tv: true);
     await show(tester, const Size(960, 540));
     expect(tester.takeException(), isNull);
-    // The column's gaps are the original ones: 22 px from the controls to
-    // the panel pill (the phone on its side gets 8).
+    // TV's band: the transport in the middle, the panels on the same line
+    // at its right end.
     final controls = rectOf(tester, button('Pause'));
-    final pill = rectOf(tester, find.bySemanticsLabel('Now playing'));
-    expect(pill.top - controls.bottom, greaterThanOrEqualTo(20));
+    final panels = rectOf(tester, find.bySemanticsLabel('Now playing'));
+    expect(panels.left, greaterThan(controls.right));
+    expect((panels.center.dy - controls.center.dy).abs(), lessThan(10));
   });
 }
