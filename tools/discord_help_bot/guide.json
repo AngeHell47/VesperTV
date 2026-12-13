@@ -968,6 +968,14 @@
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
   {
+    "id": "ac1855e2c10475ef",
+    "category": "Movies & Shows",
+    "title": "Search this tab",
+    "answer": "Movies and TV Shows have their own search, right in the section: a small magnifier tab attached to the groups column's right edge, at its top (on a phone: floating over the groups page). On a remote, ↑ from the first group (What's New or Favourites) reaches it, ↓ goes back to the groups, → goes into the page and, with the tabs as a top pill, ↑ again goes to the pill. OK (or a tap) opens a search field at the top of the page (on a TV press OK again to type; on a phone or a computer the keyboard is already open). As you type, the page shows only this tab's titles from your playlists, with how many were found, as posters with the usual hold menu; OK opens a title, and Back from its page returns to the results. ↓ from the field goes to the results, ↑ from their first row back to the field, ← to the groups (the search stays until you pick a group). Back ends the search: What's New / the rows come back and the remote returns to the magnifier. What your profile can't see (hidden or locked groups, a Kids profile's limits) never shows. The Media Hub has its own search on its tab.",
+    "controls": "The magnifier over the groups · ↑ from the first group",
+    "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
+  },
+  {
     "id": "32c9f27f491315af",
     "category": "Movies & Shows",
     "title": "Expand catalog",

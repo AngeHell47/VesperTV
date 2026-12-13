@@ -6135,6 +6135,20 @@ const Map<String, String> kFr = {
       "Afficher plus ({n} de plus)",
   "Same episode":
       "Même épisode",
+  // Movies / TV Shows: their own search (2026-12-12).
+  "Search Movies":
+      "Rechercher des films",
+  "Search TV Shows":
+      "Rechercher des séries",
+  // Movies / TV Shows: search in the section (2026-12-12).
+  "{n} movies":
+      "{n} films",
+  "{n} shows":
+      "{n} séries",
+  "No movies match this search.":
+      "Aucun film ne correspond à cette recherche.",
+  "No shows match this search.":
+      "Aucune série ne correspond à cette recherche.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

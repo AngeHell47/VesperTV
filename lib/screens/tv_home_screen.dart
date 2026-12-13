@@ -1,4 +1,7 @@
 import '../utils/poster_look.dart';
+import '../utils/title_search.dart';
+import '../utils/typing_pause.dart';
+import '../widgets/tv_text_field_gate.dart';
 import 'music/music_screen.dart';
 import '../services/held_key_swallow.dart';
 import '../services/music/music_catalog.dart';
@@ -2902,6 +2905,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _onTabChanged(String tab, {bool restoreLiveFocus = true}) {
     final prefs = context.read<AppPreferences>();
+    _endTabSearch();
     _phoneSubOpen = false;
     if (prefs.isTabHidden(tab)) tab = prefs.fallbackTab;
     _endTabMove(refocus: false);
@@ -3578,6 +3582,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// catalog instead of hiding everything else, since the browse view
   /// already organizes everything by category via its row headers.
   Future<void> _scrollToBrowseGroup(String playlistId, String title) async {
+    // A group picked from the groups: the section's search ends.
+    if (!title.startsWith('__tab_search_')) _endTabSearch();
     final playlist = context.read<PlaylistManager>();
     // The Favourites tab's rows aren't categories.
     if (_tab != _favouritesTab) {
@@ -3972,6 +3978,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final current = _focusedBrowseRowIndex ?? 0;
     final target = current + delta;
+    if (target < 0 && _tabSearchOpen && _focusNodeBuilt(_tabSearchFieldNode)) {
+      _tabSearchFieldNode.requestFocus();
+      return;
+    }
     if (target < 0 && _topPill) {
       _focusPill();
       return;
@@ -4064,6 +4074,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     if (_selection.value != null) {
       _endSelection();
+      return;
+    }
+    // The section's search: the first Back ends it, the remote back on the
+    // magnifier.
+    if (_tabSearchOpen) {
+      _endTabSearch(refocus: true);
       return;
     }
     if (_compact) {
@@ -4440,6 +4456,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _favouriteShowsRailNode.dispose();
     _allRowFocusNode.dispose();
     _groupSortFocusNode.dispose();
+    _tabSearchFocusNode.dispose();
+    _tabSearchFieldNode.dispose();
+    _tabSearchText.dispose();
+    _tabSearchWait.cancel();
     _playlistsRowFocusNode.dispose();
     _groupsScroll.dispose();
     _guideFocus.dispose();
@@ -6173,6 +6193,563 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Future<void> _openSearch() => _pushOverLiveVideo(
       MaterialPageRoute(builder: (_) => SearchScreen(initialScope: _tab)));
 
+  // --- Movies / TV Shows: their own search, in the section ----------------
+  //
+  // Owner, 2026-12-12: "a little magnifier sitting at the top right of the
+  // groups for a quick search into movies or series", then on 1284: "Can
+  // it be floating" and "can the search happen directly inside the movie
+  // section. Not just a shortcut to the global search".
+
+  /// The magnifier floating over the groups column's top-right corner.
+  final _tabSearchFocusNode = FocusNode(debugLabel: 'tv-tab-search');
+
+  /// The search field, a pill over the top of the content area.
+  final _tabSearchFieldNode = FocusNode(debugLabel: 'tv-tab-search-field');
+  final _tabSearchText = TextEditingController();
+  final _tabSearchWait = TypingWait();
+  int _tabSearchRun = 0;
+
+  /// The section's search is open (the field shows); [_tabQuery] what it
+  /// searched; [_tabResults] what it found (null = searching).
+  bool _tabSearchOpen = false;
+  String _tabQuery = '';
+  List<Object>? _tabResults;
+
+  /// The view under the results (What's New, Favourites, History): off
+  /// while results show (the rows' moves follow the results, not the
+  /// slideshow's), back when the field is emptied or the search ends.
+  ({bool whatsNew, bool favourites, bool history})? _tabSearchUnder;
+
+  void _tabSearchHideUnder() {
+    _tabSearchUnder ??= (
+      whatsNew: _showWhatsNew,
+      favourites: _showFavorites,
+      history: _showHistory
+    );
+    _showWhatsNew = false;
+    _showFavorites = false;
+    _showHistory = false;
+  }
+
+  void _tabSearchRestoreUnder() {
+    final under = _tabSearchUnder;
+    if (under == null) return;
+    _tabSearchUnder = null;
+    _showWhatsNew = under.whatsNew;
+    _showFavorites = under.favourites;
+    _showHistory = under.history;
+  }
+
+  /// Movies and TV Shows have it.
+  bool get _tabSearchHere => _tab == 'Movies' || _tab == 'TV Shows';
+
+  /// Results per row (the content's rows, one under the other: a grid the
+  /// row moves already walk).
+  static const _tabResultsPerRow = 12;
+  static String _tabResultsRowTitle(int i) => '__tab_search_${i}__';
+
+  /// OK on the magnifier: the field in the section, focused (a TV opens its
+  /// keyboard on OK, as Search; a phone or a computer types at once).
+  void _openTabSearch() {
+    setState(() {
+      _tabSearchOpen = true;
+      if (_compact) _phonePage = 2;
+    });
+    final tv = context.read<AppPreferences>().isTelevision || isAppleTv;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_tabSearchOpen) return;
+      _tabSearchFieldNode.requestFocus();
+      if (!tv) TvTextFieldGate.startEditing(_tabSearchFieldNode);
+    });
+  }
+
+  /// The search ends: the slideshow / rows come back. [refocus]: the remote
+  /// goes back to the magnifier (Back); a group picked keeps its own.
+  void _endTabSearch({bool refocus = false}) {
+    if (!_tabSearchOpen) return;
+    _tabSearchWait.cancel();
+    _tabSearchRun++;
+    _tabSearchText.clear();
+    setState(() {
+      _tabSearchOpen = false;
+      _tabQuery = '';
+      _tabResults = null;
+      _tabSearchRestoreUnder();
+      if (refocus && _compact) _phonePage = 1;
+    });
+    if (!refocus) return;
+    // From the results the groups column is folded (no magnifier): its
+    // first row first, which opens it, then the magnifier.
+    void land(int tries) {
+      if (!mounted) return;
+      if (_focusNodeBuilt(_tabSearchFocusNode)) {
+        _tabSearchFocusNode.requestFocus();
+        return;
+      }
+      if (tries == 0) return;
+      if (_focusNodeBuilt(_firstGroupRowFocusNode)) {
+        _firstGroupRowFocusNode.requestFocus();
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => land(tries - 1));
+      WidgetsBinding.instance.scheduleFrame();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => land(3));
+  }
+
+  void _tabSearchTyped(String text) =>
+      _tabSearchWait.schedule(() => unawaited(_runTabSearch(text)));
+
+  /// The tab's titles for [text], as Search finds them: the catalog's
+  /// search through the viewer's filters (`searchVisibleVod` /
+  /// `searchVisibleSeries`: hidden groups, playlists off, a kids profile,
+  /// locks), else the shown M3U entries ranked like Search ([TitleSearch]).
+  Future<void> _runTabSearch(String text) async {
+    _tabSearchWait.cancel();
+    final q = text.trim();
+    final run = ++_tabSearchRun;
+    final tab = _tab;
+    if (q.isEmpty) {
+      setState(() {
+        _tabQuery = '';
+        _tabResults = null;
+        _tabSearchRestoreUnder();
+      });
+      return;
+    }
+    setState(() {
+      _tabQuery = q;
+      _tabResults = null;
+      _tabSearchHideUnder();
+    });
+    final playlist = context.read<PlaylistManager>();
+    final ids = [for (final p in playlist.shownProfiles) p.id];
+    List<Object> found;
+    if (playlist.hasCatalogDb) {
+      found = tab == 'Movies'
+          ? await playlist.searchVisibleVod(q, ids)
+          : await playlist.searchVisibleSeries(q, ids);
+    } else {
+      final search = TitleSearch(q);
+      final all = playlist.visibleChannels(
+          category: tab == 'Movies' ? 'vod' : 'series');
+      final ranked = <(int, int, Channel)>[
+        for (final (i, c) in all.indexed)
+          if (search.rankFolded(TitleSearch.prepare(c.name)) case final r?)
+            (r, i, c),
+      ]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+      found = [for (final r in ranked) r.$3];
+    }
+    if (!mounted || run != _tabSearchRun || tab != _tab || !_tabSearchOpen) {
+      return;
+    }
+    debugPrint('TabSearch: $tab "${q.length} letters" ${found.length} found');
+    setState(() => _tabResults = found);
+  }
+
+  /// The magnifier floating over the groups column's top-right corner: the
+  /// column's layout unchanged. Dim until it has the remote; hidden while
+  /// the column is folded to icons or scrolled (it would sit on a row's
+  /// count). Down = the first group, Up = the top pill (else it stays),
+  /// Right = the content (the column's own key), OK / a tap = the search.
+  Widget _withTabSearchButton(Widget column, {required bool collapsed}) {
+    // TV / computers: the tab on the column's edge ([_tabSearchTab]).
+    if (!_tabSearchHere || collapsed || !_compact) return column;
+    final label =
+        _tab == 'Movies' ? tr('Search Movies') : tr('Search TV Shows');
+    final size = _largeUi ? 40.0 : (_compactUi ? 30.0 : 34.0);
+    return Stack(children: [
+      column,
+      Positioned(
+        top: 4,
+        right: 4,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_groupsScroll, _tabSearchFocusNode]),
+          builder: (context, _) {
+            final focused = _tabSearchFocusNode.hasFocus;
+            final scrolled = _groupsScroll.hasClients &&
+                _groupsScroll.positions.length == 1 &&
+                _groupsScroll.offset > 8;
+            final accent = Theme.of(context).colorScheme.primary;
+            return Visibility(
+              visible: focused || !scrolled,
+              maintainState: true,
+              maintainSize: true,
+              maintainAnimation: true,
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: (node, event) {
+                  if (event is KeyUpEvent || !_tabSearchFocusNode.hasFocus) {
+                    return KeyEventResult.ignored;
+                  }
+                  final key = event.logicalKey;
+                  if (key == LogicalKeyboardKey.arrowDown) {
+                    _firstGroupRowFocusNode.requestFocus();
+                    return KeyEventResult.handled;
+                  }
+                  if (key == LogicalKeyboardKey.arrowUp) {
+                    if (_topPill) _focusPill();
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: Tooltip(
+                  message: label,
+                  child: Semantics(
+                    button: true,
+                    label: label,
+                    child: InkWell(
+                      key: const ValueKey('tv-tab-search'),
+                      focusNode: _tabSearchFocusNode,
+                      customBorder: const CircleBorder(),
+                      onTap: _openTabSearch,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: size,
+                        height: size,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: focused
+                              ? accent.withValues(alpha: 0.28)
+                              : Colors.black.withValues(alpha: 0.45),
+                          border: Border.all(
+                              color: focused ? accent : Colors.white24,
+                              width: focused ? 2 : 1),
+                        ),
+                        child: Icon(Icons.search,
+                            size: size * 0.55,
+                            color: focused ? Colors.white : Colors.white54),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ]);
+  }
+
+  /// Up in the Movies / TV Shows groups: from the first row, the
+  /// magnifier; else the row above, or the top pill.
+  void _groupsUp() {
+    final node = FocusManager.instance.primaryFocus;
+    if (_tabSearchHere && node != null && _isTopGroupRow(node)) {
+      if (_focusNodeBuilt(_tabSearchFocusNode)) {
+        debugPrint('TabSearch: Up from the top group = the magnifier');
+        _tabSearchFocusNode.requestFocus();
+        return;
+      }
+      debugPrint('TabSearch: Up from the top group, magnifier not built '
+          '(depth $_focusDepth)');
+    }
+    if (node != null && node.focusInDirection(TraversalDirection.up)) return;
+    if (_topPill) _focusPill();
+  }
+
+  /// [node] is the groups column's top row: the first row's node, or no
+  /// row of the column above it while the list isn't scrolled.
+  bool _isTopGroupRow(FocusNode node) {
+    if (identical(node, _firstGroupRowFocusNode)) return true;
+    if (_groupsScroll.hasClients &&
+        _groupsScroll.positions.length == 1 &&
+        _groupsScroll.offset > 8) {
+      return false;
+    }
+    final top = node.rect.top;
+    for (final n in _col1Scope.traversalDescendants) {
+      if (identical(n, node) || identical(n, _tabSearchFocusNode)) continue;
+      if (!(n.context?.mounted ?? false)) continue;
+      if (n.rect.top < top - 2) return false;
+    }
+    return true;
+  }
+
+  /// TV / computers: the magnifier as a small tab on the groups column's
+  /// right edge, sticking out over the top of the section (owner on 1285:
+  /// "outside of the groups column but attached to it sticking out a little
+  /// bit"; floating inside the column it sat on What's New and the remote
+  /// couldn't reach it). Drawn by the content area, so no row is covered;
+  /// its focus belongs to the groups column (`parentNode`), so having it
+  /// keeps the column open. Up = the pill, Down = the top group, Right =
+  /// the content, OK / a tap = the search.
+  Widget _tabSearchTab() {
+    final label =
+        _tab == 'Movies' ? tr('Search Movies') : tr('Search TV Shows');
+    final h = _largeUi ? 44.0 : (_compactUi ? 32.0 : 38.0);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_groupsScroll, _tabSearchFocusNode]),
+      builder: (context, _) {
+        final focused = _tabSearchFocusNode.hasFocus;
+        final scrolled = _groupsScroll.hasClients &&
+            _groupsScroll.positions.length == 1 &&
+            _groupsScroll.offset > 8;
+        final accent = Theme.of(context).colorScheme.primary;
+        final radius = BorderRadius.horizontal(right: Radius.circular(h / 2));
+        return Visibility(
+          visible: focused || !scrolled,
+          maintainState: true,
+          maintainSize: true,
+          maintainAnimation: true,
+          child: Focus(
+            focusNode: _tabSearchFocusNode,
+            parentNode: _col1Scope,
+            onKeyEvent: (node, event) {
+              if (event is KeyUpEvent) return KeyEventResult.ignored;
+              final key = event.logicalKey;
+              if (key == LogicalKeyboardKey.arrowDown) {
+                if (event is KeyDownEvent) _firstGroupRowFocusNode.requestFocus();
+                return KeyEventResult.handled;
+              }
+              if (key == LogicalKeyboardKey.arrowUp) {
+                if (event is KeyDownEvent && _topPill) _focusPill();
+                return KeyEventResult.handled;
+              }
+              if (key == LogicalKeyboardKey.select ||
+                  key == LogicalKeyboardKey.enter ||
+                  key == LogicalKeyboardKey.numpadEnter ||
+                  key == LogicalKeyboardKey.gameButtonA) {
+                if (event is KeyDownEvent) _openTabSearch();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: Semantics(
+              button: true,
+              label: label,
+              child: Tooltip(
+                message: label,
+                child: GestureDetector(
+                  key: const ValueKey('tv-tab-search'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _openTabSearch,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: h + 10,
+                    height: h,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      color: focused
+                          ? accent.withValues(alpha: 0.30)
+                          : Colors.black.withValues(alpha: 0.62),
+                      border: Border(
+                        top: BorderSide(
+                            color: focused ? accent : Colors.white24,
+                            width: focused ? 2 : 1),
+                        right: BorderSide(
+                            color: focused ? accent : Colors.white24,
+                            width: focused ? 2 : 1),
+                        bottom: BorderSide(
+                            color: focused ? accent : Colors.white24,
+                            width: focused ? 2 : 1),
+                      ),
+                    ),
+                    child: Icon(Icons.search,
+                        size: h * 0.55,
+                        color: focused ? Colors.white : Colors.white70),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// The search field: a pill over the top of the content area. Down = the
+  /// results; Left = the groups; Back (the page's) ends the search.
+  Widget _tabSearchField() {
+    final label =
+        _tab == 'Movies' ? tr('Search Movies') : tr('Search TV Shows');
+    return Padding(
+      key: const ValueKey('tv-tab-search-field'),
+      padding: EdgeInsets.fromLTRB(_compact ? 12 : 24, 10, 24, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (_, event) {
+              if (event is KeyUpEvent ||
+                  !_tabSearchFieldNode.hasFocus ||
+                  TvTextFieldGate.isEditing(_tabSearchFieldNode)) {
+                return KeyEventResult.ignored;
+              }
+              final key = event.logicalKey;
+              if (key == LogicalKeyboardKey.arrowDown) {
+                final first = _firstPosterFocusNodeForGroup(
+                    '', _tabResultsRowTitle(0));
+                if (_focusNodeBuilt(first)) first.requestFocus();
+                return KeyEventResult.handled;
+              }
+              if (key == LogicalKeyboardKey.arrowUp) {
+                return KeyEventResult.handled;
+              }
+              if (key == LogicalKeyboardKey.arrowLeft) {
+                _moveColumnFocus(-1, 2);
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: TvTextFieldGate(
+              focusNode: _tabSearchFieldNode,
+              builder: (context, readOnly) => TextField(
+                controller: _tabSearchText,
+                focusNode: _tabSearchFieldNode,
+                readOnly: readOnly,
+                textInputAction: TextInputAction.search,
+                style: const TextStyle(fontSize: 17, color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: label,
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                  filled: true,
+                  fillColor: Colors.black.withValues(alpha: 0.55),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: const BorderSide(color: Colors.white24)),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2)),
+                ),
+                onChanged: _tabSearchTyped,
+                onSubmitted: (q) => unawaited(_runTabSearch(q)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The results in place of the slideshow / rows: the same cards, hold
+  /// menus and title pages as the tab's rows, [_tabResultsPerRow] a row,
+  /// the count over the first.
+  Widget _buildTabSearchResults(PlaylistManager playlist) {
+    final found = _tabResults;
+    final movies = _tab == 'Movies';
+    _browseRowKeys = [];
+    if (found == null) {
+      return _buildBrowseScaffold(rows: const [], emptyText: tr('Searching…'));
+    }
+    if (found.isEmpty) {
+      return _buildBrowseScaffold(
+          rows: const [],
+          emptyText: movies
+              ? tr('No movies match this search.')
+              : tr('No shows match this search.'));
+    }
+    final storage = context.read<StorageService>();
+    final rows = <Widget>[];
+    for (var i = 0; i * _tabResultsPerRow < found.length; i++) {
+      final chunk = found
+          .skip(i * _tabResultsPerRow)
+          .take(_tabResultsPerRow)
+          .toList();
+      final rowTitle = _tabResultsRowTitle(i);
+      final rowKey = _keyForGroup('', rowTitle);
+      final rowIndex = i;
+      _browseRowKeys.add((playlistId: '', title: rowTitle));
+      void focused() {
+        _ensureRowVisible(rowKey);
+        _setFocusedBrowseRow(rowIndex);
+      }
+
+      rows.add(KeyedSubtree(
+        key: rowKey,
+        child: _CategoryRow<Object>(
+          title: i > 0
+              ? ''
+              : movies
+                  ? tr('{n} movies', {'n': '${found.length}'})
+                  : tr('{n} shows', {'n': '${found.length}'}),
+          items: chunk,
+          itemBuilder: (item, index) {
+            final node = index == 0
+                ? _firstPosterFocusNodeForGroup('', rowTitle)
+                : null;
+            if (item is XtreamSeries) {
+              final s = item;
+              return PosterCard(
+                title: s.name,
+                imageUrl: s.coverUrl,
+                rating: s.rating,
+                cardWidth: _browsePosterWidth,
+                cardPosterHeight: _browsePosterHeight,
+                wideStyle: _wideBrowseCards,
+                backdropUrl: s.anyBackdropUrl,
+                artKey: s.id,
+                loadBackdrop: _seriesBackdropLoader(s),
+                tapToPreview: _touchPreview,
+                focusNode: node,
+                isFavorite: playlist.isSeriesFavorited(s.id),
+                onToggleFavorite: () => _holdSeries(s),
+                onTap: () =>
+                    _openSeries(s, groupPlaylistId: '', groupTitle: rowTitle),
+                onFocusGained: () {
+                  _updateBrowseFocus(
+                    playlist: playlist,
+                    id: s.id,
+                    title: s.name,
+                    imageUrl: s.coverUrl,
+                    backdropUrl: s.anyBackdropUrl,
+                    backdropOf: () => s.anyBackdropUrl,
+                    fetchDescription: () =>
+                        playlist.getHeroSeriesDescription(s),
+                  );
+                  focused();
+                },
+              );
+            }
+            final c = item as Channel;
+            return PosterCard(
+              title: c.name,
+              imageUrl: c.logoUrl,
+              rating: c.rating,
+              watched: storage.isFullyWatched(c.id),
+              progressFraction: storage.getWatchedFraction(c.id),
+              cardWidth: _browsePosterWidth,
+              cardPosterHeight: _browsePosterHeight,
+              wideStyle: _wideBrowseCards,
+              backdropUrl: c.anyBackdropUrl,
+              artKey: c.id,
+              loadBackdrop: movies ? _movieBackdropLoader(c) : null,
+              tapToPreview: _touchPreview,
+              focusNode: node,
+              isFavorite: c.isFavorite,
+              onToggleFavorite: () => _holdMovie(c),
+              onTap: () =>
+                  _openMovie(c, groupPlaylistId: '', groupTitle: rowTitle),
+              onFocusGained: () {
+                _updateBrowseFocus(
+                  playlist: playlist,
+                  id: c.id,
+                  title: c.name,
+                  imageUrl: c.logoUrl,
+                  backdropUrl: c.anyBackdropUrl,
+                  backdropOf: movies ? () => c.anyBackdropUrl : null,
+                  fetchDescription: movies
+                      ? () => playlist.getHeroVodDescription(c)
+                      : () => Future.value(null),
+                );
+                focused();
+              },
+            );
+          },
+        ),
+      ));
+    }
+    return _buildBrowseScaffold(rows: rows);
+  }
+
   /// Re-syncs every enabled playlist — Xtream ones via a full catalog
   /// sync (one confirm covers all of them), M3U ones via a plain re-fetch
   /// of their flat list.
@@ -6367,6 +6944,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// The History row: the tab's watched titles in place of the rows.
   void _openBrowseHistory() {
+    _endTabSearch();
     setState(() {
       _showHistory = true;
       _showFavorites = false;
@@ -6518,6 +7096,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// > Appearance > Movies & TV Shows > Open groups as expanded catalog, the
   /// whole tab as one catalog ([_expandAll]).
   void _openAll() {
+    _endTabSearch();
     if (context.read<AppPreferences>().expandedBrowse &&
         context.read<PlaylistManager>().hasCatalogDb) {
       _expandAll();
@@ -6956,10 +7535,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                       LogicalKeyboardKey
                                                           .arrowRight):
                                                   _enterBrowseColumn,
-                                              if (_topPill)
-                                                const SingleActivator(
-                                                    LogicalKeyboardKey
-                                                        .arrowUp): _upOrPill,
+                                              // Up at the top = the
+                                              // magnifier (Movies / TV
+                                              // Shows), then the pill.
+                                              const SingleActivator(
+                                                  LogicalKeyboardKey
+                                                      .arrowUp): _groupsUp,
                                               ..._rowJumpBindings(),
                                             },
                                           _ =>
@@ -7282,7 +7863,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   child: _timed(
                       'groupsMake',
                       () => _uiText(isBrowseTab
-                          ? _buildBrowseGroupsColumn(playlist,
+                          ? _withTabSearchButton(
+                              _buildBrowseGroupsColumn(playlist,
+                                  collapsed: collapsed),
                               collapsed: collapsed)
                           : _buildGroupsColumn(playlist,
                               collapsed: collapsed)))),
@@ -7334,13 +7917,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             if (has) _onColumnFocus(2);
           },
           // Movies / TV Shows posters keep their size: fixed cards.
-          child: RepaintBoundary(
-            child: isBrowseTab
-                ? _buildMainArea(playlist, epg)
-                : TimedSubtree('live',
-                    child: _timed('liveMake',
-                        () => _uiText(_buildLiveRegion(playlist, epg)))),
-          ),
+          child: Stack(children: [
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: isBrowseTab
+                    ? _buildMainArea(playlist, epg)
+                    : TimedSubtree('live',
+                        child: _timed('liveMake',
+                            () => _uiText(_buildLiveRegion(playlist, epg)))),
+              ),
+            ),
+            // The magnifier tab, attached to the groups column's edge while
+            // that column shows (TV / computers; phones float it on the
+            // groups page).
+            if (isBrowseTab &&
+                _tabSearchHere &&
+                !_compact &&
+                (_focusDepth <= 1 || _tabSearchFocusNode.hasFocus))
+              Positioned(left: 0, top: 6, child: _tabSearchTab()),
+          ]),
         ),
       );
 
@@ -8842,6 +9437,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // subtree — every row's Element and FocusNode included — instead of
     // patching it in place, whenever the tab actually changes.
     void showFavorites() {
+      _endTabSearch();
       setState(() {
         _showFavorites = true;
         _showWhatsNew = false;
@@ -8876,6 +9472,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             fontSize: _groupFontSize,
             focusNode: _firstGroupRowFocusNode,
             onTap: () => setState(() {
+              _endTabSearch();
               if (!_showWhatsNew) _whatsNewArt.value = null;
               _showWhatsNew = true;
               _showFavorites = false;
@@ -8989,6 +9586,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   Widget _buildMainArea(PlaylistManager playlist, EpgService epg) {
+    if (_tabSearchOpen && _tabSearchHere) {
+      return Column(children: [
+        _tabSearchField(),
+        Expanded(
+          child: _tabQuery.isEmpty
+              ? (_tab == 'Movies'
+                  ? _buildMoviesBrowse(playlist)
+                  : _buildShowsBrowse(playlist))
+              : _buildTabSearchResults(playlist),
+        ),
+      ]);
+    }
     if (_tab == 'Movies') return _buildMoviesBrowse(playlist);
     if (_tab == _favouritesTab) return _buildFavouritesBrowse(playlist);
     return _buildShowsBrowse(playlist);

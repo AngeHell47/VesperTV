@@ -2110,3 +2110,43 @@ Owner, with a user's screenshot of another app's source sheet ("Forensic Files" 
   keys line at the bottom). The drawer has no title / X any more and no dimmed barrier (a tap beside it still closes
   it). `PlayerSidePanel` itself uses the same widgets (its look unchanged). Media Hub's source drawer
   (`archive_source_drawer.dart`) is its own widget: unchanged.
+## Movies / TV Shows: their own search (2026-12-12, `claude/tab-search`)
+
+Owner, with a photo of the Movies tab: "a little magnifier sitting at the top right of the groups for a quick search
+into movies or series"; on 1284 (the first version: a row of its own above What's New, opening Search scoped to the tab):
+"It's not very clean. Can it be floating" and "can the search happen directly inside the movie section. Not just a
+shortcut to the global search".
+- **The button** (`_withTabSearchButton`, around `_buildBrowseGroupsColumn` in `_groupsScope`): a round glass button
+  (`tv-tab-search`, node `_tabSearchFocusNode` in `_col1Scope`) floating over the column's top-right corner: the column's
+  rows unchanged. Dim until focused (the accent ring then); hidden while the column is folded to icons and while it is
+  scrolled down (it would sit on a row's count). Up from the first group = it (`_groupsUp`, bound at depth 1 for both tab
+  layouts: the button sits inside the first row's band, default traversal never finds it), its own Up = the pill (else
+  it stays), Down = the first group, Right = `_enterBrowseColumn`.
+- **The search in the section** (`_buildMainArea`): OK opens `_tabSearchField` (`tv-tab-search-field`, a pill at the
+  content area's top) over the tab's own content; a TV opens its keyboard on OK, a phone / computer types at once
+  (`TvTextFieldGate.startEditing`). Typing waits for `TypingWait` (as Search), then `_runTabSearch`: the catalog's
+  `searchVisibleVod` / `searchVisibleSeries` (the viewer's filters: hidden groups, playlists off, kids, locks), else the
+  shown M3U entries ranked like Search (`TitleSearch.rankFolded`). Results replace the slideshow / rows
+  (`_buildTabSearchResults`): the tab's own PosterCards (hold menu, OK = the title page with `_lastOpenedBrowseGroup` =
+  the result row, so Back returns there), 12 a row (rows the row moves already walk), "{n} movies" / "{n} shows" over
+  the first; none = "No movies match this search." / shows. While results show, What's New / Favourites / History are
+  set aside (`_tabSearchHideUnder`: the row moves then follow the results) and come back with an empty field or the end.
+- Remote: Down from the field = the first result, Up from the first row = the field (`_moveBrowseRowFocus`), Left = the
+  groups (the search stays). A group picked (What's New, Favourites, History, All, a category: `_scrollToBrowseGroup`)
+  or another tab ends it; Back ends it first (`_handleBack`): the content comes back and the remote lands on the
+  magnifier (through the first group row when the column was folded).
+- Owner on 1285 (the round button over What's New: "That search is unreachable. Just have it outside of the groups
+  column but attached to it sticking out a little bit", Julius 2026-12-12): on TV / computers the magnifier is a tab
+  drawn by the content area at its top-left edge (`_tabSearchTab`, rounded on its right side, no left border), its
+  focus node parented to `_col1Scope` (`Focus(parentNode:)`) so having it keeps the groups column open; shown while
+  the groups column shows (depth <= 1). Up from the groups' TOP row, whichever it is (`_isTopGroupRow`: the first row's
+  node, or no row above while the list isn't scrolled) = the tab; log `TabSearch: Up from the top group = the
+  magnifier`. Phones keep the floating button on the groups page.
+- Phones: the button floats over the groups page, OK opens the content page with the field.
+- `SearchScreen.onlyTab` (the first version) is gone; the global Search is unchanged.
+- 6 strings x 8 (Search Movies / TV Shows, {n} movies / shows, the two no-match lines). remote.html row (Movies & Shows)
+  + guide.json.
+- Tests: test/tab_search_test.dart (8): floating at 960 and 1280 (not a list row, What's New at the top, clear of the
+  labels' text), Up / Down with the pill and the left column, the field in place (no page), typing shows this tab's titles
+  only, Down / Up, Back ends it onto the magnifier, TV Shows' own titles and the no-match line, a group picked ends it, a
+  result's page returns to the results, not on the TV tab. Not run on a box.

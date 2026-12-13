@@ -5943,6 +5943,20 @@ const Map<String, String> kUk = {
       "Показати ще (ще {n})",
   "Same episode":
       "Та сама серія",
+  // Movies / TV Shows: their own search (2026-12-12).
+  "Search Movies":
+      "Пошук фільмів",
+  "Search TV Shows":
+      "Пошук серіалів",
+  // Movies / TV Shows: search in the section (2026-12-12).
+  "{n} movies":
+      "Фільми: {n}",
+  "{n} shows":
+      "Серіали: {n}",
+  "No movies match this search.":
+      "Жоден фільм не відповідає цьому пошуку.",
+  "No shows match this search.":
+      "Жоден серіал не відповідає цьому пошуку.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

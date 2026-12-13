@@ -5957,6 +5957,20 @@ const Map<String, String> kPl = {
       "Pokaż więcej (jeszcze {n})",
   "Same episode":
       "Ten sam odcinek",
+  // Movies / TV Shows: their own search (2026-12-12).
+  "Search Movies":
+      "Szukaj filmów",
+  "Search TV Shows":
+      "Szukaj seriali",
+  // Movies / TV Shows: search in the section (2026-12-12).
+  "{n} movies":
+      "Filmy: {n}",
+  "{n} shows":
+      "Seriale: {n}",
+  "No movies match this search.":
+      "Żaden film nie pasuje do tego wyszukiwania.",
+  "No shows match this search.":
+      "Żaden serial nie pasuje do tego wyszukiwania.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

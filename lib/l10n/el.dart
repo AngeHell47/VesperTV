@@ -6088,6 +6088,20 @@ const Map<String, String> kEl = {
       "Περισσότερα ({n} ακόμη)",
   "Same episode":
       "Ίδιο επεισόδιο",
+  // Movies / TV Shows: their own search (2026-12-12).
+  "Search Movies":
+      "Αναζήτηση ταινιών",
+  "Search TV Shows":
+      "Αναζήτηση σειρών",
+  // Movies / TV Shows: search in the section (2026-12-12).
+  "{n} movies":
+      "{n} ταινίες",
+  "{n} shows":
+      "{n} σειρές",
+  "No movies match this search.":
+      "Καμία ταινία δεν ταιριάζει με αυτή την αναζήτηση.",
+  "No shows match this search.":
+      "Καμία σειρά δεν ταιριάζει με αυτή την αναζήτηση.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
