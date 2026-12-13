@@ -139,7 +139,7 @@ void main() {
     });
 
     Future<void> show(WidgetTester tester, Widget screen,
-        {List<String>? rows}) async {
+        {List<String>? rows, bool settle = true}) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -168,7 +168,7 @@ void main() {
         ChangeNotifierProvider<EpgService>.value(value: epg),
         ChangeNotifierProvider<ArchiveService>.value(value: archive),
       ], child: MaterialApp(home: screen)));
-      await tester.pumpAndSettle();
+      if (settle) await tester.pumpAndSettle();
     }
 
     Future<void> close(WidgetTester tester) async {
@@ -295,8 +295,14 @@ void main() {
           );
 
       var listed = 0;
-      setUp(() {
+      setUp(() async {
         RecordingService.debugNetworkBrowseOnly = true;
+        // The service's one-time read, here in real time: off Windows (Linux
+        // CI) the browse-only service reads its file for real, which never
+        // finishes on a widget test's fake clock, and Home waits for it
+        // (Tests run 49042754990: "pumpAndSettle timed out"). Windows hosts
+        // skip it (no browse-only service there).
+        await RecordingService.instance.init();
         RecordingService.instance.debugForgetHomeNetwork();
         listed = 0;
         RecordingService.debugNetworkFiles = () async {
@@ -385,9 +391,22 @@ void main() {
           asked++;
           return Completer<({List<NetworkFile> files, String? error})>().future;
         };
-        await show(tester, const HomeScreen(), rows: ['recordings']);
-        await tester.pump(RecordingService.homeListCap);
-        await tester.pumpAndSettle();
+        // Fake time only, step by step (no pumpAndSettle: the loading
+        // spinner animates until the cap ends the wait).
+        await show(tester, const HomeScreen(),
+            rows: ['recordings'], settle: false);
+        await tester.pump();
+        expect(asked, 1);
+        expect(find.textContaining('Nothing here yet'), findsNothing,
+            reason: 'still waiting for the share');
+        await tester.pump(RecordingService.homeListCap -
+            const Duration(milliseconds: 1));
+        expect(find.textContaining('Nothing here yet'), findsNothing,
+            reason: 'not before the cap');
+        await tester.pump(const Duration(milliseconds: 1));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         expect(asked, 1);
         expect(find.text('Recent recordings'), findsNothing);
         // Done loading: the empty page's words, not the spinner.
